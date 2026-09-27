@@ -208,7 +208,7 @@ ${kpiRow([
 <p class="sub">The fatigue verdict, ranked on <b>cost per order</b>. First match wins: under the judgement floor is MONITOR; high spend with a bad CPO is DROP; thin orders HOLD; efficient and underfed SCALE. Creators on retainer are never dropped: BOOST / REMOVE FROM BOOST are their only calls. ${d.sparseNote ? `<b>${esc(d.sparseNote)}</b>` : ""}</p>
 ${verdictMatrix([
       { count: fmt(d.counts.scale), label: "Scale ↑", desc: "Low CPO, underfed: feed more budget", tone: "good" },
-      { count: fmt(d.counts.hold), label: "Hold", desc: "Acceptable CPO or thin data: keep watching", tone: "ink" },
+      { count: fmt(d.counts.hold), label: "Hold", desc: "Acceptable CPO or thin data: keep watching", tone: "hold" },
       { count: fmt(d.counts.drop), label: "Drop", desc: `Real spend, CPO at or over ${money(b.badCpo)}: refresh or cut`, tone: "accent" },
       { count: fmt(d.counts.monitor), label: "Monitor", desc: `Under ${money(b.spendFloor)} spend: too small to judge`, tone: "muted" },
     ])}

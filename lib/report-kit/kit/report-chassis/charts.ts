@@ -13,12 +13,13 @@
 import { esc } from "../house-skin/index.ts";
 
 /** Status semantics. good = green, warn = amber, bad = red, accent = the brand accent, ink, muted. */
-export type Tone = "good" | "warn" | "bad" | "accent" | "ink" | "muted";
+export type Tone = "good" | "warn" | "bad" | "hold" | "accent" | "ink" | "muted";
 
 const TONE_VAR: Record<Tone, string> = {
   good: "var(--green)",
   warn: "var(--amber)",
   bad: "var(--red)",
+  hold: "var(--blue)",
   accent: "var(--clay)",
   ink: "var(--ink)",
   muted: "var(--muted)",
@@ -27,9 +28,10 @@ const TINT_VAR: Record<Tone, string> = {
   good: "var(--green-tint)",
   warn: "var(--amber-tint)",
   bad: "var(--red-tint)",
+  hold: "var(--blue-tint)",
   accent: "var(--clay-tint)",
   ink: "var(--surface-alt)",
-  muted: "var(--surface-alt)",
+  muted: "var(--card)",
 };
 
 export const toneColor = (t: Tone): string => TONE_VAR[t];

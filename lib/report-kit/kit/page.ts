@@ -11,7 +11,7 @@
  * that a future edit starts rendering off-canon.
  */
 import { resolveSkin, type BrandTokens, type HouseSkin, type SkinName } from "./house-skin/index.ts";
-import type { DocumentBrand } from "./report-chassis/index.ts";
+import type { DocumentBrand, ExtraFace } from "./report-chassis/index.ts";
 
 /** A shape is a JSON-ish description: "string" | "number" | "boolean" | "string?" ... | [shape] | {key: shape}. */
 export type Shape = string | Shape[] | { [key: string]: Shape };
@@ -98,6 +98,8 @@ export interface RenderOpts {
   brand?: BrandTokens | null;
   /** The client mark for the brand bar and footer. */
   logo?: { dataUri: string; height?: number };
+  /** Open-licence brand faces to embed, so a brand heading_font/body_font survives offline. */
+  faces?: ExtraFace[];
   /** Display name for the brand bar. Defaults to data.brand when present. */
   brandName?: string;
 }
@@ -107,7 +109,7 @@ export function renderPage<T>(page: Page<T>, data: T, opts: RenderOpts = {}): st
   assertShape(data, page.shape);
   const skin = resolveSkin(opts.brand ?? null, opts.skin ?? page.skin);
   const name = opts.brandName ?? ((data as { brand?: unknown }).brand as string | undefined) ?? "Client";
-  const brand: DocumentBrand = { name, logoDataUri: opts.logo?.dataUri, logoHeight: opts.logo?.height };
+  const brand: DocumentBrand = { name, logoDataUri: opts.logo?.dataUri, logoHeight: opts.logo?.height, faces: opts.faces };
   return page.render(data, { skin, brand });
 }
 
