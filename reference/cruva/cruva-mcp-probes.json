@@ -1,0 +1,122 @@
+{
+  "_freshness": {
+    "verified": "2026-08-19",
+    "method": "live-probe",
+    "scope": "MCP tool calls against the Cruva demo-account connector (a reference demo shop / Alpha UK / Horizon shops)"
+  },
+  "vendor": "cruva",
+  "series": "m",
+  "generatedAt": "2026-08-19",
+  "probes": [
+    {
+      "id": "m1",
+      "question": "Does list_marketplace_product_videos / list_marketplace_brand_videos return a video `title` or `hook_text` field?",
+      "method": "imported from a sibling repo's live probe (a sibling client repo), not yet re-called against this repo's shops",
+      "verdict": "measured",
+      "observedKeys": ["video_id", "url", "creator_handle", "gmv", "views", "likes", "comments", "posted_at"],
+      "notPresent": ["title", "hook_text"],
+      "evidence": "6 rows sampled across both tools; the field that reads like a title is the featured product's name, not a video title",
+      "conclusion": "No video title or caption field exists on this surface",
+      "source": "imported, see reference/cruva/CHANGELOG.md 2026-08-19 entry"
+    },
+    {
+      "id": "m2",
+      "question": "Does get_creator_data return engagement, GMV range, or tone fields?",
+      "method": "imported from a sibling repo's live probe, not yet re-called against this repo's shops",
+      "verdict": "measured",
+      "observedKeys": ["Followers", "Gender", "Age", "Language", "Top audience", "Categories", "Post rate", "Fast growing"],
+      "notPresent": ["engagement", "GMV range", "tone"],
+      "evidence": "one creator handle sampled; Gender/Age/Language keys present but return N/A per-creator, only a cohort-level Top audience line is populated",
+      "conclusion": "No engagement, GMV-range, or tone field exists; per-creator demographic split is not available, only a cohort summary",
+      "source": "imported, see reference/cruva/CHANGELOG.md 2026-08-19 entry"
+    },
+    {
+      "id": "m3",
+      "question": "Are search_marketplace_brands / search_marketplace_products creator_count and video_count windowed or lifetime?",
+      "method": "imported from a sibling repo's live probe, not yet re-called against this repo's shops",
+      "verdict": "measured",
+      "observedKeys": ["brand_id", "gmv", "top_category", "creator_count", "video_count"],
+      "notPresent": [],
+      "evidence": "response echoed a 30-day date window on the search result; tool description confirms window-scoping",
+      "conclusion": "creator_count/video_count are windowed to the search's date range (30d default), not lifetime-cumulative",
+      "source": "imported, see reference/cruva/CHANGELOG.md 2026-08-19 entry"
+    },
+    {
+      "id": "m4",
+      "question": "Does MCP get_shop_stats return the same response shape as REST POST /shop/stats?",
+      "method": "imported from a sibling repo's live probe, not yet re-called against this repo's shops",
+      "verdict": "measured",
+      "observedKeys": [],
+      "notPresent": ["total_count", "daily_counts"],
+      "evidence": "MCP tool returned formatted prose per stat, not structured JSON, across 18 sampled stat keys",
+      "conclusion": "MCP get_shop_stats and REST POST /shop/stats share stat-key coverage but not response shape",
+      "source": "imported, see reference/cruva/CHANGELOG.md 2026-08-19 entry; SUPERSEDED for this repo by m6, which re-confirms this first-party"
+    },
+    {
+      "id": "m5",
+      "question": "Does search_categories return empty or a wrong match on an off-taxonomy term?",
+      "method": "imported from a sibling repo's live probe, not yet re-called against this repo's shops",
+      "verdict": "measured",
+      "observedKeys": [],
+      "notPresent": [],
+      "evidence": "'beauty' resolved cleanly to 'Beauty & Personal Care'; 'candy' fuzzy-matched to 'Bedding and Linens' with no low-confidence signal",
+      "conclusion": "An off-taxonomy term returns a confident wrong category match, not an empty result",
+      "source": "imported, see reference/cruva/CHANGELOG.md 2026-08-19 entry"
+    },
+    {
+      "id": "m6",
+      "question": "Does MCP get_shop_stats take a nested date_range argument or flat date_from/date_to, and what shape does it return?",
+      "method": "mcp__<cruva-connector>__get_shop_stats(shop_id='<reference-shop>', date_from='2026-07-20', date_to='2026-08-19', stats=['sample_requests','samples_approved','samples_delivered','dms_sent','tc_invites_sent','replies','reply_ratio','videos_posted','affiliate_videos_posted'])",
+      "verdict": "supported",
+      "observedKeys": ["Sample Requests", "Samples Approved", "Samples Delivered", "DMs Sent", "TC Invites Sent", "Replies", "Reply Ratio", "Videos Posted", "Affiliate Videos Posted"],
+      "notPresent": ["date_range (as an argument)", "total_count", "daily_counts", "include_charts"],
+      "evidence": "date_range argument 400s with 'Field required: date_from, date_to'; the corrected flat-argument call returned formatted prose per stat, e.g. 'Sample Requests: 3,025.00 (up 384.0%)', for all 9 requested keys with no drops",
+      "conclusion": "MCP get_shop_stats takes flat date_from/date_to (not nested date_range) and returns formatted prose, not structured JSON with total_count/daily_counts. Confirms and supersedes m4 as first-party evidence for this repo.",
+      "source": "live-probe, this repo, 2026-08-19"
+    },
+    {
+      "id": "m7",
+      "question": "Do all 18 SHOP_STAT_KEYS from the diagnostic engine's fetchers.ts exist as MCP get_shop_stats keys?",
+      "method": "mcp__<cruva-connector>__get_shop_stats(shop_id='<reference-shop>', date_from='2026-07-20', date_to='2026-08-19', stats=['affiliate_gmv','total_gmv','affiliate_units_sold','total_units_sold','videos_with_sales','video_views','commission','samples_shipped','samples_refunded','live_gmv','gpm','ad_spend'])",
+      "verdict": "supported",
+      "observedKeys": ["Affiliate GMV", "Total GMV", "Affiliate Units Sold", "Total Units Sold", "Videos With Sales (GMV > 0)", "Video Views", "Commission Paid", "Samples Shipped", "Samples Refunded", "LIVE GMV", "GMV Per 1K Views", "Total Ad Spend"],
+      "notPresent": [],
+      "evidence": "combined with m6's 9 keys, all 18 of SHOP_STAT_KEYS returned real values with no drops",
+      "conclusion": "diagnostic engine's stat-key list matches live MCP get_shop_stats keys. Also observed: total_gmv (49391.19) < affiliate_gmv (135693.71) on this shop/window — same anomaly as m6, reproducible on independent calls.",
+      "source": "live-probe, this repo, 2026-08-19"
+    },
+    {
+      "id": "m8",
+      "question": "Does list_gmv_max_creatives echo available_statuses, and does it include the NOT_DELIVERYING typo the engine's BENCHED_STATUSES handles?",
+      "method": "mcp__<cruva-connector>__list_gmv_max_creatives(shop_id='<reference-shop>', page_size=2)",
+      "verdict": "supported",
+      "observedKeys": ["ad_click_rate", "ad_spend", "click_rate", "clicks", "conversion_rate", "cost_per_order", "cpa", "date_posted", "gross_revenue", "handle", "impressions", "orders", "product_id", "roi", "status", "thumbnail", "title", "url", "video_id", "video_link", "view_count", "view_rate_2s", "view_rate_6s", "available_statuses"],
+      "notPresent": [],
+      "evidence": "available_statuses = [AUTHORIZATION_NEEDED, DELIVERING, EXCLUDED, IN_QUEUE, LEARNING, NOT_ACTIVE, NOT_DELIVERYING, REJECTED, UNAVAILABLE] — only the misspelled NOT_DELIVERYING is present, not NOT_DELIVERING",
+      "conclusion": "gmv-max-weekly-audit engine's BENCHED_STATUSES dual-spelling handling is correct and currently load-bearing on this shop. title DOES exist on GMV Max creative rows, confirming this surface differs in shape from the marketplace-video surface (m1).",
+      "source": "live-probe, this repo, 2026-08-19"
+    },
+    {
+      "id": "m9",
+      "question": "Does search_videos carry content_overview/tone/hooks/transcript pre-analysis fields, and is this the same tone field as get_creator_data?",
+      "method": "mcp__<cruva-connector>__search_videos(shop_id='<reference-shop>', sort_by='post_time', sort_direction='desc', page_size=1)",
+      "verdict": "supported",
+      "observedKeys": ["ad_spend", "analysis_time", "campaign_id", "comment_count", "commission", "content_overview", "cpa", "ctr", "engagement_rate", "expiration_date", "face_visible", "gmv", "handle", "hooks", "lighting_quality", "like_count", "on_screen_text", "post_time", "product", "product_integration_type", "product_notes", "product_screen_time_seconds", "product_visible_3s", "products", "roi", "shop_id", "target_audience", "title", "tone", "top_selling_points", "transcript", "units_sold", "usage_rights_id", "video_id", "video_url", "view_count"],
+      "notPresent": [],
+      "evidence": "all pre-analysis keys present but null on the sampled row (video not yet analyzed) — this is a distinct tool from get_creator_data (m2), not a contradiction of it",
+      "conclusion": "search_videos genuinely carries content_overview/tone/hooks/transcript/top_selling_points as real keys; creator-coaching's design assuming these fields exist (with a Gemini fallback when null) is correct",
+      "source": "live-probe, this repo, 2026-08-19"
+    },
+    {
+      "id": "m10",
+      "question": "Does list_brand_creators return views/CVR/AOV fields, and is list_community_campaigns the boosted-commission surface?",
+      "method": "mcp__<cruva-connector>__list_brand_creators(brand_id='7495514739648989419', page_size=2); mcp__<cruva-connector>__search_brand_products(shop_id='<reference-shop>', page_size=2); mcp__<cruva-connector>__list_community_campaigns(shop_id='<reference-shop>', page_size=3)",
+      "verdict": "supported",
+      "observedKeys": ["handle", "Brand GMV", "Platform GMV (30d)", "Followers", "price", "units_sold", "stock", "campaign_type", "status", "budget", "Joined", "Applied", "Spent", "Videos", "share_link"],
+      "notPresent": ["views", "CVR", "AOV", "boosted_commission", "open_offer"],
+      "evidence": "list_brand_creators: handle/Brand GMV/Platform GMV(30d)/Followers only, no views/CVR/AOV. search_brand_products: price/units_sold/stock only, no GMV. list_community_campaigns (24 real campaigns): campaign_type in {contest,retainer,bingo,...}, status, budget, payout terms, joined/applied/videos counts, share_link — a contests/retainers system, structurally unrelated to per-product boosted commission.",
+      "conclusion": "creator-community-newsletter's Step B field list and Step D's list_community_campaigns guess were both wrong; corrected in SKILL.md. cruva-mcp-reference.md's own community-campaigns entry (§12) was already accurate and needed no fix — the wrong claim was only in the skill's speculative mapping.",
+      "source": "live-probe, this repo, 2026-08-19"
+    }
+  ]
+}

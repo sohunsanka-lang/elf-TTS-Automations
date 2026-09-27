@@ -1,0 +1,25 @@
+name: check
+
+# The presentation canon, the runtime rule, the golden renders, and every engine's
+# types and tests. All of it was manual before this workflow existed — `bun run check`
+# only ran if someone remembered. See CLAUDE.md "Presentation is part of the skill".
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      # Each engine is its own Bun workspace with its own devDependencies (tsc).
+      # Without this, `check:engines` dies on "tsc: command not found" and the
+      # failure looks like a type error rather than a missing install.
+      - name: install engine dependencies
+        run: bun scripts/check-engines.ts --install --frozen-lockfile
+      - name: bun run check
+        run: bun run check

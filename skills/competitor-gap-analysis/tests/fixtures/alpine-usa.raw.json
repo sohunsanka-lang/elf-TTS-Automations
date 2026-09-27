@@ -1,0 +1,914 @@
+{
+  "schema": "competitor-gap-analysis/raw@1",
+  "brand": "Alpine USA",
+  "preparedAt": "2026-09-24",
+  "windows": {
+    "end": "2026-09-19",
+    "days": 30,
+    "current": {
+      "from": "2026-08-21",
+      "to": "2026-09-19"
+    },
+    "prior": {
+      "from": "2026-07-22",
+      "to": "2026-08-20"
+    },
+    "weeks": [
+      {
+        "from": "2026-08-09",
+        "to": "2026-08-15"
+      },
+      {
+        "from": "2026-08-16",
+        "to": "2026-08-22"
+      },
+      {
+        "from": "2026-08-23",
+        "to": "2026-08-29"
+      },
+      {
+        "from": "2026-08-30",
+        "to": "2026-09-05"
+      },
+      {
+        "from": "2026-09-06",
+        "to": "2026-09-12"
+      },
+      {
+        "from": "2026-09-13",
+        "to": "2026-09-19"
+      }
+    ]
+  },
+  "settings": {
+    "target_brand_name": "Alpine USA",
+    "category": "Fitness Supplements",
+    "region": "us",
+    "window_days": 30,
+    "trajectory_weeks": 6,
+    "sample_capacity_per_month": null,
+    "data_caveats": [],
+    "calibration": {
+      "stat_keys": [
+        "affiliate_gmv",
+        "videos_posted",
+        "distinct_creators",
+        "video_views"
+      ],
+      "cohort_size": 6,
+      "leaders": 3,
+      "scale_ratio": 10,
+      "pace_ahead": 100,
+      "pace_far_behind": 50,
+      "activation_band": [
+        0.8,
+        1,
+        1.2
+      ],
+      "activation_floor": 0.2,
+      "catalog_material_share": 0.5,
+      "axis_cap": 540
+    }
+  },
+  "stats": {
+    "current": [
+      {
+        "key": "affiliate_gmv",
+        "title": "Affiliate GMV",
+        "total_count": 115011.59,
+        "percent_change": 14.28
+      },
+      {
+        "key": "videos_posted",
+        "title": "Videos Posted",
+        "total_count": 1162,
+        "percent_change": 233.91
+      },
+      {
+        "key": "distinct_creators",
+        "title": "Creators With Posts",
+        "total_count": 387,
+        "percent_change": 119.89
+      },
+      {
+        "key": "video_views",
+        "title": "Video Views",
+        "total_count": 17841388,
+        "percent_change": 418.99
+      }
+    ],
+    "prior": [
+      {
+        "key": "affiliate_gmv",
+        "title": "Affiliate GMV",
+        "total_count": 100639.48,
+        "percent_change": 19.28
+      },
+      {
+        "key": "videos_posted",
+        "title": "Videos Posted",
+        "total_count": 348,
+        "percent_change": 140
+      },
+      {
+        "key": "distinct_creators",
+        "title": "Creators With Posts",
+        "total_count": 176,
+        "percent_change": 76
+      },
+      {
+        "key": "video_views",
+        "title": "Video Views",
+        "total_count": 3437741,
+        "percent_change": 307.07
+      }
+    ],
+    "weeks": [
+      [
+        {
+          "key": "affiliate_gmv",
+          "title": "Affiliate GMV",
+          "total_count": 23781.7,
+          "percent_change": 0.77
+        },
+        {
+          "key": "videos_posted",
+          "title": "Videos Posted",
+          "total_count": 89,
+          "percent_change": 20.27
+        },
+        {
+          "key": "distinct_creators",
+          "title": "Creators With Posts",
+          "total_count": 75,
+          "percent_change": 47.06
+        },
+        {
+          "key": "video_views",
+          "title": "Video Views",
+          "total_count": 1010619,
+          "percent_change": 53.2
+        }
+      ],
+      [
+        {
+          "key": "affiliate_gmv",
+          "title": "Affiliate GMV",
+          "total_count": 25511.68,
+          "percent_change": 7.27
+        },
+        {
+          "key": "videos_posted",
+          "title": "Videos Posted",
+          "total_count": 143,
+          "percent_change": 60.67
+        },
+        {
+          "key": "distinct_creators",
+          "title": "Creators With Posts",
+          "total_count": 88,
+          "percent_change": 17.33
+        },
+        {
+          "key": "video_views",
+          "title": "Video Views",
+          "total_count": 1482515,
+          "percent_change": 46.69
+        }
+      ],
+      [
+        {
+          "key": "affiliate_gmv",
+          "title": "Affiliate GMV",
+          "total_count": 24812.19,
+          "percent_change": -2.74
+        },
+        {
+          "key": "videos_posted",
+          "title": "Videos Posted",
+          "total_count": 174,
+          "percent_change": 21.68
+        },
+        {
+          "key": "distinct_creators",
+          "title": "Creators With Posts",
+          "total_count": 102,
+          "percent_change": 15.91
+        },
+        {
+          "key": "video_views",
+          "title": "Video Views",
+          "total_count": 2496442,
+          "percent_change": 68.39
+        }
+      ],
+      [
+        {
+          "key": "affiliate_gmv",
+          "title": "Affiliate GMV",
+          "total_count": 26428.49,
+          "percent_change": 6.51
+        },
+        {
+          "key": "videos_posted",
+          "title": "Videos Posted",
+          "total_count": 230,
+          "percent_change": 32.18
+        },
+        {
+          "key": "distinct_creators",
+          "title": "Creators With Posts",
+          "total_count": 142,
+          "percent_change": 39.22
+        },
+        {
+          "key": "video_views",
+          "title": "Video Views",
+          "total_count": 3186355,
+          "percent_change": 27.64
+        }
+      ],
+      [
+        {
+          "key": "affiliate_gmv",
+          "title": "Affiliate GMV",
+          "total_count": 28419.57,
+          "percent_change": 7.53
+        },
+        {
+          "key": "videos_posted",
+          "title": "Videos Posted",
+          "total_count": 333,
+          "percent_change": 44.78
+        },
+        {
+          "key": "distinct_creators",
+          "title": "Creators With Posts",
+          "total_count": 169,
+          "percent_change": 19.01
+        },
+        {
+          "key": "video_views",
+          "title": "Video Views",
+          "total_count": 4454652,
+          "percent_change": 39.8
+        }
+      ],
+      [
+        {
+          "key": "affiliate_gmv",
+          "title": "Affiliate GMV",
+          "total_count": 28886.31,
+          "percent_change": 1.64
+        },
+        {
+          "key": "videos_posted",
+          "title": "Videos Posted",
+          "total_count": 390,
+          "percent_change": 17.12
+        },
+        {
+          "key": "distinct_creators",
+          "title": "Creators With Posts",
+          "total_count": 186,
+          "percent_change": 10.06
+        },
+        {
+          "key": "video_views",
+          "title": "Video Views",
+          "total_count": 7214682,
+          "percent_change": 61.96
+        }
+      ]
+    ]
+  },
+  "products": [
+    {
+      "product_id": "191958783233",
+      "product_name": "Vanilla Protein Powder Basic",
+      "price": 38.68,
+      "units_sold": 881890,
+      "status": 1
+    },
+    {
+      "product_id": "191958783232",
+      "product_name": "Gummy Protein Bites",
+      "price": 50.22,
+      "units_sold": 749383,
+      "status": 1
+    },
+    {
+      "product_id": "191958783234",
+      "product_name": "Protein Electrolyte Soda",
+      "price": 104.69,
+      "units_sold": 714248,
+      "status": 0
+    },
+    {
+      "product_id": "191958783231",
+      "product_name": "Boosted Blue Protein Powder",
+      "price": 94.27,
+      "units_sold": 139858,
+      "status": 0
+    }
+  ],
+  "funnel": {
+    "funnel": [
+      {
+        "stage": "requested",
+        "count": 2354,
+        "pct_of_entry": 100,
+        "conversion_from_previous_pct": null
+      },
+      {
+        "stage": "approved",
+        "count": 2354,
+        "pct_of_entry": 100,
+        "conversion_from_previous_pct": 100
+      },
+      {
+        "stage": "shipped",
+        "count": 2354,
+        "pct_of_entry": 100,
+        "conversion_from_previous_pct": 100
+      },
+      {
+        "stage": "delivered",
+        "count": 1698,
+        "pct_of_entry": 72.13,
+        "conversion_from_previous_pct": 72.13
+      },
+      {
+        "stage": "posted",
+        "count": 188,
+        "pct_of_entry": 7.99,
+        "conversion_from_previous_pct": 11.07
+      }
+    ],
+    "biggest_bottleneck": "posted",
+    "total_count": 2354
+  },
+  "intel": {
+    "region": "us",
+    "target": {
+      "current": null,
+      "prior": null,
+      "resolvedBy": "category-page"
+    },
+    "category": "Fitness Supplements",
+    "cohort": {
+      "current": [
+        {
+          "brand_id": "7496201269795392212",
+          "brand_name": "MYPROTEIN",
+          "top_category": "Fitness Supplements",
+          "gmv": 84951.20000000001,
+          "creator_count": 2204,
+          "video_count": 308,
+          "views": 2501015.9,
+          "shop_name": "MYPROTEIN"
+        },
+        {
+          "brand_id": "7495153558773664519",
+          "brand_name": "Levels Protein",
+          "top_category": "Fitness Supplements",
+          "gmv": 7860.129999999998,
+          "creator_count": 604,
+          "video_count": 89,
+          "views": 481061.75,
+          "shop_name": "Levels Protein"
+        },
+        {
+          "brand_id": "7494727479986783922",
+          "brand_name": "Fedou market LLC",
+          "top_category": "Fitness Supplements",
+          "gmv": 671.7,
+          "creator_count": null,
+          "video_count": 0,
+          "views": 65392.33,
+          "shop_name": "Fedou market LLC"
+        },
+        {
+          "brand_id": "7495915010102299209",
+          "brand_name": "ATHLEAN-Rx",
+          "top_category": "Fitness Supplements",
+          "gmv": 141.64000000000001,
+          "creator_count": 1,
+          "video_count": 13,
+          "views": 12660.359999999999,
+          "shop_name": "ATHLEAN-Rx"
+        },
+        {
+          "brand_id": "7494213357289506384",
+          "brand_name": "KR LABS",
+          "top_category": "Fitness Supplements",
+          "gmv": 60.43,
+          "creator_count": 1,
+          "video_count": 13,
+          "views": 2758.45,
+          "shop_name": "KR LABS"
+        },
+        {
+          "brand_id": "7494302214830131085",
+          "brand_name": "NATURAL GOLD WELLNESS USA",
+          "top_category": "Fitness Supplements",
+          "gmv": 40.73999999999999,
+          "creator_count": null,
+          "video_count": 1,
+          "views": 760.8899999999999,
+          "shop_name": "NATURAL GOLD WELLNESS USA"
+        },
+        {
+          "brand_id": "7494473929609938143",
+          "brand_name": "ProDough Shop",
+          "top_category": "Fitness Supplements",
+          "gmv": 32.55,
+          "creator_count": 326,
+          "video_count": 1,
+          "views": 3255.989999999999,
+          "shop_name": "ProDough Shop"
+        },
+        {
+          "brand_id": "7494385002338027376",
+          "brand_name": "Immune Tree",
+          "top_category": "Fitness Supplements",
+          "gmv": 17.03,
+          "creator_count": 3,
+          "video_count": 0,
+          "views": 48.69,
+          "shop_name": "Immune Tree"
+        },
+        {
+          "brand_id": "7495014678004730753",
+          "brand_name": "Peachy Nutrition",
+          "top_category": "Fitness Supplements",
+          "gmv": 7.610000000000001,
+          "creator_count": 9,
+          "video_count": 0,
+          "views": 197.26,
+          "shop_name": "Peachy Nutrition"
+        },
+        {
+          "brand_id": "7496090833798334501",
+          "brand_name": "Antidote Pre Workout",
+          "top_category": "Fitness Supplements",
+          "gmv": 5.789999999999999,
+          "creator_count": 85,
+          "video_count": 1,
+          "views": 355.35,
+          "shop_name": "Antidote Pre Workout"
+        },
+        {
+          "brand_id": "7496202303387568183",
+          "brand_name": "Gnarly Nutrition",
+          "top_category": "Fitness Supplements",
+          "gmv": 0.56,
+          "creator_count": 33,
+          "video_count": 0,
+          "views": 28.110000000000003,
+          "shop_name": "Gnarly Nutrition"
+        },
+        {
+          "brand_id": "7495169174108474332",
+          "brand_name": "Campus Protein",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 17,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Campus Protein"
+        },
+        {
+          "brand_id": "7496030038865250850",
+          "brand_name": "Kolayah Maccabees",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 2,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Kolayah Maccabees"
+        },
+        {
+          "brand_id": "7494660546374173709",
+          "brand_name": "siemauc0",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": null,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "siemauc0"
+        },
+        {
+          "brand_id": "7495908112546368146",
+          "brand_name": "Bestie Supplements",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Bestie Supplements"
+        },
+        {
+          "brand_id": "7494594884132767469",
+          "brand_name": "Stefan Create Customer",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Stefan Create Customer"
+        },
+        {
+          "brand_id": "7494291600214951247",
+          "brand_name": "Mett Wellness",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 5,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Mett Wellness"
+        },
+        {
+          "brand_id": "7494279690695378103",
+          "brand_name": "Vivouu Store",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 2,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Vivouu Store"
+        },
+        {
+          "brand_id": "7494183460951393743",
+          "brand_name": "Knockout Life",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 5,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Knockout Life"
+        },
+        {
+          "brand_id": "7495478907219905250",
+          "brand_name": "Van Dorn Nutrition",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Van Dorn Nutrition"
+        },
+        {
+          "brand_id": "7494123660127733536",
+          "brand_name": "VigorEdge Supplements",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "VigorEdge Supplements"
+        },
+        {
+          "brand_id": "7495170617235704109",
+          "brand_name": "C4-Energy",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 250,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "C4-Energy"
+        },
+        {
+          "brand_id": "7496183139030763794",
+          "brand_name": "Korrect Life",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 39,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Korrect Life"
+        },
+        {
+          "brand_id": "7495661623725886420",
+          "brand_name": "BPI Sports Shop",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 6,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "BPI Sports Shop"
+        },
+        {
+          "brand_id": "7495786726089001966",
+          "brand_name": "htltsupps",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "htltsupps"
+        },
+        {
+          "brand_id": "7496274012771224384",
+          "brand_name": "IronSoul LLC",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "IronSoul LLC"
+        },
+        {
+          "brand_id": "7494195037438510232",
+          "brand_name": "Mystical Transcendence",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Mystical Transcendence"
+        }
+      ],
+      "prior": [
+        {
+          "brand_id": "7496201269795392212",
+          "brand_name": "MYPROTEIN",
+          "top_category": "Fitness Supplements",
+          "gmv": 49965.91,
+          "creator_count": 2204,
+          "video_count": 313,
+          "views": 1965029.77,
+          "shop_name": "MYPROTEIN"
+        },
+        {
+          "brand_id": "7495153558773664519",
+          "brand_name": "Levels Protein",
+          "top_category": "Fitness Supplements",
+          "gmv": 10046.860000000002,
+          "creator_count": 604,
+          "video_count": 164,
+          "views": 655104.33,
+          "shop_name": "Levels Protein"
+        },
+        {
+          "brand_id": "7494213357289506384",
+          "brand_name": "KR LABS",
+          "top_category": "Fitness Supplements",
+          "gmv": 122.83,
+          "creator_count": 1,
+          "video_count": 10,
+          "views": 5139.879999999999,
+          "shop_name": "KR LABS"
+        },
+        {
+          "brand_id": "7494660546374173709",
+          "brand_name": "siemauc0",
+          "top_category": "Fitness Supplements",
+          "gmv": 74.85000000000001,
+          "creator_count": null,
+          "video_count": 0,
+          "views": 4622.47,
+          "shop_name": "siemauc0"
+        },
+        {
+          "brand_id": "7495915010102299209",
+          "brand_name": "ATHLEAN-Rx",
+          "top_category": "Fitness Supplements",
+          "gmv": 62.14,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 5497.780000000001,
+          "shop_name": "ATHLEAN-Rx"
+        },
+        {
+          "brand_id": "7494302214830131085",
+          "brand_name": "NATURAL GOLD WELLNESS USA",
+          "top_category": "Fitness Supplements",
+          "gmv": 56.99000000000001,
+          "creator_count": null,
+          "video_count": 3,
+          "views": 1164.02,
+          "shop_name": "NATURAL GOLD WELLNESS USA"
+        },
+        {
+          "brand_id": "7496090833798334501",
+          "brand_name": "Antidote Pre Workout",
+          "top_category": "Fitness Supplements",
+          "gmv": 37.19,
+          "creator_count": 85,
+          "video_count": 4,
+          "views": 1312.0900000000001,
+          "shop_name": "Antidote Pre Workout"
+        },
+        {
+          "brand_id": "7495014678004730753",
+          "brand_name": "Peachy Nutrition",
+          "top_category": "Fitness Supplements",
+          "gmv": 20.629999999999995,
+          "creator_count": 9,
+          "video_count": 3,
+          "views": 1719.4899999999993,
+          "shop_name": "Peachy Nutrition"
+        },
+        {
+          "brand_id": "7494473929609938143",
+          "brand_name": "ProDough Shop",
+          "top_category": "Fitness Supplements",
+          "gmv": 14.229999999999999,
+          "creator_count": 326,
+          "video_count": 0,
+          "views": 1608.3799999999999,
+          "shop_name": "ProDough Shop"
+        },
+        {
+          "brand_id": "7494727479986783922",
+          "brand_name": "Fedou market LLC",
+          "top_category": "Fitness Supplements",
+          "gmv": 12.01,
+          "creator_count": null,
+          "video_count": 2,
+          "views": 377.05000000000007,
+          "shop_name": "Fedou market LLC"
+        },
+        {
+          "brand_id": "7494385002338027376",
+          "brand_name": "Immune Tree",
+          "top_category": "Fitness Supplements",
+          "gmv": 5.85,
+          "creator_count": 3,
+          "video_count": 1,
+          "views": 236.5,
+          "shop_name": "Immune Tree"
+        },
+        {
+          "brand_id": "7496274012771224384",
+          "brand_name": "IronSoul LLC",
+          "top_category": "Fitness Supplements",
+          "gmv": 1.0300000000000005,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 72.88999999999999,
+          "shop_name": "IronSoul LLC"
+        },
+        {
+          "brand_id": "7496202303387568183",
+          "brand_name": "Gnarly Nutrition",
+          "top_category": "Fitness Supplements",
+          "gmv": 0.51,
+          "creator_count": 33,
+          "video_count": 1,
+          "views": 27.6,
+          "shop_name": "Gnarly Nutrition"
+        },
+        {
+          "brand_id": "7494291600214951247",
+          "brand_name": "Mett Wellness",
+          "top_category": "Fitness Supplements",
+          "gmv": 0.01,
+          "creator_count": 5,
+          "video_count": 0,
+          "views": 1.64,
+          "shop_name": "Mett Wellness"
+        },
+        {
+          "brand_id": "7495169174108474332",
+          "brand_name": "Campus Protein",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 17,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Campus Protein"
+        },
+        {
+          "brand_id": "7496030038865250850",
+          "brand_name": "Kolayah Maccabees",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 2,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Kolayah Maccabees"
+        },
+        {
+          "brand_id": "7495908112546368146",
+          "brand_name": "Bestie Supplements",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Bestie Supplements"
+        },
+        {
+          "brand_id": "7494594884132767469",
+          "brand_name": "Stefan Create Customer",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Stefan Create Customer"
+        },
+        {
+          "brand_id": "7494279690695378103",
+          "brand_name": "Vivouu Store",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 2,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Vivouu Store"
+        },
+        {
+          "brand_id": "7494183460951393743",
+          "brand_name": "Knockout Life",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 5,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Knockout Life"
+        },
+        {
+          "brand_id": "7495478907219905250",
+          "brand_name": "Van Dorn Nutrition",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Van Dorn Nutrition"
+        },
+        {
+          "brand_id": "7494123660127733536",
+          "brand_name": "VigorEdge Supplements",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "VigorEdge Supplements"
+        },
+        {
+          "brand_id": "7495170617235704109",
+          "brand_name": "C4-Energy",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 250,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "C4-Energy"
+        },
+        {
+          "brand_id": "7496183139030763794",
+          "brand_name": "Korrect Life",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 39,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Korrect Life"
+        },
+        {
+          "brand_id": "7495661623725886420",
+          "brand_name": "BPI Sports Shop",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 6,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "BPI Sports Shop"
+        },
+        {
+          "brand_id": "7495786726089001966",
+          "brand_name": "htltsupps",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "htltsupps"
+        },
+        {
+          "brand_id": "7494195037438510232",
+          "brand_name": "Mystical Transcendence",
+          "top_category": "Fitness Supplements",
+          "gmv": 0,
+          "creator_count": 1,
+          "video_count": 0,
+          "views": 0,
+          "shop_name": "Mystical Transcendence"
+        }
+      ]
+    },
+    "videos": {
+      "leader": null,
+      "peer": null
+    },
+    "configCompetitors": [],
+    "hint": null,
+    "error": null
+  },
+  "degraded": []
+}

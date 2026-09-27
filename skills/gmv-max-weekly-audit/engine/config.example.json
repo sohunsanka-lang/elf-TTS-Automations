@@ -1,0 +1,26 @@
+{
+  "_comment": "Default per-shop calibration for the GMV Max weekly audit. Calibrated on a mid-size beauty/CPG shop with AOV ~$40 (2026-07-05 live probe) — a starting point, not a truth. RE-PROBE every new brand and override in clients/<slug>/configs/gmv-max-weekly-audit.json. Only include the keys you change; the rest fall back to these.",
+
+  "materialSpendDrop": 0.10,
+  "goodCpo": 15,
+  "badCpo": 40,
+  "highSpend": 600,
+  "scaleSpendCeil": 750,
+  "underfedSpendFloor": 50,
+  "minOrders": 10,
+  "lowCtr": 1.0,
+  "highCpm": 30,
+  "lowCvr": 0.8,
+  "budgetBound": 0.85,
+  "rosterStatuses": [
+    "DELIVERING",
+    "NOT_DELIVERYING",
+    "LEARNING",
+    "IN_QUEUE",
+    "AUTHORIZATION_NEEDED",
+    "REJECTED",
+    "NOT_ACTIVE",
+    "EXCLUDED",
+    "UNAVAILABLE"
+  ]
+}

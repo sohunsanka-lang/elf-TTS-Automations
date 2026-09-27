@@ -1,0 +1,14 @@
+{
+  "name": "gmv-max-weekly-audit-engine",
+  "private": true,
+  "type": "module",
+  "description": "Brand-agnostic GMV Max weekly creative-fatigue audit engine (Cruva REST). Vendored so /gmv-max-weekly-audit is copy-and-run against clients/<client>/. Read-only.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}

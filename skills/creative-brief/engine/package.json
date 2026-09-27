@@ -1,0 +1,15 @@
+{
+  "name": "creative-brief-engine",
+  "private": true,
+  "type": "module",
+  "description": "Vendored, self-contained creative-brief pipeline: web research + Cruva/yt-dlp/Gemini winning-DNA teardown + LLM merge -> brief-data.json, rendered by scripts/render-brief.ts.",
+  "scripts": {
+    "brief": "bun creative-brief.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}

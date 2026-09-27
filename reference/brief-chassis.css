@@ -1,0 +1,69 @@
+/* GENERATED FILE — DO NOT EDIT (source: lib/report-chassis/components.ts; regen: bun run sync-house-skin).
+ * The house COMPONENT ANATOMY for SKIN C (field brief) — creator-facing working documents read on a
+ * phone. Flat surfaces, hairline rules, no offset shadows, a dark cover block. Paste verbatim after
+ * the Skin C :root and the @font-face block. Do not hand-tune a value here — change
+ * lib/report-chassis/components.ts and re-sync. */
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased;font-family:var(--font-body)}
+.wrap{max-width:720px;margin:0 auto;background:var(--paper)}
+h1,h2,h3{font-family:var(--font-heading);letter-spacing:-.02em;margin:0}
+b,strong{font-weight:700}
+a{color:var(--clay-deep);text-decoration:none;font-weight:700}
+a:hover{text-decoration:underline}
+.muted{color:var(--muted)}
+.eyebrow{font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--clay-deep)}
+.lead{font-size:13px;line-height:1.55;color:var(--muted);margin-top:6px}
+.cite{display:flex;gap:8px;font-size:12px;line-height:1.5;color:var(--muted);margin-top:10px}
+.cite .arw{color:var(--line);flex:none}
+
+.cover{background:var(--ink);color:#fff;padding:26px 26px 30px}
+.cover .brandbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cover .logo{height:26px;width:auto;display:block;filter:invert(1) brightness(2)}
+.cover .brand-word{font-family:var(--font-heading);font-size:19px;font-weight:700;letter-spacing:-.02em;color:#fff}
+.cover .stamp{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.cover .eyebrow{color:var(--clay-deep);margin-top:30px;display:block}
+.cover h1{font-size:34px;line-height:1.14;font-weight:700;margin-top:12px;color:#fff;text-wrap:pretty}
+.cover .dek{font-size:12.5px;line-height:1.5;color:var(--muted);margin-top:14px}
+.cover .prod{display:flex;gap:14px;align-items:center;margin-top:24px;padding-top:20px;border-top:1px solid rgba(255,255,255,.14)}
+.cover .photo{width:60px;height:60px;flex:none;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.1)}
+.cover .photo img{width:100%;height:100%;object-fit:cover;display:block}
+.cover .pname{font-weight:700;font-size:14px;line-height:1.3}
+.cover .pmeta{font-size:12px;color:var(--muted);margin-top:3px}
+
+.sec{padding:28px 26px 0}
+.sec h2{font-size:15px;font-weight:700;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.sec h2 .count{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+
+.shots{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.shot{display:flex;gap:14px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:6px}
+.shot .badge{width:26px;height:26px;flex:none;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.shot .txt{font-size:15px;line-height:1.5}
+
+.setup{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.srow{display:flex;gap:10px;align-items:baseline}
+.slabel{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:#fff;background:var(--muted);padding:3px 7px;border-radius:3px;flex:none}
+.sval{font-size:14px;line-height:1.5}
+
+.points{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.point .claim{font-size:14.5px;font-weight:700;line-height:1.4}
+.point .ev{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
+
+.wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.wc{display:block}
+.wthumb{display:block;position:relative;aspect-ratio:4/5;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
+.wthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.wthumb .play{position:absolute;left:6px;bottom:6px;background:rgba(20,22,26,.86);color:#fff;font-size:9px;font-weight:700;letter-spacing:.06em;padding:3px 6px;border-radius:3px}
+.wh{font-weight:700;font-size:11px;margin-top:6px;color:var(--ink)}
+.wg{font-size:13px;font-weight:700;color:var(--clay);margin-top:1px}
+.wv{font-size:10.5px;color:var(--muted);margin-top:1px}
+.ww{font-size:12px;line-height:1.5;color:var(--slate);margin-top:5px}
+
+.band{margin:28px 26px 0;padding:16px;border-radius:6px;background:var(--surface-alt)}
+.band .bh{font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--ink)}
+.band .rows{display:flex;flex-direction:column;gap:8px;margin-top:10px;font-size:13.5px;line-height:1.5}
+.band.alert{background:var(--red-tint)}
+.band.alert .bh{color:var(--red)}
+.band.note{background:var(--surface-alt);font-size:12px;line-height:1.55;color:var(--slate)}
+
+.foot{margin:30px 26px 0;padding:16px 0 40px;border-top:1px solid var(--line);font-size:10.5px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}

@@ -1,0 +1,14 @@
+{
+  "name": "dark-horse-outreach-engine",
+  "private": true,
+  "type": "module",
+  "description": "Dark-horse outreach: scout competitor products for fast-ramping creators (read-only /intelligence/* search + creators list), then draft 2-3 DMs per creator tier. Draft only; never sends; no writes of any kind. Powers /dark-horse-outreach.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}

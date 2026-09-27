@@ -1,0 +1,86 @@
+{
+  "_comment": "Default CALIBRATION for the affiliate health score. Brand name, cruva_shop_id and brand_tokens live in the CLIENT config (configs/affiliate-health-score.json); only tunables live here. Client config's `calibration` block deep-overrides these keys. Anchors were calibrated on CAKES Body's roster + MoM direction (Spec B) — RE-READ each pillar against a real shop's output before quoting a grade. Spec A (structural fallback) fires when /shop/stats returns an empty stat set.",
+
+  "n_trailing": 3,
+
+  "pillar_weights": {
+    "acquisition": 20,
+    "activation": 25,
+    "efficiency": 20,
+    "retention": 20,
+    "concentration": 15
+  },
+
+  "band_cutoffs": {
+    "healthy": 80,
+    "stable": 60,
+    "at_risk": 40
+  },
+  "floor_at_risk_max": 59,
+
+  "stat_keys": [
+    "affiliate_gmv",
+    "total_gmv",
+    "affiliate_units_sold",
+    "videos_posted",
+    "videos_with_sales",
+    "video_views",
+    "gpm",
+    "commission",
+    "distinct_creators",
+    "first_time_posters",
+    "daily_active_affiliates",
+    "sample_requests",
+    "samples_approved",
+    "samples_delivered",
+    "gmv_per_sample_delivered",
+    "avg_videos_per_creator",
+    "avg_gmv_per_video",
+    "sample_ratio",
+    "reply_ratio",
+    "dms_sent",
+    "replies"
+  ],
+
+  "anchors": {
+    "_comment": "ratio = LEVEL vs own trailing baseline (current ÷ baseline mean): 1.0x = 70 'holding', 1.2x = excellent, 0.5x = 0. The others are structural absolutes (percent shares; lower is better for the two share metrics, higher for mid-tier depth).",
+    "ratio": [[0.5, 0], [0.8, 40], [1.0, 70], [1.2, 100]],
+    "top10Share": [[15, 100], [40, 75], [60, 40], [85, 0]],
+    "topSkuShare": [[15, 100], [30, 75], [50, 40], [80, 0]],
+    "midTier": [[10, 0], [20, 40], [40, 75], [70, 100]]
+  },
+
+  "lever_plays": {
+    "_comment": "One lever-play line per scored metric label — the optimization-key / causal-breakout fix copy. Keyed by the metric's exact label so the copy stays data-adjacent and tunable per client. Labels without a play are skipped in the optimization key.",
+    "Active creators vs baseline": { "title": "Scale creator outreach", "play": "Raise weekly outreach and target-collab invites until actives clear the norm. Supply leads every other pillar by a window." },
+    "First-time posters vs baseline": { "title": "Open the top of funnel", "play": "Widen open-collab and auto-approve tiers for proven categories so new faces post in week one." },
+    "Sample throughput vs baseline": { "title": "Clear the sample queue", "play": "Hold a 48-hour approval SLA and batch-ship weekly so deliveries never queue-stall." },
+    "Sample demand vs baseline": { "title": "Stoke sample demand", "play": "Refresh the sample offer on the hero SKU and re-pitch dormant applicants to keep requests above norm." },
+    "Sale-rate vs baseline": { "title": "Cut zero-sale formats", "play": "Brief only the angles present in this window's converting videos; retire formats that never sell." },
+    "GPM vs baseline": { "title": "Spread the proven hook", "play": "Push the winning hook and format into new creators' briefs. GPM rises when the median video sells, not just the whales." },
+    "GMV per video vs baseline": { "title": "Rebuild the brief", "play": "Reverse-engineer the top GMV earners this window into the next brief and retire diluted angles." },
+    "Content velocity vs baseline": { "title": "Get the second video", "play": "Nudge every one-video creator for a second post with their proven product. Repeat posts cost no sample and no outreach." },
+    "Top-10 creator GMV share": { "title": "Develop the mid-tier", "play": "Push rank 11-30 creators toward whale output with better briefs and priority samples so the top row matters less." },
+    "Top-SKU GMV share": { "title": "Diversify the SKU mix", "play": "Seed samples for the #2 and #3 SKUs to proven creators so one product never carries the program." },
+    "Mid-tier depth (outside top-10)": { "title": "Grow the bench", "play": "Convert one-video stoppers and fast-growers into consistent posters to deepen GMV outside the top 10." },
+    "Roster earning GMV": { "title": "Activate the silent roster", "play": "Sample + brief the signed-up creators who have never earned; a first sale converts a roster row into a producer." },
+    "Fast-growing share": { "title": "Feed the fast-growers", "play": "Priority samples and fresh briefs to every is_fast_growing creator while their curve is still bending up." },
+    "Median GMV per 1k views": { "title": "Lift the median video", "play": "Push the proven hook into mid-roster briefs — the median rises when ordinary creators convert, not when whales spike." }
+  },
+
+  "fallback": {
+    "_comment": "Spec A — structural-only score from /timeseries/affiliates when /shop/stats is empty (demo shops). No trend. Only the four pillars the roster structure can honestly support are scored; Acquisition & Retention (which need windowed history) drop out and are disclosed. `efficiencyGpm` anchors are $ GMV per 1k views (median across the roster).",
+    "weights": {
+      "activation": 30,
+      "growth": 20,
+      "efficiency": 25,
+      "concentration": 25
+    },
+    "anchors": {
+      "top10Share": [[15, 100], [40, 75], [60, 40], [85, 0]],
+      "activationShare": [[15, 0], [35, 40], [55, 70], [75, 100]],
+      "growthShare": [[2, 0], [8, 40], [15, 70], [25, 100]],
+      "efficiencyGpm": [[100, 0], [400, 40], [800, 70], [1500, 100]]
+    }
+  }
+}

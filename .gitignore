@@ -1,0 +1,49 @@
+# --- Secrets — never commit a key. One shared key lives in the repo-root .env. ---
+.env
+.env.*
+clients/*/.env
+clients/*/.env.*
+*.key
+*.pem
+# MCP / secret-manager configs that carry tokens
+.mcp.json
+.factory/
+# ...but keep the example files so anyone knows which keys to fill in
+!.env.example
+!clients/*/.env.example
+
+# --- Runtime data & deliverables are local-only; only committed configs/notes ship ---
+clients/*/data/
+clients/*/deliverables/
+# The engines resolve their output relative to the working directory, and README
+# tells you to run from the repo root — so a run lands HERE, not under clients/.
+# Without these two lines a `git add -A` after a run commits a client's videos,
+# transcripts and draft brief. It has happened; that is why they are here.
+deliverables/
+data/
+out/
+tmp/
+
+# --- Node / Bun runtime junk ---
+node_modules/
+dist/
+build/
+.cache/
+*.tsbuildinfo
+
+# --- OS / editor noise ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+.golden-tmp/
+
+# Python — this repo is Bun + TypeScript (enforced by scripts/check-runtime.ts)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# weekly-client-report: the md + Slack draft commit, the offline HTML (base64 fonts) does not
+clients/*/reports/*.html

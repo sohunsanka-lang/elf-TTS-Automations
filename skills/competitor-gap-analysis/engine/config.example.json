@@ -1,0 +1,16 @@
+{
+  "_comment": "Calibration defaults for the competitive gap analysis. A client's configs/competitor-gap-analysis.json `calibration` block overrides any key here. These are the rule engine's ONLY tunables; the section spine is fixed by template.html.",
+  "stat_keys": ["affiliate_gmv", "videos_posted", "distinct_creators", "video_views"],
+  "_stat_keys_comment": "Keys POST /shop/stats accepts on this account. An unknown key 400s the whole call, so add keys only after a probe.",
+  "cohort_size": 6,
+  "leaders": 3,
+  "scale_ratio": 10,
+  "pace_ahead": 100,
+  "pace_far_behind": 50,
+  "_cohort_comment": "Same cohort rule as /biweekly-client-deck: config competitors[] wins; otherwise the cohort_size brands nearest the target in 30-day GMV within scale_ratio x, supplemented with the next-nearest. ahead >= pace_ahead % of the peer median, far behind < pace_far_behind %.",
+  "activation_band": [0.8, 1, 1.2],
+  "_activation_band_comment": "Recruitment math (only when sample_capacity_per_month is set): conservative / expected / optimistic multipliers on the MEASURED sample-to-post rate from /affiliate/samples/funnel.",
+  "activation_floor": 0.2,
+  "catalog_material_share": 0.5,
+  "axis_cap": 540
+}

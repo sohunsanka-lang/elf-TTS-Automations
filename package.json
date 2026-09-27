@@ -1,0 +1,25 @@
+{
+  "name": "tts-automations-template",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Template client repo for TikTok Shop automations on Cruva: seven skills, the house presentation kit, the check gate. Use this template, add a client row, scaffold, run.",
+  "scripts": {
+    "sync-house-skin": "bun scripts/sync-house-skin.ts",
+    "check-presentation": "bun scripts/check-presentation.ts",
+    "check": "bun scripts/check-shops.ts && bun scripts/check-kit.ts && bun scripts/check-presentation.ts && bun scripts/check-runtime.ts && bun scripts/make-example-fixtures.ts --check && bun scripts/check-golden.ts && bun run check:engines",
+    "render-brief": "bun scripts/render-brief.ts",
+    "render-gap-analysis": "bun scripts/render-gap-analysis.ts",
+    "check-golden": "bun scripts/check-golden.ts",
+    "sync-golden": "bun scripts/check-golden.ts --write",
+    "check-runtime": "bun scripts/check-runtime.ts",
+    "check:engines": "bun scripts/check-engines.ts",
+    "install-engines": "bun scripts/check-engines.ts --install",
+    "scaffold-client": "bun scripts/scaffold-client.ts",
+    "check-shops": "bun scripts/check-shops.ts",
+    "check-kit": "bun scripts/check-kit.ts",
+    "render-report": "bun lib/report-kit/kit.ts render",
+    "cruva-probe": "bun scripts/cruva-probe.ts",
+    "make-fixtures": "bun scripts/make-example-fixtures.ts"
+  }
+}

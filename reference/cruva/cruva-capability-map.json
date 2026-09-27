@@ -1,0 +1,382 @@
+{
+  "_freshness": {
+    "verified": "2026-09-04",
+    "method": "live-probe",
+    "scope": "REST route census against live shops on this account via scripts/cruva-probe.ts. Records STATUS and top-level response keys only — a 200 proves the route exists and names its envelope; it does not verify the fields inside results[]. See ../FRESHNESS.md §9."
+  },
+  "vendor": "cruva",
+  "series": "p",
+  "generatedAt": "2026-09-04",
+  "shop": {
+    "slug": "verb-products",
+    "plan": "scale"
+  },
+  "_intelligence_access": "10/10 of the vendor's enterprise-tagged endpoints reachable on this key; re-confirmed on chella, amazfit, benchmark-abrasives and willer-time. A 403 here would mean the account lost access.",
+  "probes": [
+    {
+      "id": "p001",
+      "path": "/account/shops",
+      "method": "GET",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "data[] of 15",
+      "exists": true,
+      "note": "key check — no x-shop-id"
+    },
+    {
+      "id": "p002",
+      "path": "/shop/stats",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "stats",
+      "exists": true
+    },
+    {
+      "id": "p003",
+      "path": "/shop/products",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "data[] of 5",
+      "exists": true
+    },
+    {
+      "id": "p004",
+      "path": "/shop/sps",
+      "method": "GET",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "sps",
+      "exists": true
+    },
+    {
+      "id": "p005",
+      "path": "/timeseries/affiliates",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "data[] of 5",
+      "exists": true
+    },
+    {
+      "id": "p006",
+      "path": "/timeseries/videos",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "data[] of 5",
+      "exists": true
+    },
+    {
+      "id": "p007",
+      "path": "/timeseries/products",
+      "method": "POST",
+      "status": 400,
+      "documented_as": "standard",
+      "envelope": "error: date_range.from and date_range.to are required.",
+      "exists": true
+    },
+    {
+      "id": "p008",
+      "path": "/affiliate/crm/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page_offset, page_size, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p009",
+      "path": "/affiliate/videos/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page_offset, page_size, results, sort_by, sort_direction, total_count",
+      "exists": true
+    },
+    {
+      "id": "p010",
+      "path": "/affiliate/lives/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page_offset, page_size, results, sort_by, sort_direction, total_count",
+      "exists": true
+    },
+    {
+      "id": "p011",
+      "path": "/affiliate/samples/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page, page_size, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p012",
+      "path": "/affiliate/message/inbox",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "conversations, has_more, next_page_token, success",
+      "exists": true
+    },
+    {
+      "id": "p013",
+      "path": "/affiliate/message/list",
+      "method": "POST",
+      "status": 400,
+      "documented_as": "standard",
+      "envelope": "error: Missing handle or conversation_id in request body.",
+      "exists": true
+    },
+    {
+      "id": "p014",
+      "path": "/affiliate/marketplace/search",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "age, avg_commission_rate, bio, body_type, brand_collaborations, category, category_splits, content_quality",
+      "exists": true
+    },
+    {
+      "id": "p015",
+      "path": "/spark/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page_offset, page_size, results, sort_by, sort_direction, total_count",
+      "exists": true
+    },
+    {
+      "id": "p016",
+      "path": "/ads/campaigns",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "campaigns, page, page_size, sort_by, sort_direction, total_count, totals",
+      "exists": true
+    },
+    {
+      "id": "p017",
+      "path": "/ads/creatives",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "available_statuses, creatives, page, page_size, sort_by, sort_direction, total_count",
+      "exists": true
+    },
+    {
+      "id": "p018",
+      "path": "/automations/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page, page_size, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p019",
+      "path": "/automations/categories/list",
+      "method": "GET",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "data[] of 25",
+      "exists": true
+    },
+    {
+      "id": "p020",
+      "path": "/groups/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page, page_size, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p021",
+      "path": "/community/campaigns/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page, page_size, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p022",
+      "path": "/community/balance",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "balance, charges_count, currency, total_charges, total_transfers, transfers_count",
+      "exists": true
+    },
+    {
+      "id": "p023",
+      "path": "/community/stats",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "date_from, date_to, scope, series",
+      "exists": true
+    },
+    {
+      "id": "p024",
+      "path": "/intelligence/brands/search",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "data[] of 3",
+      "exists": true
+    },
+    {
+      "id": "p025",
+      "path": "/intelligence/products/search",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "data[] of 3",
+      "exists": true
+    },
+    {
+      "id": "p026",
+      "path": "/intelligence/brands/creators/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "has_more, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p027",
+      "path": "/intelligence/brands/videos/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "has_more, page, page_size, results, total",
+      "exists": true
+    },
+    {
+      "id": "p028",
+      "path": "/intelligence/creators/brands/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "creator_id, creator_oecuid, has_more, page, page_size, region, results, ts_end",
+      "exists": true
+    },
+    {
+      "id": "p029",
+      "path": "/intelligence/creators/products/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "creator_id, creator_oecuid, has_more, page, page_size, region, results, ts_end",
+      "exists": true
+    },
+    {
+      "id": "p030",
+      "path": "/intelligence/creators/videos/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "has_more, page, page_size, results",
+      "exists": true
+    },
+    {
+      "id": "p031",
+      "path": "/intelligence/products/creators/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "has_more, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p032",
+      "path": "/intelligence/products/videos/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "enterprise",
+      "envelope": "has_more, page, page_size, results",
+      "exists": true
+    },
+    {
+      "id": "p033",
+      "path": "/workflows/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p034",
+      "path": "/tags/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p035",
+      "path": "/lists/list",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "has_more, page, page_size, results, total_count",
+      "exists": true
+    },
+    {
+      "id": "p036",
+      "path": "/affiliate/samples/funnel",
+      "method": "POST",
+      "status": 200,
+      "documented_as": "standard",
+      "envelope": "biggest_bottleneck, by_status, funnel, time_field, time_from, time_to, timing, total_count",
+      "exists": true
+    },
+    {
+      "id": "p037",
+      "path": "/lists/get",
+      "method": "POST",
+      "status": 400,
+      "documented_as": "standard",
+      "envelope": "error: list_id is required and must be an integer",
+      "exists": true,
+      "note": "400 for a missing list_id is a pass — it proves the route"
+    },
+    {
+      "id": "p038",
+      "path": "/workflows/get",
+      "method": "POST",
+      "status": 400,
+      "documented_as": "standard",
+      "envelope": "error: Missing workflow_id",
+      "exists": true,
+      "note": "400 for a missing workflow_id is a pass"
+    },
+    {
+      "id": "p039",
+      "path": "/community/campaigns/participants/list",
+      "method": "POST",
+      "status": 404,
+      "documented_as": "absent",
+      "envelope": "error: Not found",
+      "exists": false,
+      "note": "MCP-only; re-proving the 404"
+    },
+    {
+      "id": "p040",
+      "path": "/email/campaigns/list",
+      "method": "POST",
+      "status": 404,
+      "documented_as": "absent",
+      "envelope": "error: Not found",
+      "exists": false,
+      "note": "re-proving the 404"
+    }
+  ]
+}

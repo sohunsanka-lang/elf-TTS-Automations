@@ -1,0 +1,21 @@
+{
+  "_comment": "Copy to clients/<client>/configs/dark-horse-outreach.json. Draft only: nothing is sent and nothing is written to the shop platform.",
+  "brand": "Example Brand",
+  "cruva_shop_id": "<internal shop id>",
+  "region": "us",
+  "search_term": "protein",
+  "_competitors_comment": "brand = marketplace brand name; needles = case-insensitive substrings matched against product_name + shop_name in ONE search page of 50 (sorted by sales). Empty needles = the brand name is the needle. The top-selling match is that brand's product.",
+  "competitors": [
+    { "brand": "Competitor A", "needles": ["competitor a"] }
+  ],
+  "_thresholds_comment": "Optional. Defaults: min_growth 0.5 (+50% wk/wk), min_week1_gmv 50, min_week2_gmv 500, max_week2_gmv 10000.",
+  "thresholds": {},
+  "_windows_comment": "null = the last two complete Sun-Sat weeks (or the two ending --window-end). Pin with { \"week1\": {from,to}, \"week2\": {from,to} }.",
+  "windows": null,
+  "offer": {
+    "product_name": "Hero product",
+    "brand_one_liner": "One plain sentence. No health or performance claims.",
+    "sample_offer": "free sample",
+    "commission_pct": null
+  }
+}

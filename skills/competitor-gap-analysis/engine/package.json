@@ -1,0 +1,14 @@
+{
+  "name": "competitor-gap-analysis-engine",
+  "private": true,
+  "type": "module",
+  "description": "Brand-agnostic competitive gap analysis (Cruva REST shop stats + marketplace category cohort → four-lever gap vs the peer median → flat token JSON for scripts/render-gap-analysis.ts). Rule-derived prose, no LLM. Read-only.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}

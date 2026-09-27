@@ -1,0 +1,419 @@
+{
+  "brand": "Alpine USA",
+  "mode": "spec-b",
+  "window": {
+    "from": "2026-08-27",
+    "to": "2026-09-25"
+  },
+  "windowDays": 30,
+  "generatedAt": "2026-09-25",
+  "index": 93,
+  "grade": "Healthy",
+  "tone": "green",
+  "fragile": false,
+  "hasRedPillar": false,
+  "overallTrend": 50.210272369347074,
+  "trajectory": [
+    {
+      "label": "06-27",
+      "index": null
+    },
+    {
+      "label": "07-27",
+      "index": 90
+    },
+    {
+      "label": "08-26",
+      "index": 95
+    },
+    {
+      "label": "09-25",
+      "index": 93
+    }
+  ],
+  "pillars": [
+    {
+      "key": "acquisition",
+      "name": "Acquisition",
+      "weight": 20,
+      "metrics": [
+        {
+          "label": "Active creators vs baseline",
+          "display": "403 · 328% of norm",
+          "basis": "3-window baseline 123",
+          "score": 100
+        },
+        {
+          "label": "First-time posters vs baseline",
+          "display": "230 · 295% of norm",
+          "basis": "3-window baseline 78 · 57.1% of actives are new",
+          "score": 100
+        }
+      ],
+      "trend": 58.86010362694301,
+      "score": 100,
+      "tone": "green"
+    },
+    {
+      "key": "activation",
+      "name": "Activation",
+      "weight": 25,
+      "metrics": [
+        {
+          "label": "Sample throughput vs baseline",
+          "display": "1,100 · 982% of norm",
+          "basis": "3-window baseline 112",
+          "score": 100
+        },
+        {
+          "label": "Sample demand vs baseline",
+          "display": "2,939 requests · 994% of norm",
+          "basis": "3-window baseline 296",
+          "score": 100
+        },
+        {
+          "label": "GMV per delivered sample",
+          "display": "$102",
+          "score": null,
+          "basis": "context only — derived ratio (GMV ÷ samples); rises mechanically when deliveries fall"
+        },
+        {
+          "label": "True sample-to-post rate",
+          "display": "N/A",
+          "basis": "REST /samples/list is a live queue, not posted history — v1 gap",
+          "score": null
+        }
+      ],
+      "trend": 96.10027855153203,
+      "score": 100,
+      "tone": "green"
+    },
+    {
+      "key": "efficiency",
+      "name": "Efficiency",
+      "weight": 20,
+      "metrics": [
+        {
+          "label": "Sale-rate vs baseline",
+          "display": "N/A",
+          "score": null,
+          "basis": "videos with sales mirrors videos posted on this shop in every window; the data source does not separate the two here, so sale rate cannot be measured"
+        },
+        {
+          "label": "GPM vs baseline",
+          "display": "$60/1k · 102% of norm",
+          "basis": "3-window baseline 58.7 · roster context: p14 of active creators",
+          "score": 72.59825079509312
+        },
+        {
+          "label": "GMV per video vs baseline",
+          "display": "$612 · 103% of norm",
+          "basis": "3-window baseline 595",
+          "score": 74.2303231987092
+        }
+      ],
+      "trend": 3.274447791583565,
+      "score": 73.41428699690115,
+      "tone": "green"
+    },
+    {
+      "key": "retention",
+      "name": "Retention",
+      "weight": 20,
+      "metrics": [
+        {
+          "label": "Content velocity vs baseline",
+          "display": "3.00 videos/creator · 186% of norm",
+          "basis": "3-window baseline 1.62",
+          "score": 100
+        },
+        {
+          "label": "Cohort M2 retention",
+          "display": "N/A",
+          "basis": "needs multi-month snapshot warehouse — v2",
+          "score": null
+        }
+      ],
+      "trend": 31.13375796178344,
+      "score": 100,
+      "tone": "green"
+    },
+    {
+      "key": "concentration",
+      "name": "Concentration",
+      "weight": 15,
+      "metrics": [
+        {
+          "label": "Top-10 creator GMV share",
+          "display": "28.5%",
+          "basis": "top-3 = 14.6% · structural (lifetime GMV) · organic-only sensitivity: 28.3%",
+          "score": 86.54980545588809
+        },
+        {
+          "label": "Top-SKU GMV share",
+          "display": "27.9%",
+          "basis": "5 SKUs in mix",
+          "score": 78.51454370539025
+        },
+        {
+          "label": "Mid-tier depth (outside top-10)",
+          "display": "71.5%",
+          "basis": "GMV not concentrated in whales",
+          "score": 100
+        },
+        {
+          "label": "GMV Max attribution exposure",
+          "display": "70% of video GMV boosted",
+          "score": null,
+          "basis": "guardrail, not scored — 8 active campaigns / 4 SKUs / $22,838 spend; boosted-video GMV blends paid+organic attribution"
+        }
+      ],
+      "trend": null,
+      "score": 88.35478305375945,
+      "tone": "green"
+    }
+  ],
+  "kpis": [
+    {
+      "label": "Affiliate GMV (30d)",
+      "value": "$111,690",
+      "delta": 7.98
+    },
+    {
+      "label": "Samples delivered",
+      "value": "1,100",
+      "delta": 326.36
+    },
+    {
+      "label": "First-time posters",
+      "value": "230",
+      "delta": 94.92
+    },
+    {
+      "label": "Fast-growing creators",
+      "value": "72",
+      "note": "522 active w/ GMV"
+    }
+  ],
+  "sps": null,
+  "concentration": {
+    "top3Share": 14.550101421939699,
+    "top10Share": 28.450194544111913,
+    "midTierDepth": 71.54980545588809
+  },
+  "topCreators": [
+    {
+      "handle": "floridafishingcompany",
+      "gmv": 227749.7,
+      "videos": 1973,
+      "fast": false
+    },
+    {
+      "handle": "goneaftertoday",
+      "gmv": 176624.31,
+      "videos": 1419,
+      "fast": false
+    },
+    {
+      "handle": "docmisterios",
+      "gmv": 91000.7,
+      "videos": 706,
+      "fast": false
+    },
+    {
+      "handle": "breakingnewstodayy",
+      "gmv": 81859.22,
+      "videos": 678,
+      "fast": false
+    },
+    {
+      "handle": "drodoesitt",
+      "gmv": 77073.09,
+      "videos": 656,
+      "fast": false
+    },
+    {
+      "handle": "lovechaos85",
+      "gmv": 76753.2,
+      "videos": 639,
+      "fast": true
+    },
+    {
+      "handle": "supplem3ntal",
+      "gmv": 75391.33,
+      "videos": 643,
+      "fast": false
+    },
+    {
+      "handle": "officialanimalpak",
+      "gmv": 58401.46,
+      "videos": 458,
+      "fast": false
+    }
+  ],
+  "upAndComers": [
+    {
+      "handle": "lovechaos85",
+      "gmv": 76753.2,
+      "videos": 639,
+      "fast": true
+    },
+    {
+      "handle": "drakesmithlogan",
+      "gmv": 32605.05,
+      "videos": 230,
+      "fast": true
+    },
+    {
+      "handle": "_rockulos1",
+      "gmv": 24677.32,
+      "videos": 241,
+      "fast": true
+    },
+    {
+      "handle": "rysedeals",
+      "gmv": 19259.44,
+      "videos": 179,
+      "fast": true
+    },
+    {
+      "handle": "paizlee_",
+      "gmv": 18650.77,
+      "videos": 151,
+      "fast": true
+    },
+    {
+      "handle": "marianoresendez81",
+      "gmv": 12225.59,
+      "videos": 93,
+      "fast": true
+    }
+  ],
+  "gmvMax": {
+    "paidGmvShare": 70.32060678465942,
+    "activeCampaigns": 8,
+    "activeSkus": 4,
+    "adSpend": 22837.64,
+    "top10Organic": 28.256539912456716
+  },
+  "summary": "Graded against the shop's own trailing 3 windows, not industry numbers. Strongest: Retention 100 — creator output (3.00 videos/creator vs its norm). Weakest: Efficiency 73 — content economics (GMV/video $544 → $612 over 4 windows). Structurally the program reads deep (Concentration 88: top-10 creators hold 28% of GMV, top SKU 28%). Trend ▲▲ rising fast.",
+  "fixes": [
+    {
+      "title": "Re-activate one-video creators",
+      "body": "0 creators stopped after one post. A second-video nudge with their proven product is the cheapest GMV available."
+    },
+    {
+      "title": "Rebuild briefs from the top-converting videos",
+      "body": "GMV per video ran $544 → $612 across 4 windows. 1,210 videos posted this window — reverse-engineer the top GMV earners into the next brief."
+    },
+    {
+      "title": "Protect the top row",
+      "body": "69 creators earning $10K+ carry 63% of structural GMV. Lock usage rights and retainers on them — and note 70% of video GMV sits on GMV Max-boosted posts, so read individual GMV with the paid-attribution caveat."
+    },
+    {
+      "title": "Keep the sample engine at pace",
+      "body": "Deliveries run at 982% of the trailing norm (1,100 vs ~112), on 2,939 requests. Clear the approval queue weekly; ignore the flattering GMV-per-sample ratio — it rises when deliveries fall."
+    }
+  ],
+  "diagnosis": [
+    {
+      "name": "Acquisition",
+      "tone": "green",
+      "score": 100,
+      "trend": 58.86010362694301,
+      "cause": "Active creators vs baseline: 403 · 328% of norm (100 pts, the pillar's weakest input). 3-window baseline 123.",
+      "why": "New creators are the raw input every other pillar consumes. 230 first-timers arrived this window (57% of actives); they become next window's sample requests and videos. When supply stalls, Activation and Retention follow a window later.",
+      "fix": "Scale creator outreach — Raise weekly outreach and target-collab invites until actives clear the norm. Supply leads every other pillar by a window."
+    },
+    {
+      "name": "Activation",
+      "tone": "green",
+      "score": 100,
+      "trend": 96.10027855153203,
+      "cause": "Sample throughput vs baseline: 1,100 · 982% of norm (100 pts, the pillar's weakest input). 3-window baseline 112.",
+      "why": "Samples are the bridge from signed-up creator to posted video: 1,100 deliveries on 2,939 requests this window. A delivery stall today reads as a posting stall next window, so this pillar leads Efficiency.",
+      "fix": "Clear the sample queue — Hold a 48-hour approval SLA and batch-ship weekly so deliveries never queue-stall."
+    },
+    {
+      "name": "Efficiency",
+      "tone": "green",
+      "score": 73.41428699690115,
+      "trend": 3.274447791583565,
+      "cause": "GPM vs baseline: $60/1k · 102% of norm (73 pts, the pillar's weakest input). 3-window baseline 58.7 · roster context: p14 of active creators.",
+      "why": "Economics decide whether volume becomes GMV. At $612 per video and $60 GPM, each incremental video is worth real money; if these fall while posting volume rises, the briefs are diluting and volume is masking decay.",
+      "fix": "Spread the proven hook — Push the winning hook and format into new creators' briefs. GPM rises when the median video sells, not just the whales."
+    },
+    {
+      "name": "Retention",
+      "tone": "green",
+      "score": 100,
+      "trend": 31.13375796178344,
+      "cause": "Content velocity vs baseline: 3.00 videos/creator · 186% of norm (100 pts, the pillar's weakest input). 3-window baseline 1.62.",
+      "why": "Repeat posting compounds: 3.00 videos/creator this window. A second video from an existing creator costs no sample and no outreach, and the 0 one-video stoppers are the ceiling on velocity.",
+      "fix": "Get the second video — Nudge every one-video creator for a second post with their proven product. Repeat posts cost no sample and no outreach."
+    },
+    {
+      "name": "Concentration",
+      "tone": "green",
+      "score": 88.35478305375945,
+      "trend": null,
+      "cause": "Top-SKU GMV share: 27.9% (79 pts, the pillar's weakest input). 5 SKUs in mix.",
+      "why": "Concentration is key-man risk. The top 10 creators hold 28% of GMV (single biggest: 7%) and the top SKU 28%; losing one whale or one SKU listing moves total GMV by that share overnight.",
+      "fix": "Diversify the SKU mix — Seed samples for the #2 and #3 SKUs to proven creators so one product never carries the program."
+    }
+  ],
+  "levers": [
+    {
+      "title": "Spread the proven hook",
+      "play": "Push the winning hook and format into new creators' briefs. GPM rises when the median video sells, not just the whales.",
+      "pillar": "Efficiency",
+      "metric": "GPM vs baseline",
+      "current": 73,
+      "gain": 2.740174920490688
+    },
+    {
+      "title": "Rebuild the brief",
+      "play": "Reverse-engineer the top GMV earners this window into the next brief and retire diluted angles.",
+      "pillar": "Efficiency",
+      "metric": "GMV per video vs baseline",
+      "current": 74,
+      "gain": 2.57696768012908
+    },
+    {
+      "title": "Diversify the SKU mix",
+      "play": "Seed samples for the #2 and #3 SKUs to proven creators so one product never carries the program.",
+      "pillar": "Concentration",
+      "metric": "Top-SKU GMV share",
+      "current": 79,
+      "gain": 1.0742728147304872
+    },
+    {
+      "title": "Develop the mid-tier",
+      "play": "Push rank 11-30 creators toward whale output with better briefs and priority samples so the top row matters less.",
+      "pillar": "Concentration",
+      "metric": "Top-10 creator GMV share",
+      "current": 87,
+      "gain": 0.6725097272055954
+    }
+  ],
+  "leaks": [],
+  "disclosures": [
+    "GMV per sample (derived ratio)",
+    "true sample-to-post rate",
+    "time-to-first-video",
+    "cohort M2 retention",
+    "sample ROI (needs COGS)",
+    "commission efficiency (needs target rate)"
+  ],
+  "tokens": {
+    "ink": "#181310",
+    "surface": "#FBF3E9",
+    "hero": "#FBE4D8",
+    "card": "#FFFDF9",
+    "line": "#181310",
+    "primary": "#181310",
+    "accent": "#D97757",
+    "accent2": "#BD5D42",
+    "muted": "#7A6E63"
+  }
+}

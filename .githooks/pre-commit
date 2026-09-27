@@ -1,0 +1,24 @@
+#!/bin/sh
+# Blocks a commit that breaks the canon, the runtime rule, or a golden render.
+#
+# Enable once per clone:   git config core.hooksPath .githooks
+# Skip deliberately:       git commit --no-verify
+#
+# Same `bun run check` CI runs.
+if ! command -v bun >/dev/null 2>&1; then
+  echo "pre-commit: bun not on PATH, skipping checks."
+  exit 0
+fi
+# Every engine carries its own devDependencies (tsc). The engine list comes from
+# a glob over skills/*/engine/package.json, so a new engine can never be missed.
+if ! bun scripts/check-engines.ts --verify-installed; then
+  echo "pre-commit: run  bun run install-engines"
+  exit 1
+fi
+
+echo "pre-commit: bun run check..."
+if ! bun run check; then
+  echo ""
+  echo "pre-commit: FAILED. Fix the errors above, or commit with --no-verify if you know why."
+  exit 1
+fi

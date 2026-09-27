@@ -1,0 +1,1556 @@
+{
+  "_freshness": {
+    "verified": "2026-09-04",
+    "method": "live-probe",
+    "scope": "endpoint inventory + rate limits reconciled against a live probe (scripts/cruva-probe.ts) on 2026-09-04; per-endpoint request/response bodies below are still the vendor's own docs unless an entry says otherwise"
+  },
+  "name": "Cruva API",
+  "base_url": "https://api.cruva.com",
+  "authentication": {
+    "description": "All API requests require the following headers.",
+    "required_headers": {
+      "Content-Type": "application/json",
+      "x-api-key": "<your_api_key>",
+      "x-shop-id": "<your_shop_id>"
+    },
+    "shop_id_note": "The x-shop-id header is a Cruva internal shop ID — it is not the same as your TikTok shop ID/code. To find it: (1) go to cruva.com/dashboard/my-shops, (2) click the dropdown on the right of the shop and choose View Info, (3) copy the Shop ID from the popup."
+  },
+  "rate_limits": {
+    "per_second": 3,
+    "per_day": 1000000,
+    "_per_day_note": "Observed in a live 429 body ({\"daily_limit\":1000000,\"daily_used\":21}). Earlier copies of this file said 50,000. The per-second burst limit is the one that actually bites."
+  },
+  "endpoints": [
+    {
+      "id": "idempotency-get",
+      "title": "Idempotency - Lookup by Key",
+      "category": "Idempotency",
+      "tier": "standard",
+      "method": "GET",
+      "url": "https://api.cruva.com/idempotency/<key>",
+      "description": "Retrieve a previously stored idempotent response by its key (scoped to the current shop via `x-shop-id`). Useful when a client loses connectivity mid-request and needs to recover the result without re-sending the original write.",
+      "request_body_note": "No request body. The key is passed as the URL segment `<key>` and must match `^[A-Za-z0-9-]{1,128}$`.",
+      "parameters": [
+        {
+          "name": "key",
+          "description": "URL segment. The same string previously sent as `Idempotency-Key`."
+        }
+      ],
+      "responses": [
+        {
+          "label": "Response 200 (in-flight)",
+          "body": "{\n  \"idempotency\": {\n    \"status\": \"processing\"\n  }\n}"
+        },
+        {
+          "label": "Response 200 (completed)",
+          "body": "{\n  \"idempotency\": {\n    \"status\": \"completed\",\n    \"response_status\": 201,\n    \"response_body\": {\n      \"data\": {\n        \"campaign_id\": \"6a14aa4f8c93e2105d7bf830\",\n        \"message\": \"Automation created.\",\n        \"messages_remaining\": 3978511,\n        \"status\": \"stopped\"\n      }\n    }\n  }\n}"
+        },
+        {
+          "label": "Error Responses",
+          "body": "// 400 — key format invalid\n{ \"error\": \"Invalid idempotency key format\" }\n\n// 404 — no stored response (never made, or TTL expired)\n{ \"error\": \"No stored response for that key\" }"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "idempotency.status",
+          "description": "`processing` if a concurrent write holds the key, `completed` if the cached response is available."
+        },
+        {
+          "name": "idempotency.response_status",
+          "description": "HTTP status code of the original response. Only present when `status` is `completed`."
+        },
+        {
+          "name": "idempotency.response_body",
+          "description": "The exact body returned by the original request. Only present when `status` is `completed`."
+        }
+      ]
+    },
+    {
+      "id": "shops-list",
+      "title": "List Shops",
+      "category": "Account",
+      "tier": "standard",
+      "method": "GET",
+      "url": "https://api.cruva.com/account/shops",
+      "description": "Retrieve all shops on your account. Use this to get the `shop_id` values you need for the `x-shop-id` header on every other endpoint.",
+      "request_body_note": "No request body required. This endpoint only needs the `x-api-key` header — you don't need to pass an `x-shop-id` since it returns all shops on your account.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": [\n    {\n      \"shop_id\": \"a1b2c3d4e5f6g7h8i9j0k1l2\",\n      \"shop_name\": \"Example Shop One\",\n      \"is_active\": true,\n      \"created_at\": \"2024-06-29\",\n      \"plan\": \"growth\"\n    },\n    {\n      \"shop_id\": \"m3n4o5p6q7r8s9t0u1v2w3x4\",\n      \"shop_name\": \"Example Shop Two\",\n      \"is_active\": true,\n      \"created_at\": \"2025-06-10\",\n      \"plan\": \"scale\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "id": "shop-products",
+      "title": "List Shop Products",
+      "category": "Account",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/shop/products",
+      "description": "List the products that belong to a shop. Supports optional fuzzy search and filtering by open plan status.",
+      "request_body": "{\n  \"search\": \"\",\n  \"is_open_plan\": null\n}",
+      "request_body_note": "`search` — optional fuzzy search on product name. `is_open_plan` — `true` for open plan only, `false` for non-open plan only, `null` for all.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": [\n    {\n      \"product_id\": \"1800291847362058192\",\n      \"product_name\": \"Glow Radiance Serum SPF30 – Hydrating Sun Shield\",\n      \"status\": 1,\n      \"is_open_plan\": true,\n      \"price\": 850.00,\n      \"units_sold\": 4312\n    },\n    {\n      \"product_id\": \"1800384726159403248\",\n      \"product_name\": \"Velvet Matte Lipstick – Long Lasting Natural Finish\",\n      \"status\": 1,\n      \"is_open_plan\": true,\n      \"price\": 420.00,\n      \"units_sold\": 1587\n    },\n    {\n      \"product_id\": \"1800492618374920560\",\n      \"product_name\": \"Crystal Clear Eye Cream – Dark Circle Corrector\",\n      \"status\": 1,\n      \"is_open_plan\": false,\n      \"price\": 690.00,\n      \"units_sold\": 923\n    },\n    {\n      \"product_id\": \"1800571839205748208\",\n      \"product_name\": \"Berry Blush Duo – Cream & Powder Compact Set\",\n      \"status\": 3,\n      \"is_open_plan\": true,\n      \"price\": 1150.00,\n      \"units_sold\": 45\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "id": "sps",
+      "title": "Shop Performance Score",
+      "category": "Account",
+      "tier": "standard",
+      "method": "GET",
+      "url": "https://api.cruva.com/shop/sps",
+      "description": "Retrieve your shop's performance score. This is a measure of your shop's overall health on a scale of 0 to 5. If your score drops below 3.5, your shop will be restricted from sending messages to creators.",
+      "request_body_note": "No request body required. Uses your `x-shop-id` header to identify the shop.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"sps\": 4.5\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "stats",
+      "title": "Shop Stats",
+      "category": "Analytics",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/shop/stats",
+      "description": "Retrieve aggregated shop analytics and performance metrics for a given date range. Optionally include daily breakdowns for charting.",
+      "request_body": "{\n  \"date_range\": { \"from\": \"2026-03-01\", \"to\": \"2026-04-01\" },\n  \"include_charts\": true,\n  \"stats\": [\n    \"affiliate_gmv\",\n    \"videos_posted\",\n    \"emv\"\n  ],\n  \"product_id\": \"1234567890\",\n  \"cpm\": 5\n}",
+      "parameters": [
+        {
+          "name": "date_range",
+          "description": "Object with `from` and `to` dates (YYYY-MM-DD)"
+        },
+        {
+          "name": "include_charts",
+          "description": "If `true`, includes `daily_counts` array for each stat"
+        },
+        {
+          "name": "stats",
+          "description": "Array of stat keys to retrieve (see table below)"
+        },
+        {
+          "name": "product_id",
+          "description": "*(optional)* Filter results to a specific product"
+        },
+        {
+          "name": "cpm",
+          "description": "*(optional)* CPM value for earned media value calculation. Defaults to 5"
+        }
+      ],
+      "stats_table": [
+        {
+          "key": "affiliate_gmv",
+          "has_chart": true,
+          "description": "Affiliate GMV driven by brand in time period"
+        },
+        {
+          "key": "total_gmv",
+          "has_chart": true,
+          "description": "Total GMV including affiliate, ads, and organic"
+        },
+        {
+          "key": "affiliate_units_sold",
+          "has_chart": true,
+          "description": "Affiliate units sold in time period"
+        },
+        {
+          "key": "total_units_sold",
+          "has_chart": true,
+          "description": "Total units sold including affiliate, ads, and organic"
+        },
+        {
+          "key": "videos_posted",
+          "has_chart": true,
+          "description": "All videos posted (affiliate + brand)"
+        },
+        {
+          "key": "affiliate_videos_posted",
+          "has_chart": true,
+          "description": "Affiliate-only videos posted"
+        },
+        {
+          "key": "video_views",
+          "has_chart": true,
+          "description": "Video views driven in time period"
+        },
+        {
+          "key": "likes",
+          "has_chart": true,
+          "description": "Likes from affiliate videos"
+        },
+        {
+          "key": "comments",
+          "has_chart": true,
+          "description": "Comments from affiliate videos"
+        },
+        {
+          "key": "gpm",
+          "has_chart": true,
+          "description": "GMV per 1,000 views"
+        },
+        {
+          "key": "emv",
+          "has_chart": true,
+          "description": "Earned media value = (views / 1000) × CPM"
+        },
+        {
+          "key": "commission",
+          "has_chart": true,
+          "description": "Affiliate commission paid"
+        },
+        {
+          "key": "distinct_creators",
+          "has_chart": true,
+          "description": "Unique creators who posted"
+        },
+        {
+          "key": "first_time_posters",
+          "has_chart": true,
+          "description": "Affiliates who made their first ever post"
+        },
+        {
+          "key": "daily_active_affiliates",
+          "has_chart": true,
+          "description": "Affiliates earning nonzero GMV each day"
+        },
+        {
+          "key": "dms_sent",
+          "has_chart": true,
+          "description": "DMs sent from Cruva"
+        },
+        {
+          "key": "replies",
+          "has_chart": true,
+          "description": "Creator replies received"
+        },
+        {
+          "key": "tc_invites_sent",
+          "has_chart": true,
+          "description": "Target Collaboration invites sent from Cruva"
+        },
+        {
+          "key": "sample_requests",
+          "has_chart": true,
+          "description": "Sample requests received"
+        },
+        {
+          "key": "samples_approved",
+          "has_chart": true,
+          "description": "Samples approved"
+        },
+        {
+          "key": "samples_delivered",
+          "has_chart": true,
+          "description": "Samples delivered"
+        },
+        {
+          "key": "gmv_per_sample_delivered",
+          "has_chart": true,
+          "description": "GMV per sample delivered"
+        },
+        {
+          "key": "live_gmv",
+          "has_chart": true,
+          "description": "LIVE stream GMV"
+        },
+        {
+          "key": "lives_posted",
+          "has_chart": true,
+          "description": "Number of LIVE streams"
+        },
+        {
+          "key": "video_gmv",
+          "has_chart": true,
+          "description": "GMV driven by short-form videos"
+        },
+        {
+          "key": "shop_tab_gmv",
+          "has_chart": true,
+          "description": "GMV driven from the shop tab"
+        },
+        {
+          "key": "shop_tab_impressions",
+          "has_chart": true,
+          "description": "Impressions on the shop tab"
+        },
+        {
+          "key": "ad_spend",
+          "has_chart": true,
+          "description": "Total ad spend during the period"
+        },
+        {
+          "key": "ad_roi",
+          "has_chart": true,
+          "description": "Return on ad spend (GMV / ad spend)"
+        },
+        {
+          "key": "avg_videos_per_creator",
+          "has_chart": false,
+          "description": "Average videos posted per creator"
+        },
+        {
+          "key": "avg_gmv_per_video",
+          "has_chart": false,
+          "description": "Average GMV per video"
+        },
+        {
+          "key": "sample_ratio",
+          "has_chart": false,
+          "description": "Sample requests / Target Collabs sent"
+        },
+        {
+          "key": "reply_ratio",
+          "has_chart": false,
+          "description": "Replies / DMs sent"
+        }
+      ],
+      "stats_table_note": "Stats marked **No** for Chart will return `total_count` and `percent_change` only, even if `include_charts` is true.",
+      "responses": [
+        {
+          "label": "Response (with charts)",
+          "body": "{\n  \"data\": {\n    \"stats\": [\n      {\n        \"key\": \"affiliate_gmv\",\n        \"title\": \"Affiliate GMV\",\n        \"total_count\": 188444.1,\n        \"daily_counts\": [\n          { \"date\": \"2026-03-28\", \"count\": 37140.0 },\n          { \"date\": \"2026-03-29\", \"count\": 37791.58 },\n          { \"date\": \"2026-03-30\", \"count\": 37531.16 },\n          { \"date\": \"2026-03-31\", \"count\": 36756.52 },\n          { \"date\": \"2026-04-01\", \"count\": 39224.84 }\n        ],\n        \"percent_change\": -8.1\n      },\n      ...\n    ]\n  }\n}"
+        },
+        {
+          "label": "Response (without charts)",
+          "body": "{\n  \"data\": {\n    \"stats\": [\n      {\n        \"key\": \"affiliate_gmv\",\n        \"title\": \"Affiliate GMV\",\n        \"total_count\": 188444.1,\n        \"percent_change\": -8.1\n      },\n      ...\n    ]\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "ts-affiliates",
+      "title": "CRM Timeseries Search",
+      "category": "Timeseries",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/timeseries/affiliates",
+      "description": "Search affiliates by performance over a specific date range. Returns GMV, commission, views, engagement metrics and more earned for your brand during the period. Supports sorting and filtering by handle.",
+      "request_body": "{\n  \"page_size\": 10,\n  \"page_number\": 1,\n  \"search_params\": {\n    \"date_range\": { \"from\": \"2026-04-01\", \"to\": \"2026-04-07\" },\n    \"sort_by\": \"gmv\",\n    \"sort_direction\": \"DESC\",\n    \"handle\": \"example_creator\"\n  }\n}",
+      "parameters": [
+        {
+          "name": "page_size / page_number",
+          "description": "Pagination controls"
+        },
+        {
+          "name": "date_range",
+          "description": "Object with `from` and `to` dates (YYYY-MM-DD)"
+        },
+        {
+          "name": "sort_by",
+          "description": "Field to sort by (e.g. `gmv`, `views`, `units_sold`, `commission`)"
+        },
+        {
+          "name": "sort_direction",
+          "description": "`ASC` or `DESC`"
+        },
+        {
+          "name": "handle",
+          "description": "*(optional)* Filter by creator handle"
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": [\n    {\n      \"handle\": \"example_creator\",\n      \"nickname\": \"Example Creator\",\n      \"gmv\": 4360.58,\n      \"commission\": 186.88,\n      \"views\": 554296,\n      \"likes\": 4070,\n      \"comments\": 50,\n      \"units_sold\": 167,\n      \"video_count\": 10,\n      \"engagement_rate\": 0.74,\n      \"conversion_rate\": 0.0301,\n      \"avg_gmv_per_view\": 0.0079,\n      \"avg_order_value\": 26.11\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "id": "ts-videos",
+      "title": "Video Timeseries Search",
+      "category": "Timeseries",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/timeseries/videos",
+      "description": "Search videos by performance over a specific date range. Returns per-video GMV, views, engagement and conversion metrics earned during the period. Supports filtering by handle and product.",
+      "request_body": "{\n  \"page_size\": 10,\n  \"page_number\": 1,\n  \"search_params\": {\n    \"date_range\": { \"from\": \"2026-04-01\", \"to\": \"2026-04-07\" },\n    \"sort_by\": \"gmv\",\n    \"sort_direction\": \"DESC\",\n    \"handle\": \"example_creator\",\n    \"product_id\": \"product_id_123\"\n  }\n}",
+      "parameters": [
+        {
+          "name": "page_size / page_number",
+          "description": "Pagination controls"
+        },
+        {
+          "name": "date_range",
+          "description": "Object with `from` and `to` dates (YYYY-MM-DD)"
+        },
+        {
+          "name": "sort_by",
+          "description": "Field to sort by (e.g. `gmv`, `views`, `units_sold`)"
+        },
+        {
+          "name": "sort_direction",
+          "description": "`ASC` or `DESC`"
+        },
+        {
+          "name": "handle",
+          "description": "*(optional)* Filter by creator handle"
+        },
+        {
+          "name": "product_id",
+          "description": "*(optional)* Filter by product ID"
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": [\n    {\n      \"video_id\": \"7606791381478018318\",\n      \"handle\": \"example_creator\",\n      \"title\": \"Product review video\",\n      \"post_time\": \"02/14/2026\",\n      \"product_id\": \"product_id_123\",\n      \"gmv\": 4315.91,\n      \"commission\": 176.88,\n      \"views\": 543850,\n      \"likes\": 3841,\n      \"comments\": 49,\n      \"units_sold\": 165,\n      \"engagement_rate\": 0.72,\n      \"conversion_rate\": 0.0303,\n      \"avg_gmv_per_view\": 0.0079,\n      \"avg_order_value\": 26.16\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "id": "ts-products",
+      "title": "Product Timeseries Search",
+      "category": "Timeseries",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/timeseries/products",
+      "description": "Search products by performance over a specific date range. Returns per-product GMV breakdowns (total, affiliate, video, live, shop tab), units sold, shop tab impressions and price during the period. Supports filtering by product.",
+      "request_body": "{\n  \"page_size\": 10,\n  \"page_number\": 1,\n  \"search_params\": {\n    \"date_range\": { \"from\": \"2026-04-01\", \"to\": \"2026-05-01\" },\n    \"sort_by\": \"total_gmv\",\n    \"sort_direction\": \"DESC\",\n    \"product_id\": \"product_id_123\"\n  }\n}",
+      "parameters": [
+        {
+          "name": "page_size / page_number",
+          "description": "Pagination controls"
+        },
+        {
+          "name": "date_range",
+          "description": "Object with `from` and `to` dates (YYYY-MM-DD)"
+        },
+        {
+          "name": "sort_by",
+          "description": "Any field in the response is sortable (e.g. `total_gmv`, `affiliate_gmv`, `video_gmv`, `live_gmv`, `shop_tab_gmv`, `shop_tab_impressions`, `units_sold`, `price`)"
+        },
+        {
+          "name": "sort_direction",
+          "description": "`ASC` or `DESC`"
+        },
+        {
+          "name": "product_id",
+          "description": "*(optional)* Filter by product ID"
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": [\n    {\n      \"product_id\": \"product_id_123\",\n      \"product_name\": \"Example Product Name\",\n      \"price\": 30.0,\n      \"status\": 1,\n      \"is_open_plan\": true,\n      \"total_gmv\": 12345.67,\n      \"affiliate_gmv\": 8000.0,\n      \"video_gmv\": 7500.0,\n      \"live_gmv\": 500.0,\n      \"shop_tab_gmv\": 3845.67,\n      \"shop_tab_impressions\": 123456,\n      \"units_sold\": 410\n    }\n  ],\n  \"has_more\": true,\n  \"total_count\": 14\n}"
+        }
+      ]
+    },
+    {
+      "id": "crm",
+      "title": "CRM Search",
+      "category": "CRM & Content",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/crm/list",
+      "description": "Retrieve affiliates who have worked with your store (videos, sample requests, showcases).",
+      "request_body": "{\n  \"page_size\": 20,\n  \"page_number\": 1,\n  \"sort_by\": \"gmv\",\n  \"sort_direction\": \"desc\",\n  \"just_count\": false,        // if true, returns only total_count (no results)\n  \"filters\": {\n    \"handle\": \"example_creator\",\n    \"min_videos\": 0,\n    \"affiliate_performance\": {\n      \"min_gmv\": 1000,         // platform-wide 30-day GMV\n      \"max_gmv\": 100000,\n      \"min_followers\": 5000,\n      \"max_followers\": 500000\n    },\n    \"shop_performance\": {\n      \"min_gmv\": 0,            // shop-specific lifetime GMV\n      \"max_gmv\": 100000,\n      \"min_video_gmv\": 0,\n      \"max_video_gmv\": 100000,\n      \"min_live_gmv\": 0,\n      \"max_live_gmv\": 100000,\n      \"min_units_sold\": 0,\n      \"max_units_sold\": 10000\n    }\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n    \"results\": [\n      {\n        \"shop_id\": \"your_shop_id_here\",\n        \"handle\": \"example_creator\",\n        \"creator_id\": \"7171717171717171717\",\n        \"nickname\": \"Example Creator\",\n        \"showcasing\": true,\n        \"units_sold\": 9081,\n        \"video_count\": 80,\n        \"gmv\": 271487.8,\n        \"last_post\": null,\n        \"email\": null,\n        \"phone_number\": null,\n        \"video_gmv\": 271447.81,\n        \"live_gmv\": 0.0,\n        \"live_count\": 0,\n        \"commission\": 1234.5,\n        \"status\": \"Posted\",\n        \"sampled_product\": \"product_id_123\",\n        \"med_gmv_revenue\": 107199,  // total GMV earned across the platform in the last 30 days\n        \"follower_cnt\": 84227,\n        \"post_rate\": 1293,\n        \"tags\": []\n      }\n    ],\n    \"has_more\": false,\n    \"page_size\": 20,\n    \"page_offset\": 0\n  }"
+        }
+      ]
+    },
+    {
+      "id": "videos",
+      "title": "Videos Search",
+      "category": "CRM & Content",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/videos/list",
+      "description": "Retrieve videos and performance metrics.",
+      "request_body": "{\n  \"page_size\": 20,\n  \"page_number\": 1,\n  \"just_count\": false,         // if true, returns only total_count (no results)\n  \"filters\": {\n    \"sort_by\": \"gmv\",\n    \"sort_direction\": \"desc\",\n    \"handle\": \"example_creator\",\n    \"product_filter\": \"product_id_123\",\n    \"date_range\": { \"from\": \"2026-04-01\", \"to\": \"2026-04-07\" },\n    \"affiliate_performance\": {\n      \"min_gmv\": 100,           // platform-wide 30-day GMV\n      \"max_gmv\": 100000,\n      \"min_followers\": 1000,\n      \"max_followers\": 500000\n    },\n    \"shop_performance\": {\n      \"min_gmv\": 0,             // shop-specific lifetime GMV\n      \"max_gmv\": 100000,\n      \"min_video_gmv\": 0,\n      \"max_video_gmv\": 100000,\n      \"min_live_gmv\": 0,\n      \"max_live_gmv\": 100000,\n      \"min_units_sold\": 0,\n      \"max_units_sold\": 10000\n    }\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"results\": [\n      {\n        \"shop_id\": \"your_shop_id_here\",\n        \"video_id\": \"12345678\",\n        \"handle\": \"example_creator\",\n        \"gmv\": 130931.64,\n        \"post_time\": \"02/26/2025\",\n        \"view_count\": 3417702,\n        \"units_sold\": 3419,\n        \"ctr\": 1.6,\n        \"like_count\": 6382,\n        \"comment_count\": 169,\n        \"title\": \"4 for 1 deal ends soon!\",\n        \"campaign_id\": null,\n        \"products\": [\"product_id_123\"],\n        \"product\": \"product_id_123\"\n      }\n    ],\n    \"has_more\": false,\n    \"page_size\": 20,\n    \"page_offset\": 0\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "lives",
+      "title": "LIVE Stream Search",
+      "category": "CRM & Content",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/lives/list",
+      "description": "Retrieve live streams and performance metrics.",
+      "request_body": "{\n  \"page_size\": 100,\n  \"page_number\": 1,\n  \"just_count\": false,         // if true, returns only total_count (no results)\n  \"filters\": {\n    \"sort_by\": \"gmv\",\n    \"sort_direction\": \"desc\",\n    \"handle\": \"example_creator\",\n    \"product_filter\": \"product_id_123\",\n    \"date_range\": { \"from\": \"2026-04-01\", \"to\": \"2026-04-07\" },\n    \"affiliate_performance\": {\n      \"min_gmv\": 100,           // platform-wide 30-day GMV\n      \"max_gmv\": 100000,\n      \"min_followers\": 1000,\n      \"max_followers\": 500000\n    },\n    \"shop_performance\": {\n      \"min_gmv\": 0,             // shop-specific lifetime GMV\n      \"max_gmv\": 100000,\n      \"min_video_gmv\": 0,\n      \"max_video_gmv\": 100000,\n      \"min_live_gmv\": 0,\n      \"max_live_gmv\": 100000,\n      \"min_units_sold\": 0,\n      \"max_units_sold\": 10000\n    }\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"results\": [\n      {\n        \"shop_id\": \"your_shop_id_here\",\n        \"campaign_id\": null,\n        \"live_id\": \"7610921877288061726\",\n        \"handle\": \"example_creator\",\n        \"title\": \"Product Demo LIVE\",\n        \"start_time\": \"02/25/2025\",\n        \"duration\": 14869,\n        \"units_sold\": 22,\n        \"gmv\": 701.2,\n        \"views\": 87473,\n        \"likes\": 1539,\n        \"comments\": 133,\n        \"ctr\": 0.05,\n        \"products\": [\"product_id_123\", \"product_id_456\"],\n        \"products_stats\": [\n          {\n            \"product_id\": \"product_id_123\",\n            \"gmv\": 564.15,\n            \"units_sold\": 19,\n            \"impressions\": 13963\n          },\n          {\n            \"product_id\": \"product_id_456\",\n            \"gmv\": 137.05,\n            \"units_sold\": 3,\n            \"impressions\": 2567\n          }\n        ]\n      }\n    ],\n    \"page_size\": 100,\n    \"page_offset\": 0,\n    \"sort_by\": \"gmv\",\n    \"sort_direction\": \"DESC\",\n    \"has_more\": false\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "spark-ads",
+      "title": "Spark Ads Search",
+      "category": "Spark Ads",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/spark/list",
+      "description": "Retrieve spark ad codes shared with your store, with their authorization windows, status, and the joined performance data for each linked video.",
+      "request_body": "{\n  \"page_size\": 10,              // max 100\n  \"page_number\": 1,             // 1-based; overrides page_offset if set\n  \"page_offset\": 0,\n  \"include_total\": true,        // run a COUNT and return total_count\n  \"just_count\": false,          // if true, returns only total_count (no results)\n  \"search_params\": {\n    \"sort_by\": \"shared_time\",   // shared_time | created_at | auth_start_time | auth_end_time | post_time | status\n    \"sort_direction\": \"DESC\",   // ASC | DESC (nulls sort last)\n    \"handle\": \"smith\",          // case-insensitive substring match on creator handle\n    \"spark_code\": \"#aBcD...==\", // exact match\n    \"status\": \"active\",         // single value or array\n    \"expired\": false,\n    \"video_ids\": [\"7600000000000000001\", \"7600000000000000002\"],\n    \"shared_time\": { \"from\": \"2026-01-01\", \"to\": \"2026-12-31\" }, // when the code was shared\n    \"auth_time\":   { \"from\": \"2026-01-01\", \"to\": \"2026-12-31\" }, // auth_start_time >= from AND auth_end_time <= to\n    \"post_time\":   { \"from\": \"2026-01-01\", \"to\": \"2026-12-31\" }  // when the video was posted\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"results\": [\n      {\n        \"shop_id\": \"your_shop_id_here\",\n        \"handle\": \"example_creator\",\n        \"spark_code\": \"#aBcD1234eFgH5678iJkL90mNoPqRsTuVwXyZ+/aBcD==\",\n        \"shared_time\": \"06/11/2026\",\n        \"video_id\": \"7600000000000000111\",\n        \"auth_start_time\": \"06/11/2026\",\n        \"auth_end_time\": \"06/11/2027\",\n        \"status\": \"active\",\n        \"expired\": false,\n        \"video_link\": \"https://tiktok.com/@example_creator/video/7600000000000000111\",\n        \"video_data\": {\n          \"shop_id\": \"your_shop_id_here\",\n          \"video_id\": \"7600000000000000111\",\n          \"handle\": \"example_creator\",\n          \"campaign_id\": \"6b2c3d4e5f60718293a4b5c7\",\n          \"title\": \"5 AMAZING smells in this package!\",\n          \"post_time\": \"2026-05-31T06:33:49\",\n          \"analysis_time\": \"2026-06-01T22:48:23.347710\",\n          \"gmv\": 507.39,\n          \"commission\": 77.73,\n          \"ad_spend\": null,\n          \"roi\": null,\n          \"cpa\": null,\n          \"ctr\": 0.0451,\n          \"engagement_rate\": 0.69,\n          \"view_count\": 19888,\n          \"like_count\": 129,\n          \"comment_count\": 8,\n          \"units_sold\": 62,\n          \"products\": [\"1700000000000000002\"]\n        }\n      },\n      {\n        \"shop_id\": \"your_shop_id_here\",\n        \"handle\": \"no_video_creator\",\n        \"spark_code\": \"#zZyYxXwWvVuUtTsSrRqQpPoOnN==\",\n        \"shared_time\": \"06/08/2026\",\n        \"video_id\": null,\n        \"auth_start_time\": null,\n        \"auth_end_time\": null,\n        \"status\": null,\n        \"expired\": false,\n        \"video_link\": \"https://tiktok.com/@no_video_creator/video/None\",\n        \"video_data\": null\n      }\n    ],\n    \"page_size\": 10,\n    \"page_offset\": 0,\n    \"sort_by\": \"shared_time\",\n    \"sort_direction\": \"DESC\",\n    \"has_more\": true,\n    \"total_count\": 40\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "gmv-max-campaigns",
+      "title": "GMV Max - List Campaigns",
+      "category": "GMV Max",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/ads/campaigns",
+      "description": "List the shop's GMV Max ad campaigns with metrics aggregated over a date range, plus shop-level summary totals with a prior-period comparison. To drill into a campaign's per-video creatives, pass its item_group_ids as product_ids to GMV Max - List Creatives.",
+      "request_body": "{\n  \"date_range\": { \"from\": \"2026-01-01\", \"to\": \"2026-12-31\" },  // required\n  \"page\": 1,                    // 1-based, default 1\n  \"page_size\": 10,              // default 10, clamped to 1-100\n  \"sort_by\": \"ad_spend\",        // ad_spend | ad_revenue | orders | campaign_name | operation_status | budget | roas_target\n  \"sort_direction\": \"DESC\"      // ASC | DESC (nulls sort last)\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"totals\": {\n      \"ad_spend\": 412532.45,\n      \"ad_roi\": 7.94,\n      \"ad_revenue\": 3275489.10,\n      \"prev\": {\n        \"ad_spend\": 388110.22,\n        \"ad_roi\": 7.41,\n        \"ad_revenue\": 2876300.55\n      }\n    },\n    \"campaigns\": [\n      {\n        \"campaign_id\": \"1820000000000000001\",\n        \"campaign_name\": \"Pillow Bundle 2&4pk\",\n        \"operation_status\": \"ENABLE\",\n        \"budget\": 8000.0,\n        \"roas_target\": 5.7,\n        \"schedule_type\": \"SCHEDULE_FROM_NOW\",\n        \"schedule_start_time\": \"2025-01-16 18:18:59\",\n        \"schedule_end_time\": \"2035-01-14 18:18:59\",\n        \"product_specific_type\": \"CUSTOMIZED_PRODUCTS\",\n        \"auto_budget_enabled\": false,\n        \"store_id\": \"7400000000000000001\",\n        \"item_group_ids\": \"1729000000000000001\",\n        \"ad_spend\": 172521.52,\n        \"ad_revenue\": 1516512.52,\n        \"ad_roi\": 8.79,\n        \"orders\": 40103,\n        \"cost_per_order\": 4.30\n      },\n      {\n        \"campaign_id\": \"1820000000000000002\",\n        \"campaign_name\": \"Pillow 4pk Promo\",\n        \"operation_status\": \"ENABLE\",\n        \"budget\": 2000.0,\n        \"roas_target\": 6.0,\n        \"schedule_type\": \"SCHEDULE_START_END\",\n        \"schedule_start_time\": \"2025-11-13 00:00:00\",\n        \"schedule_end_time\": \"2038-01-01 00:00:00\",\n        \"product_specific_type\": \"CUSTOMIZED_PRODUCTS\",\n        \"auto_budget_enabled\": false,\n        \"store_id\": \"7400000000000000001\",\n        \"item_group_ids\": \"1731000000000000002\",\n        \"ad_spend\": 121487.72,\n        \"ad_revenue\": 736974.12,\n        \"ad_roi\": 6.07,\n        \"orders\": 16030,\n        \"cost_per_order\": 7.58\n      }\n    ],\n    \"total_count\": 166,\n    \"page\": 1,\n    \"page_size\": 10,\n    \"sort_by\": \"ad_spend\",\n    \"sort_direction\": \"DESC\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "gmv-max-creatives",
+      "title": "GMV Max - List Creatives",
+      "category": "GMV Max",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/ads/creatives",
+      "description": "List per-creative (per-video) GMV Max ad performance, joined to video metadata. To list the creatives for a specific campaign, pass that campaign's item_group_ids (from GMV Max - List Campaigns) as product_ids.",
+      "request_body": "{\n  \"date_range\": { \"from\": \"2026-01-01\", \"to\": \"2026-12-31\" },  // optional; filters on date_posted\n  \"page\": 1,                                  // 1-based, default 1\n  \"page_size\": 10,                            // default 5, clamped to 1-1000\n  \"sort_by\": \"ad_spend\",                      // see sortable list in notes\n  \"sort_direction\": \"DESC\",                   // ASC | DESC (nulls last)\n  \"product_ids\": [\"1729000000000000001\"],     // restrict to these product IDs\n  \"video_ids\": [\"7600000000000000111\"],       // look up specific creative video IDs\n  \"statuses\": [\"DELIVERING\"]                  // filter by ad status; omit for all\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"creatives\": [\n      {\n        \"video_id\": \"7600000000000000111\",\n        \"product_id\": \"1729000000000000001\",\n        \"status\": \"UNAVAILABLE\",\n        \"date_posted\": \"2025-12-23\",\n        \"ad_spend\": 349869.26,\n        \"gross_revenue\": 409347.04,\n        \"roi\": 1.17,\n        \"cpa\": 34.62,\n        \"orders\": 10105,\n        \"cost_per_order\": 34.62,\n        \"impressions\": 8847221,\n        \"clicks\": 165403,\n        \"click_rate\": 0.0187,\n        \"ad_click_rate\": 0.0203,\n        \"conversion_rate\": 0.061,\n        \"view_rate_2s\": 0.42,\n        \"view_rate_6s\": 0.21,\n        \"handle\": \"ava_wellness\",\n        \"title\": \"Oop the gym crowd is gonna be salty about this one\",\n        \"view_count\": 22165182,\n        \"url\": \"https://www.tiktok.com/@ava_wellness/video/7600000000000000111\",\n        \"video_link\": \"https://www.tiktok.com/@ava_wellness/video/7600000000000000111\",\n        \"thumbnail\": null\n      },\n      {\n        \"video_id\": \"7600000000000000222\",\n        \"product_id\": \"1729000000000000002\",\n        \"status\": \"DELIVERING\",\n        \"date_posted\": \"2026-04-24\",\n        \"ad_spend\": 258095.20,\n        \"gross_revenue\": 281323.77,\n        \"roi\": 1.09,\n        \"cpa\": 18.11,\n        \"orders\": 14251,\n        \"cost_per_order\": 18.11,\n        \"impressions\": 6120044,\n        \"clicks\": 142880,\n        \"click_rate\": 0.0233,\n        \"ad_click_rate\": 0.0251,\n        \"conversion_rate\": 0.0997,\n        \"view_rate_2s\": 0.39,\n        \"view_rate_6s\": 0.18,\n        \"handle\": \"noah.digest\",\n        \"title\": \"If you bloat after ANYTHING even healthy food, this is for u\",\n        \"view_count\": 15978701,\n        \"url\": \"https://www.tiktok.com/@noah.digest/video/7600000000000000222\",\n        \"video_link\": \"https://www.tiktok.com/@noah.digest/video/7600000000000000222\",\n        \"thumbnail\": null\n      }\n    ],\n    \"total_count\": 1284,\n    \"page\": 1,\n    \"page_size\": 10,\n    \"available_statuses\": [\n      \"AUTHORIZATION_NEEDED\", \"DELIVERING\", \"EXCLUDED\", \"IN_QUEUE\",\n      \"LEARNING\", \"NOT_ACTIVE\", \"NOT_DELIVERYING\", \"REJECTED\", \"UNAVAILABLE\"\n    ],\n    \"sort_by\": \"ad_spend\",\n    \"sort_direction\": \"DESC\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "samples",
+      "title": "Sample Request Search",
+      "category": "Sample Requests",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/samples/list",
+      "description": "Retrieve affiliate sample requests.",
+      "request_body": "{\n  \"page_size\": 50,           // max 100\n  \"page_number\": 1,          // (page * page_size) cannot exceed 1000\n  \"sort_by\": \"timestamp\",\n  \"sort_direction\": \"desc\",\n  \"just_count\": false,       // if true, returns only total_count (no results, faster response)\n  \"filters\": {  (all optional)\n    \"sample_status\": [\"To Review\", \"Ready to Ship\"],  // pass [\"ignore\"] to view only ignored requests\n    \"handle\": \"example_creator\",\n    \"product_filter\": \"product_id_123\",\n    \"product_ids\": [\"product_id_123\", \"product_id_456\"],  // alternative to product_filter if you want to filter by multiple specific products\n    \"date_range\": {            // filter by when the sample was requested\n      \"from\": \"2026-04-01\",\n      \"to\": \"2026-04-07\"\n    },\n    \"approval_time\": {         // filter by when the sample was approved\n      \"from\": \"2026-04-01\",\n      \"to\": \"2026-04-07\"\n    },\n    \"affiliate_performance\": { // platform-wide affiliate performance (not specific to this shop)\n      \"min_gmv\": 1000,\n      \"max_gmv\": 100000,\n      \"min_followers\": 5000,\n      \"max_followers\": 500000\n    },\n    \"shop_performance\": { // shop-specific performance\n      \"min_gmv\": 0,\n      \"max_gmv\": 100000,\n      \"min_video_gmv\": 0,\n      \"max_video_gmv\": 100000,\n      \"min_live_gmv\": 0,\n      \"max_live_gmv\": 100000,\n      \"min_units_sold\": 0,\n      \"max_units_sold\": 10000\n    }\n  },\n  \"prev_worked_with\": true,         // true = creator has previously posted/shipped/etc. for this shop\n  \"expiring_soon\": false,           // true = expire_date within next 3 days\n  \"source\": \"TC\"                    // \"TC\" or \"Open\"\n}",
+      "request_body_note": "**Sort options:** `timestamp`, `med_gmv_revenue`, `med_gmv_revenue_range`, `follower_cnt`, `post_rate`, `pps`, `gpm`, `average_gmv_per_video`, `expire_date`, `shop_gmv`, `engagement`.\nAll filter fields are optional.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"results\": [\n      {\n        \"shop_id\": \"your_shop_id_here\",\n        \"creator_id\": \"7171717171717171717\",\n        \"sampled_product\": \"product_id_123\",\n        \"status\": \"To Review\",\n        \"campaign_id\": null,\n        \"timestamp\": \"2025-09-10T01:00:57.815932\",\n        \"sample_approved\": \"2025-09-12T14:22:11.000000\",\n        \"sample_received\": null,\n        \"expire_date\": \"2025-10-10T00:00:00.000000\",\n        \"source\": \"TC\",\n        \"apply_id\": \"9191919191919191919\",\n        \"handle\": \"example_creator\",\n        \"bio\": \"creator bio text\",\n        \"follower_cnt\": 4413,\n        \"post_rate\": \"N/A\",\n        \"video_engagement\": 0.04,\n        \"med_gmv_revenue\": 0,             // total GMV earned across the platform in the last 30 days\n        \"med_gmv_revenue_range\": 1,\n        \"pps\": 0,\n        \"gpm\": 0,\n        \"shop_gmv\": 0,\n        \"average_gmv_per_video\": 0,\n        \"previous_approved\": false        // true if this creator has another active sample with this shop\n      }\n    ],\n    \"page_number\": 1,\n    \"page_size\": 50,\n    \"total_count\": 1,                     // populated on page 1 or when just_count = true\n    \"has_more\": false\n  }\n}"
+        },
+        {
+          "label": "Count-only Response (`just_count: true`)",
+          "body": "{\n  \"data\": {\n    \"total_count\": 142\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "samples-approve",
+      "title": "Approve Sample Requests",
+      "category": "Sample Requests",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/samples/approve",
+      "description": "Approve one or more sample requests by their `apply_id`. You can get these IDs from the **Sample Request Search** endpoint above.",
+      "request_body": "{\n  \"apply_ids\": [\n    \"9191919191919191919\",\n    \"9191919191919191920\"\n  ]\n}",
+      "parameters": [
+        {
+          "name": "apply_ids",
+          "description": "Array of `apply_id` values from the Sample Request Search response"
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"message\": \"Successfully approved 2 sample requests\",\n    \"success_count\": 2\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "samples-reject",
+      "title": "Reject Sample Requests",
+      "category": "Sample Requests",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/samples/reject",
+      "description": "Reject one or more sample requests by their `apply_id`. You can get these IDs from the **Sample Request Search** endpoint above.",
+      "request_body": "{\n  \"apply_ids\": [\n    \"9191919191919191919\",\n    \"9191919191919191920\"\n  ]\n}",
+      "parameters": [
+        {
+          "name": "apply_ids",
+          "description": "Array of `apply_id` values from the Sample Request Search response"
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"message\": \"Successfully rejected 2 sample requests\",\n    \"success_count\": 2\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "dm",
+      "title": "Outreach - Send Direct Message",
+      "category": "Outreach",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/message/dm",
+      "description": "Send a direct message to a creator. Only available in the US and UK for now.",
+      "request_body": "{\n  \"handle\": \"example_creator\",\n  \"message\": \"Hello, collab with us!\",\n}",
+      "responses": [
+        {
+          "body": "{\n    \"data\": {\n        \"success\": true,\n        \"data\": {\n            \"message_id\": \"123456789\"\n        },\n        \"message\": \"Success\"\n    }\n}"
+        }
+      ]
+    },
+    {
+      "id": "list-messages",
+      "title": "Outreach - List Messages",
+      "category": "Outreach",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/message/list",
+      "description": "List the 20 most recent messages exchanged with a creator.",
+      "request_body": "{\n  \"handle\": \"example_creator\"\n}",
+      "parameters": [
+        {
+          "name": "handle",
+          "description": "Creator's TikTok handle"
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n    \"data\": {\n        \"success\": true,\n        \"message\": \"success\",\n        \"has_more\": true,\n        \"messages\": [\n            {\n                \"content\": \"\",\n                \"type\": \"TARGET_COLLABORATION_CARD\",\n                \"sender\": \"brand\",\n                \"send_time\": \"Apr 08, 2026 10:20 PM UTC\"\n            },\n            {\n                \"content\": \"Hi example_creator! Thanks for reaching out about a potential collaboration. Feel free to browse our products and request a sample. We'll review your request shortly!\",\n                \"type\": \"TEXT\",\n                \"sender\": \"brand\",\n                \"send_time\": \"Feb 27, 2026 02:33 PM UTC\"\n            },\n            {\n                \"content\": \"How can we work together\",\n                \"type\": \"TEXT\",\n                \"sender\": \"creator\",\n                \"send_time\": \"Feb 27, 2026 02:33 PM UTC\"\n            }\n        ]\n    }\n}"
+        }
+      ]
+    },
+    {
+      "id": "inbox",
+      "title": "Outreach - List Inbox",
+      "category": "Outreach",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/message/inbox",
+      "description": "List conversations in the shop's message inbox, optionally filtered by status. Results are paginated with an opaque cursor (TikTok requires token-based pagination, not numeric offsets).",
+      "request_body": "{\n  \"conversation_status\": \"UNREPLIED\",\n  \"page_size\": 20,\n  \"page_token\": \"eyJjdXJzb3IiOiIxNzMwOTk...\"  // omit on first request\n}",
+      "parameters": [
+        {
+          "name": "conversation_status",
+          "description": "One of `ALL`, `UNREPLIED`, `READ`, or `UNREAD`"
+        },
+        {
+          "name": "page_size",
+          "description": "Number of conversations to return. Max 50."
+        },
+        {
+          "name": "page_token",
+          "description": "Optional. Omit on the first request. To fetch the next page, pass back the `next_page_token` returned in the previous response. Continue until `has_more` is `false`."
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"success\": true,\n    \"conversations\": [\n      { \"username\": \"example_creator_1\", \"unread_count\": 2 },\n      { \"username\": \"example_creator_2\", \"unread_count\": 2 },\n      { \"username\": \"example_creator_3\", \"unread_count\": 3 },\n      { \"username\": \"example_creator_4\", \"unread_count\": 1 },\n      { \"username\": \"example_creator_5\", \"unread_count\": 1 }\n    ],\n    \"has_more\": true,\n    \"next_page_token\": \"eyJjdXJzb3IiOiIxNzMwOTk...\"\n  }\n}"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "conversations",
+          "description": "Array of conversations for this page."
+        },
+        {
+          "name": "has_more",
+          "description": "`true` if additional pages are available."
+        },
+        {
+          "name": "next_page_token",
+          "description": "Opaque cursor for the next page. Pass this as `page_token` on the subsequent request. Absent (or empty) once `has_more` is `false`."
+        }
+      ],
+      "examples": [
+        {
+          "label": "Pagination Example",
+          "language": "python",
+          "code": "# Loop until has_more is false, threading next_page_token forward.\npage_token = None\nwhile True:\n    body = {\"conversation_status\": \"ALL\", \"page_size\": 20}\n    if page_token:\n        body[\"page_token\"] = page_token\n\n    resp = requests.post(inbox_url, headers=headers, json=body).json()\n    data = resp.get(\"data\", {})\n\n    for convo in data.get(\"conversations\", []):\n        handle(convo)\n\n    if not data.get(\"has_more\"):\n        break\n    page_token = data.get(\"next_page_token\")\n    if not page_token:\n        break"
+        }
+      ]
+    },
+    {
+      "id": "automations-list",
+      "title": "Automations - List Automations",
+      "category": "Automations",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/automations/list",
+      "description": "List the outreach automations (campaigns) configured for the shop. Results are paginated and can be filtered by name or campaign id.",
+      "request_body": "{\n  \"page\": 1,\n  \"page_size\": 10,\n  \"search\": \"\",\n  \"campaign_id\": \"\",\n  \"status\": \"active\",\n  \"message_type\": \"invite+dm\"\n}",
+      "parameters": [
+        {
+          "name": "page",
+          "description": "Optional. Page to fetch. Defaults to `1`."
+        },
+        {
+          "name": "page_size",
+          "description": "Optional. Number of results per page. Defaults to `25`, max `100`."
+        },
+        {
+          "name": "search",
+          "description": "Optional. Case-insensitive substring match against the automation name."
+        },
+        {
+          "name": "campaign_id",
+          "description": "Optional. Filter to a specific automation."
+        },
+        {
+          "name": "status",
+          "description": "Optional. Filter by automation state. One of `active` or `stopped`."
+        },
+        {
+          "name": "message_type",
+          "description": "Optional. Filter by outreach mode. One of `dm`, `invite`, or `invite+dm`."
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"has_more\": true,\n    \"page\": 1,\n    \"page_size\": 10,\n    \"results\": [\n      {\n        \"campaign_id\": \"7c3a91e4d2f8b56091ad473e\",\n        \"shop_id\": \"4d8e1f2a9b3c70516a8d2e4f\",\n        \"campaign_name\": \"[Product 2] - Lookalike Audience - MOF\",\n        \"status\": \"active\",\n        \"created_at\": \"2026-05-11 04:30:32.098000\",\n        \"dm_messages\": [\n          {\n            \"message_type\": \"invite_card\"\n          },\n          {\n            \"content\": \"Hi [affiliate_name]! I noticed your amazing content and wanted to reach out about a potential collaboration.\",\n            \"message_type\": \"message\"\n          },\n          {\n            \"content\": \"Hi [affiliate_name]! Any thoughts?\",\n            \"followup_time_days\": 3,\n            \"message_type\": \"followup\"\n          }\n        ],\n        \"invite_details\": {\n          \"invite_title\": \"Join our affiliate program\",\n          \"invite_message\": \"Hi [affiliate_name]! We'd love to have you on board — check out the product and let us know if you'd like a sample.\",\n          \"products\": [\n            {\n              \"commission\": 25,\n              \"id\": \"191958783233\",\n              \"shopAdsCommission\": 12,\n              \"showShopAdsCommission\": true\n            }\n          ],\n          \"sample_policy\": {\n            \"auto_approve_samples\": false,\n            \"offer_samples\": true\n          }\n        },\n        \"last_updated_at\": \"2026-05-11 04:30:32.498000\",\n        \"message_type\": \"invite+dm\",\n        \"messages_sent\": 4823,\n        \"replies_received\": 612,\n        \"sample_requests\": 187,\n        \"videos_posted\": 94,\n        \"affiliate_gmv\": 28453.71,\n        \"outreach_audience\": \"list\",\n        \"outreach_filters\": {},\n        \"time_limits\": {\n          \"from\": \"08:00\",\n          \"timezone\": \"America/New York\",\n          \"to\": \"22:00\"\n        }\n      },\n      ...\n    ],\n    \"total_count\": 95\n  }\n}"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "results",
+          "description": "Array of automation objects for the current page."
+        },
+        {
+          "name": "campaign_id",
+          "description": "Identifier to pass to `/automations/toggle`."
+        },
+        {
+          "name": "message_type",
+          "description": "Outreach mode. One of `invite`, `dm`, or `invite+dm`."
+        },
+        {
+          "name": "dm_messages",
+          "description": "Ordered sequence of messages the DM automation sends. Each item has a `message_type` (e.g. `message`, `image`, `product`, `batch_product`, `batch_image`, `followup`) and a payload that varies by type. Empty when `message_type` is `invite`."
+        },
+        {
+          "name": "invite_details",
+          "description": "Configuration for invite automations: `invite_title`, `invite_message`, the `products` offered (with commission rates), and `sample_policy`. `null` when `message_type` is `dm`."
+        },
+        {
+          "name": "outreach_audience",
+          "description": "Which creators the automation targets (e.g. `list`, `new_affiliates`, `groups`)."
+        },
+        {
+          "name": "outreach_filters",
+          "description": "Filters applied on top of the audience (e.g. `min_followers`, `min_gmv`, `categories`, `language`)."
+        },
+        {
+          "name": "time_limits",
+          "description": "Daily send window and timezone the automation respects."
+        },
+        {
+          "name": "has_more",
+          "description": "`true` if additional pages are available."
+        },
+        {
+          "name": "total_count",
+          "description": "Total number of automations matching the query."
+        }
+      ]
+    },
+    {
+      "id": "automations-create",
+      "title": "Automations - Create Automation",
+      "category": "Automations",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/automations/create",
+      "description": "Create a new outreach automation. Returns the new `campaign_id` and the estimated `messages_remaining` for audiences that can be precomputed. Optionally idempotent — see the [Idempotency](#idempotency-about) section. Use [affiliate_name] as a placeholder for the affiliate's name in the message and invite message text fields.",
+      "request_body": "{\n  \"title\": \"Summer outreach\",                   // required\n  \"message_type\": \"invite+dm\",                  // required, \"dm\" | \"invite\" | \"invite+dm\"\n  \"outreach_audience\": \"new_affiliates\",        // required, \"new_affiliates\" | \"groups\" | \"list\"\n  \"outreach_filters\": { },                      // optional, free-form filter object\n  \"list_title\": \"Summer Creators\",              // required if outreach_audience == \"list\"\n  \"group_id\": \"6a15c8b29f4d1e7350a8c742\",       // required if outreach_audience == \"groups\"\n  \"invite_details\": {                           // required if message_type is \"invite\" or \"invite+dm\"\n    \"title\": \"Try our product!\",\n    \"message\": \"Hey {{name}}, love your content...\",\n    \"expire_time\": 6,\n    \"expire_grain\": \"weeks\",                    // \"days\" | \"weeks\" | \"months\"\n    \"contact_email\": \"brand@example.com\",\n    \"offer_free_samples\": true,                 // defaults to false if not provided\n    \"auto_approve_free_samples\": false,         // defaults to false if not provided\n    \"resolve_conflicts\": true,                  // defaults to false if not provided\n    \"products\": [\n      { \"product_id\": \"1800291847362058192\", \"commission\": 15, \"shop_ads_commission\": 5 }\n    ]\n  },\n  \"dm_messages\": [                              // optional, list of dm message items.\n    { \"type\": \"invite_card\" },                  // invite_card for invite+dm automations\n    { \"type\": \"message\", \"content\": \"Hi [affiliate_name]!\" }     // simple text message\n    { \"type\": \"followup\", \"content\": \"Any thoughts?\", \"followup_time_days\": 3 }  // follow-up message sent if no reply after 3 days\n  ],\n  \"status\": \"stopped\"                           // optional, \"active\" | \"stopped\", default \"stopped\"\n}",
+      "parameters": [
+        {
+          "name": "title",
+          "description": "Display name for the automation."
+        },
+        {
+          "name": "message_type",
+          "description": "Outreach mode. One of `dm`, `invite`, or `invite+dm`. Note: `replies` requires the shop's plan tier ≥ 30 or a grandfathered flag — otherwise `403`."
+        },
+        {
+          "name": "outreach_audience",
+          "description": "One of `new_affiliates`, `groups`, or `list`. `groups` requires `group_id`; `list` requires `list_title`."
+        },
+        {
+          "name": "outreach_filters",
+          "description": "Optional filter object layered on top of the audience (e.g. `min_followers`, `min_gmv`, `categories`, `language`)."
+        },
+        {
+          "name": "invite_details",
+          "description": "Required when `message_type` is `invite` or `invite+dm`. Must include `title`, `message`, `expire_time`, `expire_grain`, `contact_email`, `offer_free_samples` (explicit boolean), and at least one entry in `products`. `auto_approve_free_samples` and `resolve_conflicts` are optional."
+        },
+        {
+          "name": "dm_messages",
+          "description": "Optional ordered list of DM steps. Server assigns UUIDs."
+        },
+        {
+          "name": "status",
+          "description": "Initial status. One of `active` or `stopped`. Defaults to `stopped`."
+        }
+      ],
+      "request_body_note": "**Side effect:** for `outreach_audience` of `new_affiliates` or `list`, the server invokes an audience-size estimator and stores `messages_remaining` on the bot. This step fails soft — the automation is created even if the estimator times out (in that case `messages_remaining` is returned as `null`).\n**Limits:** a shop may have at most **1000** non-archived automations. Hitting the cap returns `403`.",
+      "responses": [
+        {
+          "label": "Response 201",
+          "body": "{\n  \"data\": {\n    \"message\": \"Automation created.\",\n    \"campaign_id\": \"6a14aa4f8c93e2105d7bf830\",\n    \"status\": \"stopped\",\n    \"messages_remaining\": 3978511\n  }\n}"
+        },
+        {
+          "label": "Error Responses",
+          "body": "// 400 — validation error (the specific field is named in the message)\n{ \"error\": \"invite_details.contact_email is required\" }\n\n// 403 — plan ineligible (e.g. message_type \"replies\" on a Starter plan) or 1000-bot cap reached\n{ \"error\": \"Automation limit reached for this shop\" }"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "campaign_id",
+          "description": "Identifier of the new automation. Pass this to `/automations/toggle` or `/automations/delete`."
+        },
+        {
+          "name": "messages_remaining",
+          "description": "Estimated audience size for `new_affiliates` / `list`. `null` for `groups` or when the estimator failed soft."
+        }
+      ]
+    },
+    {
+      "id": "automations-toggle",
+      "title": "Automations - Toggle Automation",
+      "category": "Automations",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/automations/toggle",
+      "description": "Start or stop an existing automation by id.",
+      "request_body": "{\n  \"campaign_id\": \"7c3a91e4d2f8b56091ad473e\",\n  \"status\": \"active\"\n}",
+      "parameters": [
+        {
+          "name": "campaign_id",
+          "description": "The automation to update. Obtain from `/automations/list`."
+        },
+        {
+          "name": "status",
+          "description": "Either `active` (starts the automation) or `stopped` (pauses it)."
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"message\": \"Automation set to active\"\n  }\n}"
+        },
+        {
+          "label": "Error Responses",
+          "body": "// 400 — missing/invalid campaign_id, or status not in {active, stopped}\n{ \"error\": \"status must be one of: active, stopped\" }\n\n// 404 — automation not found, or not owned by this shop\n{ \"error\": \"Automation not found\" }"
+        }
+      ]
+    },
+    {
+      "id": "automations-delete",
+      "title": "Automations - Delete Automation",
+      "category": "Automations",
+      "tier": "standard",
+      "method": "DELETE",
+      "url": "https://api.cruva.com/automations/delete",
+      "description": "Hard-delete an automation. The record is removed from the database entirely — there is no archive, and the deletion frees a slot against the 1000-bot per-shop limit. The body is parsed with `request.get_json(silent=True)` so a missing or unparseable body returns a clean `400` instead of `415`. Optionally idempotent — see the [Idempotency](#idempotency-about) section.",
+      "request_body": "{\n  \"campaign_id\": \"6a14aa4f8c93e2105d7bf830\"\n}",
+      "parameters": [
+        {
+          "name": "campaign_id",
+          "description": "The automation to delete. Obtain from `/automations/list`."
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"message\": \"Automation deleted.\"\n  }\n}"
+        },
+        {
+          "label": "Error Responses",
+          "body": "// 400 — missing or malformed campaign_id (also returned when the body is missing/unparseable)\n{ \"error\": \"Missing campaign_id\" }\n\n// 404 — not found, or not owned by this shop\n{ \"error\": \"Automation not found\" }"
+        }
+      ]
+    },
+    {
+      "id": "automations-categories",
+      "title": "Automations - List Categories",
+      "category": "Automations",
+      "tier": "standard",
+      "method": "GET",
+      "url": "https://api.cruva.com/automations/categories/list",
+      "description": "Return the static list of product categories used by outreach-filter UIs. The values returned here are the exact strings accepted by `outreach_filters.categories` on `/automations/create`.",
+      "request_body_note": "No request body required. Only the `x-api-key` header is required — `x-shop-id` is **not** needed for this endpoint since the list is global.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": [\n    \"Home Supplies\",\n    \"Kitchenware\",\n    \"Textiles & Soft Furnishings\",\n    \"Household Appliances\",\n    \"Womenswear & Underwear\",\n    \"Menswear & Underwear\",\n    \"Shoes\",\n    \"Health\",\n    \"Beauty & Personal Care\",\n    \"Phones & Electronics\",\n    \"Computers & Office Equipment\",\n    \"Pet Supplies\",\n    \"Sports & Outdoor\",\n    \"Toys & Hobbies\",\n    \"Furniture\",\n    \"Tools & Hardware\",\n    \"Home Improvement\",\n    \"Automotive & Motorcycle\",\n    \"Fashion Accessories\",\n    \"Food & Beverages\",\n    \"Books, Magazines & Audio\",\n    \"Luggage & Bags\",\n    \"Collectibles\",\n    \"Jewelry Accessories & Derivatives\"\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "id": "groups-list",
+      "title": "Groups - List Groups",
+      "category": "Groups",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/groups/list",
+      "description": "List the CRM groups configured for the shop, paginated and searchable by name.",
+      "request_body": "{\n  \"page\": 1,\n  \"page_size\": 25,\n  \"search\": \"vip\"\n}",
+      "parameters": [
+        {
+          "name": "page",
+          "description": "Optional. Page to fetch. Defaults to `1`."
+        },
+        {
+          "name": "page_size",
+          "description": "Optional. Number of results per page. Defaults to `25`, max `100`."
+        },
+        {
+          "name": "search",
+          "description": "Optional. Case-insensitive substring match against the group title."
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"results\": [\n      {\n        \"group_id\": \"6a15c8b29f4d1e7350a8c742\",\n        \"name\": \"VIP creators\",\n        \"creator_count\": 432,\n        \"filters\": { \"min_followers\": 50000, \"language\": \"english\" },\n        \"created_at\": \"2026-05-25 14:02:11.000000\",\n        \"last_updated_at\": \"2026-05-25 14:02:11.000000\"\n      }\n    ],\n    \"page\": 1,\n    \"page_size\": 25,\n    \"total_count\": 12,\n    \"has_more\": false\n  }\n}"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "group_id",
+          "description": "Identifier to pass to `/automations/create` (with `outreach_audience: \"groups\"`) or to `/groups/delete`."
+        },
+        {
+          "name": "creator_count",
+          "description": "Cached affiliate count for the group's filter. May be `0` if the group has no filters or if the count-resolution step previously failed soft."
+        },
+        {
+          "name": "filters",
+          "description": "The filter payload that defines this group's audience."
+        }
+      ]
+    },
+    {
+      "id": "groups-create",
+      "title": "Groups - Create Group",
+      "category": "Groups",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/groups/create",
+      "description": "Create a CRM group from a filter payload. Optionally idempotent — see the [Idempotency](#idempotency-about) section.",
+      "request_body": "{\n  \"title\": \"VIP creators\",\n  \"filters\": {\n    \"min_gmv\": 1000,\n    \"max_gmv\": 100000,\n    \"min_videos\": 1,\n    \"max_videos\": 50,\n    \"min_units_sold\": 0,\n    \"max_units_sold\": 10000,\n    \"products\": [\"1800291847362058192\", \"1800384726159403248\"],\n    \"statuses\": [\"To Review\", \"Ready to Ship\", \"Shipped\"]\n  }\n}",
+      "parameters": [
+        {
+          "name": "title",
+          "description": "Display name for the group. Required, non-empty after trim."
+        },
+        {
+          "name": "filters",
+          "description": "Optional filter object. Defaults to `{}` (no filter — group resolves to the empty set until edited). All filter fields are **scoped to this shop** — they describe the creator's relationship with *your* store (GMV earned for you, videos posted about your products, units sold for your shop, sample-request status with you), not the creator's platform-wide totals."
+        },
+        {
+          "name": "filters.min_gmv / max_gmv",
+          "description": "Inclusive bounds on the GMV the creator has driven **for this shop**."
+        },
+        {
+          "name": "filters.min_videos / max_videos",
+          "description": "Inclusive bounds on the number of videos the creator has posted **about this shop's products**."
+        },
+        {
+          "name": "filters.min_units_sold / max_units_sold",
+          "description": "Inclusive bounds on the number of units the creator has sold **for this shop**."
+        },
+        {
+          "name": "filters.products",
+          "description": "Array of product id strings. Restricts the group to creators who have engaged with at least one of these products in your shop (posted, sampled, or sold)."
+        },
+        {
+          "name": "filters.statuses",
+          "description": "Array of sample-request status strings **with this shop**. Allowed values: `No Request`, `To Review`, `Ready to Ship`, `Shipped`, `Content Pending`, `Expired`, `Posted`, `Overdue`, `Rejected`, `Canceled`."
+        }
+      ],
+      "request_body_note": "**Side effect:** when `filters` is non-empty, the server resolves the audience size (`creator_count`) before returning. This step fails soft — the group is created either way, and a `creator_count` of `0` may indicate either an empty result set or a resolver failure.\n**Limits:** a shop may have at most **200** groups. Hitting the cap returns `403`.",
+      "responses": [
+        {
+          "label": "Response 201",
+          "body": "{\n  \"data\": {\n    \"message\": \"Group created.\",\n    \"group_id\": \"6a15c8b29f4d1e7350a8c742\",\n    \"creator_count\": 432\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "groups-delete",
+      "title": "Groups - Delete Group",
+      "category": "Groups",
+      "tier": "standard",
+      "method": "DELETE",
+      "url": "https://api.cruva.com/groups/delete",
+      "description": "Hard-delete the group. The body is parsed with `request.get_json(silent=True)` so a missing or unparseable body returns a clean `400` instead of `415`. Optionally idempotent — see the [Idempotency](#idempotency-about) section.\n\n**Note:** this does not cascade — any automation that references this group via `outreach_audience: \"groups\"` retains its now-dangling `group_id` and will fail to send until you point it at a different group.",
+      "request_body": "{\n  \"group_id\": \"6a15c8b29f4d1e7350a8c742\"\n}",
+      "parameters": [
+        {
+          "name": "group_id",
+          "description": "The group to delete. Obtain from `/groups/list`."
+        }
+      ],
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"message\": \"Group deleted.\"\n  }\n}"
+        },
+        {
+          "label": "Error Responses",
+          "body": "// 400 — missing or malformed group_id (also returned when the body is missing/unparseable)\n{ \"error\": \"Missing group_id\" }\n\n// 404 — not found, or not owned by this shop\n{ \"error\": \"Group not found\" }"
+        }
+      ]
+    },
+    {
+      "id": "social-listening-creator",
+      "title": "Creator Data",
+      "category": "Creators",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/marketplace/search",
+      "description": "Retrieve detailed creator performance metrics and demographics for a specific creator handle.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"handle\": \"thysamus\"\n}",
+      "parameters": [
+        {
+          "name": "region",
+          "description": "TikTok Shop market to query. One of `us`, `uk`, `mx`, `es`, `de`, `ie`, `it`, `fr`, `br`, `jp`."
+        },
+        {
+          "name": "handle",
+          "description": "Creator's TikTok handle (must match exactly - no fuzzy matching)"
+        }
+      ],
+      "request_body_note": "**Note:** The handle must match exactly to avoid data abuse. Fuzzy matching is not supported.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"creator_id\": \"7171717171717171717\",\n    \"category\": [\n      \"Menswear & Underwear\",\n      \"Phones & Electronics\",\n      \"Beauty & Personal Care\"\n    ],\n    \"top_follower_ages\": [\n      \"18-24\",\n      \"25-34\"\n    ],\n    \"handle\": \"thysamus\",\n    \"nickname\": \"sam\",\n    \"email\": null,\n    \"follower_cnt\": 16983,\n    \"is_fast_growing\": false,\n    \"med_gmv_revenue_range\": 1,\n    \"units_sold_range\": 1,\n    \"top_follower_gender\": \"Female\",\n    \"video_avg_view_cnt\": 0,\n    \"video_engagement\": 0,\n    \"spanish\": false,\n    \"post_rate\": 33.02,\n    \"gender\": \"male\",\n    \"med_gmv_revenue\": 0,  // total GMV earned across the platform in the last 30 days\n    \"brand_collaborations\": 0,\n    \"gmv_range\": 0,\n    \"race\": \"none\",\n    \"body_type\": \"average\",\n    \"economic_status\": \"none\",\n    \"age\": \"teen\",\n    \"face_visibility\": \"frequently\",\n    \"tone\": \"humorous\",\n    \"embedding_attempts\": 2,\n    \"bio\": null,\n    \"language\": \"english\",\n    \"live_gmv_30d\": 0,\n    \"pps\": null,\n    \"msg_name\": \"Sam\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-creator-brands",
+      "title": "Creator's Brands",
+      "category": "Creators",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/creators/brands/list",
+      "description": "Given a `creator_id` (from Brand's Creators, Product's Creators, or Creator Performance), retrieve which brands a creator has driven revenue for over a time window.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"creator_id\": \"7493993245181314497\",\n    \"page_number\": 1,\n    \"page_size\": 10,\n    \"sort\": \"gmv\",\n    \"ts_start\": \"2026-03-07\",\n    \"ts_end\": \"2026-04-06\"\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"creator_id\": \"7493993245181314497\",\n    \"region\": \"us\",\n    \"ts_start\": \"2026-03-07\",\n    \"ts_end\": \"2026-04-06\",\n    \"page_number\": 1,\n    \"page_size\": 10,\n    \"has_more\": true,\n    \"results\": [\n      {\n        \"gmv\": 24595.22,\n        \"views\": 1600249.31,\n        \"videos\": 4,\n        \"brand_name\": \"Color Wow UK\",\n        \"brand_id\": \"7494530868351044030\"\n      },\n      {\n        \"gmv\": 20236.33,\n        \"views\": 1347692.71,\n        \"videos\": 2,\n        \"brand_name\": \"DR.DENT - shop\",\n        \"brand_id\": \"7495899075622504605\"\n      }\n    ]\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-creator-products",
+      "title": "Creator's Products",
+      "category": "Creators",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/creators/products/list",
+      "description": "Given a `creator_id`, retrieve which products a creator has driven revenue for over a time window. Returns product-level GMV, views, video count, price, and associated brand.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"creator_id\": \"7493993245181314497\",\n    \"page_number\": 1,\n    \"page_size\": 10,\n    \"sort\": \"gmv\",\n    \"ts_start\": \"2026-03-07\",\n    \"ts_end\": \"2026-04-06\"\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"creator_id\": \"7493993245181314497\",\n    \"region\": \"us\",\n    \"ts_start\": \"2026-03-07\",\n    \"ts_end\": \"2026-04-06\",\n    \"page_number\": 1,\n    \"page_size\": 10,\n    \"has_more\": false,\n    \"results\": [\n      {\n        \"product_id\": \"1729635919293618333\",\n        \"gmv\": 20236.33,\n        \"views\": 1347692.71,\n        \"videos\": 2,\n        \"product_name\": \"DRDENT Purple Teeth Whitening Strips\",\n        \"price_value\": 13.71,\n        \"brand_id\": \"7495899075622504605\"\n      },\n      {\n        \"product_id\": \"1729734771029678669\",\n        \"gmv\": 17712.33,\n        \"views\": 1189024.33,\n        \"videos\": 3,\n        \"product_name\": \"Soft Glam Satin Concealer\",\n        \"price_value\": 6.0,\n        \"brand_id\": \"7495889862678710861\"\n      }\n    ]\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-creator-videos",
+      "title": "Creator's Videos",
+      "category": "Creators",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/creators/videos/list",
+      "description": "Given a `creator_id`, list videos posted by that creator over a time window. Optionally restrict to a specific brand and/or product the creator featured.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"creator_id\": \"7494011944972290621\",\n    \"brand_id\": \"7495957905333913613\",\n    \"page_size\": 10,\n    \"sort\": \"time_posted\",\n    \"sort_direction\": \"desc\",\n    \"is_ad\": false,\n    \"is_ai\": false,\n    \"ts_start\": \"2026-01-01\",\n    \"ts_end\": \"2026-05-21\"\n  }\n}",
+      "parameters": [
+        {
+          "name": "creator_id",
+          "description": "**Required.** The creator to slice by. `creator_oecuid` and `author_id` are accepted as aliases."
+        },
+        {
+          "name": "brand_id",
+          "description": "*(optional)* Restrict to videos for this brand. `shop_id` is accepted as an alias."
+        },
+        {
+          "name": "product_id",
+          "description": "*(optional)* Restrict to videos featuring this product."
+        },
+        {
+          "name": "page",
+          "description": "Page number, ≥ 1. Defaults to `1`. `page_number` is accepted as an alias."
+        },
+        {
+          "name": "page_size",
+          "description": "Results per page. Defaults to `10`, max `100`."
+        },
+        {
+          "name": "sort",
+          "description": "One of `time_posted`, `views`, `likes`, `comments`, `gmv`. Defaults to `gmv`."
+        },
+        {
+          "name": "sort_direction",
+          "description": "`asc` or `desc`. Defaults to `desc`."
+        },
+        {
+          "name": "is_ad",
+          "description": "*(optional)* Filter to videos where `is_ad = true/false`. Unset returns both."
+        },
+        {
+          "name": "is_ai",
+          "description": "*(optional)* Filter to videos where `is_ai = true/false`. Unset returns both."
+        },
+        {
+          "name": "ts_start",
+          "description": "*(optional)* `YYYY-MM-DD` lower bound on `time_posted`."
+        },
+        {
+          "name": "ts_end",
+          "description": "*(optional)* `YYYY-MM-DD` upper bound on `time_posted`."
+        },
+        {
+          "name": "ts_days",
+          "description": "*(optional)* If only one of `ts_start`/`ts_end` is provided, widens the missing side by this many days. Defaults to `7`. Only applied when at least one of `ts_start`/`ts_end` is set."
+        }
+      ],
+      "request_body_note": "Body accepts either the **nested** form shown above or a **flat** form where the params sit at the top level alongside `region`. If `region` is set inside `params`, it overrides the top-level value.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"page\": 1,\n    \"page_size\": 10,\n    \"has_more\": true,\n    \"results\": [\n      {\n        \"video_id\": \"7628815395075509517\",\n        \"video_link\": \"https://tiktok.com/@dealsbyaxel/video/7628815395075509517\",\n        \"creator_id\": \"7494011944972290621\",\n        \"handle\": \"dealsbyaxel\",\n        \"brand_id\": \"7495957905333913613\",\n        \"product_id\": \"1732273880228925453\",\n        \"description\": \"Mantente fresco este verano #summerheat #towerfan ...\",\n        \"time_posted\": \"2026-04-15T03:00:12\",\n        \"is_ad\": 0,\n        \"is_ai\": 0,\n        \"views\": 949400,\n        \"likes\": 4977,\n        \"comments\": 87,\n        \"gmv\": 8399.58,\n        \"categories\": [\"Household Appliances\", \"Home Appliances\"],\n        \"language\": \"es\"\n      }\n    ]\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-brand-search",
+      "title": "Brand Search",
+      "category": "Brands",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/brands/search",
+      "description": "Search for brands across TikTok Shop by name. Returns brand performance metrics over a time window including GMV, views, creator count, and top category. Supports regional filtering.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"page_number\": 1,\n    \"page_size\": 10,\n    \"search\": \"Shark\",\n    \"category\": null,\n    \"sort\": \"gmv\",\n    \"ts_start\": \"2026-03-07\",\n    \"ts_end\": \"2026-04-06\"\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": [\n    {\n      \"brand_id\": \"7496047005540322107\",\n      \"brand_name\": \"Shark\",\n      \"creator_count\": 4737,\n      \"top_category\": \"Household Appliances\",\n      \"region\": \"us\",\n      \"gmv\": 3026883.79,\n      \"views\": 149453235.52,\n      \"video_count\": 12789,\n      \"shop_name\": \"Shark UK\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-brand-creators",
+      "title": "Brand's Creators",
+      "category": "Brands",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/brands/creators/list",
+      "description": "Given a `brand_id` (from Brand Search), retrieve the creators driving revenue for that brand over a time window. Returns full creator profiles including demographics, category splits, follower breakdowns, and brand-specific GMV.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"brand_id\": \"7495899075622504605\",\n    \"page_number\": 1,\n    \"page_size\": 10,\n    \"sort\": \"gmv\",\n    \"ts_start\": \"2026-03-07\",\n    \"ts_end\": \"2026-04-06\"\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"results\": [\n      {\n        \"handle\": \"example_creator\",\n        \"nickname\": \"Example Creator\",\n        \"bio\": \"Beauty & lifestyle creator\",\n        \"follower_cnt\": 103155,\n        \"category\": [\"Beauty & Personal Care\", \"Health\"],\n        \"top_follower_ages\": [\"25-34\", \"35-44\"],\n        \"top_follower_gender\": \"Female\",\n        \"video_avg_view_cnt\": 695,\n        \"video_engagement\": 170,\n        \"brand_collaborations\": 80,\n        \"med_gmv_revenue\": 142337,\n        \"category_splits\": {\n          \"Beauty & Personal Care\": 68.88,\n          \"Health\": 17.07\n        },\n        \"follower_gender_breakdown\": [\n          { \"key\": \"male\", \"value\": 0.3768 },\n          { \"key\": \"female\", \"value\": 0.4879 }\n        ],\n        \"follower_age_breakdown\": [\n          { \"key\": \"25-34\", \"value\": 0.304 },\n          { \"key\": \"35-44\", \"value\": 0.2674 },\n          { \"key\": \"18-24\", \"value\": 0.182 }\n        ],\n        \"regional_geography\": [\n          { \"key\": \"ENGLAND\", \"value\": 7106 },\n          { \"key\": \"SCOTLAND\", \"value\": 762 }\n        ],\n        \"email\": \"creator@example.com\",\n        \"gender\": \"female\",\n        \"age\": \"20s\",\n        \"language\": \"english\",\n        \"shop_gmv\": 33893.1,\n        \"video_count\": 30,\n        \"creator_id\": \"7494974553083775074\"\n      }\n    ],\n    \"has_more\": true\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-brand-videos",
+      "title": "Brand's Videos",
+      "category": "Brands",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/brands/videos/list",
+      "description": "Given a `brand_id` (from Brand Search), list videos posted about products belonging to that brand over a time window. Returns per-video performance (views, likes, comments, GMV), the creator who posted it, the product featured, and content metadata (categories, language, ad/AI flags).",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"brand_id\": \"7495514739648989419\",\n    \"page\": 1,\n    \"page_size\": 10,\n    \"sort\": \"gmv\",\n    \"sort_direction\": \"desc\",\n    \"is_ad\": true,\n    \"ts_start\": \"2026-01-01\",\n    \"ts_end\": \"2026-05-21\"\n  }\n}",
+      "parameters": [
+        {
+          "name": "brand_id",
+          "description": "**Required.** The brand to slice by. `shop_id` is accepted as an alias."
+        },
+        {
+          "name": "page",
+          "description": "Page number, ≥ 1. Defaults to `1`. `page_number` is accepted as an alias."
+        },
+        {
+          "name": "page_size",
+          "description": "Results per page. Defaults to `10`, max `100`."
+        },
+        {
+          "name": "sort",
+          "description": "One of `time_posted`, `views`, `likes`, `comments`, `gmv`. Defaults to `gmv`."
+        },
+        {
+          "name": "sort_direction",
+          "description": "`asc` or `desc`. Defaults to `desc`."
+        },
+        {
+          "name": "is_ad",
+          "description": "*(optional)* Filter to videos where `is_ad = true/false`. Unset returns both."
+        },
+        {
+          "name": "is_ai",
+          "description": "*(optional)* Filter to videos where `is_ai = true/false`. Unset returns both."
+        },
+        {
+          "name": "ts_start",
+          "description": "*(optional)* `YYYY-MM-DD` lower bound on `time_posted`."
+        },
+        {
+          "name": "ts_end",
+          "description": "*(optional)* `YYYY-MM-DD` upper bound on `time_posted`."
+        },
+        {
+          "name": "ts_days",
+          "description": "*(optional)* If only one of `ts_start`/`ts_end` is provided, widens the missing side by this many days. Defaults to `7`. Only applied when at least one of `ts_start`/`ts_end` is set."
+        }
+      ],
+      "request_body_note": "Body accepts either the **nested** form shown above or a **flat** form where the params sit at the top level alongside `region` (e.g. `{ \"region\": \"us\", \"brand_id\": \"...\", \"sort\": \"gmv\" }`). If `region` is set inside `params`, it overrides the top-level value.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"page\": 1,\n    \"page_size\": 10,\n    \"has_more\": true,\n    \"results\": [\n      {\n        \"video_id\": \"7628775782449433870\",\n        \"video_link\": \"https://tiktok.com/@thestephedition/video/7628775782449433870\",\n        \"creator_id\": \"7494010987393321524\",\n        \"handle\": \"thestephedition\",\n        \"brand_id\": \"7495514739648989419\",\n        \"product_id\": \"1729508370969629931\",\n        \"description\": \"Korean labs are flexin' with the stick version  #medicube #volufiline #pdrn \",\n        \"time_posted\": \"2026-04-15T00:26:26\",\n        \"is_ad\": 1,\n        \"is_ai\": 0,\n        \"views\": 18700000,\n        \"likes\": 110000,\n        \"comments\": 142,\n        \"gmv\": 18942.0,\n        \"categories\": [\"Beauty & Personal Care\", \"Skincare\"],\n        \"language\": \"en\"\n      }\n    ]\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-product-search",
+      "title": "Product Search",
+      "category": "Products",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/products/search",
+      "description": "Search for products across TikTok Shop by name. Returns product performance metrics over a time window including GMV, units sold, views, creator count, and associated brand.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"page_number\": 1,\n    \"page_size\": 10,\n    \"search\": \"Whitening Strips\",\n    \"category\": null,\n    \"sort\": \"gmv\",\n    \"ts_start\": \"2026-03-07\",\n    \"ts_end\": \"2026-04-06\"\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": [\n    {\n      \"product_id\": \"1729635919293618333\",\n      \"product_name\": \"DRDENT Purple Teeth Whitening Strips\",\n      \"price_value\": 13.71,\n      \"creator_count\": 3597,\n      \"shop_name\": \"DR.DENT - shop\",\n      \"gmv\": 400820.59,\n      \"units_sold\": 29237,\n      \"views\": 54625344,\n      \"video_count\": 2704,\n      \"brand_id\": \"7495899075622504605\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-product-creators",
+      "title": "Product's Creators",
+      "category": "Products",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/products/creators/list",
+      "description": "Given a `product_id` (from Product Search), retrieve the creators driving revenue for that product over a time window. Same response shape as Brand's Creators, with `product_gmv` instead of `shop_gmv`.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"product_id\": \"1729635919293618333\",\n    \"page_number\": 1,\n    \"page_size\": 10,\n    \"sort\": \"gmv\",\n    \"ts_start\": \"2026-03-07\",\n    \"ts_end\": \"2026-04-06\"\n  }\n}",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"results\": [\n      {\n        \"handle\": \"example_creator\",\n        \"nickname\": \"Example Creator\",\n        \"bio\": \"Beauty creator\",\n        \"follower_cnt\": 29255,\n        \"category\": [\"Beauty & Personal Care\", \"Health\"],\n        \"top_follower_ages\": [\"35-44\", \"25-34\"],\n        \"top_follower_gender\": \"Female\",\n        \"video_avg_view_cnt\": 1114,\n        \"video_engagement\": 120,\n        \"brand_collaborations\": 28,\n        \"med_gmv_revenue\": 88103,  // total GMV earned across the platform in the last 30 days\n        \"category_splits\": {\n          \"Beauty & Personal Care\": 96.48,\n          \"Health\": 3.0\n        },\n        \"follower_gender_breakdown\": [\n          { \"key\": \"male\", \"value\": 0.1606 },\n          { \"key\": \"female\", \"value\": 0.7009 }\n        ],\n        \"follower_age_breakdown\": [\n          { \"key\": \"35-44\", \"value\": 0.3272 },\n          { \"key\": \"25-34\", \"value\": 0.2417 }\n        ],\n        \"regional_geography\": [\n          { \"key\": \"ENGLAND\", \"value\": 8189 },\n          { \"key\": \"SCOTLAND\", \"value\": 848 }\n        ],\n        \"email\": \"creator@example.com\",\n        \"gender\": \"female\",\n        \"age\": \"30s\",\n        \"language\": \"english\",\n        \"product_gmv\": 22143.32,\n        \"video_count\": 16,\n        \"creator_id\": \"7495894823766755988\"\n      }\n    ],\n    \"has_more\": true\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "ent-product-videos",
+      "title": "Product's Videos",
+      "category": "Products",
+      "tier": "enterprise",
+      "method": "POST",
+      "url": "https://api.cruva.com/intelligence/products/videos/list",
+      "description": "Given a `product_id` (from Product Search), list videos that feature that product over a time window. Returns the same per-video performance and metadata as `Brand's Videos`.",
+      "request_body": "{\n  \"region\": \"us\",  // us | uk | mx | es | de | ie | it | fr | br | jp\n  \"params\": {\n    \"product_id\": \"1729508370969629931\",\n    \"page\": 1,\n    \"page_size\": 10,\n    \"sort\": \"views\",\n    \"sort_direction\": \"desc\",\n    \"is_ai\": false\n  }\n}",
+      "parameters": [
+        {
+          "name": "product_id",
+          "description": "**Required.** The product to slice by."
+        },
+        {
+          "name": "page",
+          "description": "Page number, ≥ 1. Defaults to `1`. `page_number` is accepted as an alias."
+        },
+        {
+          "name": "page_size",
+          "description": "Results per page. Defaults to `10`, max `100`."
+        },
+        {
+          "name": "sort",
+          "description": "One of `time_posted`, `views`, `likes`, `comments`, `gmv`. Defaults to `gmv`."
+        },
+        {
+          "name": "sort_direction",
+          "description": "`asc` or `desc`. Defaults to `desc`."
+        },
+        {
+          "name": "is_ad",
+          "description": "*(optional)* Filter to videos where `is_ad = true/false`. Unset returns both."
+        },
+        {
+          "name": "is_ai",
+          "description": "*(optional)* Filter to videos where `is_ai = true/false`. Unset returns both."
+        },
+        {
+          "name": "ts_start",
+          "description": "*(optional)* `YYYY-MM-DD` lower bound on `time_posted`."
+        },
+        {
+          "name": "ts_end",
+          "description": "*(optional)* `YYYY-MM-DD` upper bound on `time_posted`."
+        },
+        {
+          "name": "ts_days",
+          "description": "*(optional)* If only one of `ts_start`/`ts_end` is provided, widens the missing side by this many days. Defaults to `7`. Only applied when at least one of `ts_start`/`ts_end` is set."
+        }
+      ],
+      "request_body_note": "Body accepts either the **nested** form shown above or a **flat** form where the params sit at the top level alongside `region`. If `region` is set inside `params`, it overrides the top-level value.",
+      "responses": [
+        {
+          "body": "{\n  \"data\": {\n    \"page\": 1,\n    \"page_size\": 10,\n    \"has_more\": true,\n    \"results\": [\n      {\n        \"video_id\": \"7631027139160067342\",\n        \"video_link\": \"https://tiktok.com/@thefaceglow/video/7631027139160067342\",\n        \"creator_id\": \"7496236347295828872\",\n        \"handle\": \"thefaceglow\",\n        \"brand_id\": \"7495514739648989419\",\n        \"product_id\": \"1729508370969629931\",\n        \"description\": \"The world's first 24-karat gold makeup line, made for makeup artists by makeup artists.\",\n        \"time_posted\": \"2026-04-21T02:03:04\",\n        \"is_ad\": 1,\n        \"is_ai\": 0,\n        \"views\": 9200000,\n        \"likes\": 59600,\n        \"comments\": 1102,\n        \"gmv\": 11256.0,\n        \"categories\": [\"Beauty & Personal Care\", \"Skincare\"],\n        \"language\": \"en\"\n      }\n    ]\n  }\n}"
+        }
+      ]
+    },
+    {
+      "id": "samples_funnel",
+      "title": "Sample Funnel",
+      "category": "Sample Requests",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/affiliate/samples/funnel",
+      "description": "Sample pipeline by stage with per-stage drop-off, status split, median days per step, and a pre-computed biggest bottleneck. Accepts an empty body for an unbounded window. NOTE: this repo previously recorded this route as 404 / MCP-only; it returns 200 (live probe 2026-09-04). /shop/sample-funnel is still 404.",
+      "request_body": "{}",
+      "parameters": [],
+      "response_keys": [
+        "funnel",
+        "by_status",
+        "timing",
+        "biggest_bottleneck",
+        "time_field",
+        "time_from",
+        "time_to",
+        "total_count"
+      ],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "existence + response shape, confirmed against a populated shop"
+      }
+    },
+    {
+      "id": "workflows_list",
+      "title": "List Workflows",
+      "category": "Workflows",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/workflows/list",
+      "description": "Automation workflows on the shop.",
+      "request_body": "{ \"page_size\": 20 }",
+      "parameters": [
+        {
+          "name": "page_size",
+          "description": "Rows per page"
+        }
+      ],
+      "response_keys": [
+        "results",
+        "total_count",
+        "has_more"
+      ],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "TIER-1 — envelope confirmed; results[] row shape UNVERIFIED (every shop on this account returns total_count 0)"
+      }
+    },
+    {
+      "id": "tags_list",
+      "title": "List Tags",
+      "category": "Tags",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/tags/list",
+      "description": "Creator tags defined on the shop. Returns no paging keys.",
+      "request_body": "{ \"page_size\": 50 }",
+      "parameters": [
+        {
+          "name": "page_size",
+          "description": "Rows per page"
+        }
+      ],
+      "response_keys": [
+        "results",
+        "total_count"
+      ],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "TIER-1 — envelope confirmed; results[] row shape UNVERIFIED"
+      }
+    },
+    {
+      "id": "lists_list",
+      "title": "List Creator Lists",
+      "category": "Lists",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/lists/list",
+      "description": "Creator lists on the shop. Companion POST /lists/get takes {list_id} as an INTEGER, unlike every other id in this API.",
+      "request_body": "{ \"page_size\": 20 }",
+      "parameters": [
+        {
+          "name": "page_size",
+          "description": "Rows per page"
+        }
+      ],
+      "response_keys": [
+        "results",
+        "page",
+        "page_size",
+        "total_count",
+        "has_more"
+      ],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "TIER-1 — envelope confirmed; results[] row shape UNVERIFIED"
+      }
+    },
+    {
+      "id": "community_campaigns_list",
+      "title": "List Community Campaigns",
+      "category": "Community",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/community/campaigns/list",
+      "description": "Contests, races, leaderboards and retainers. Documented in cruva-api-notes.md since 2026-08-12 but missing from this spec until 2026-09-04.",
+      "request_body": "{ \"page_size\": 20 }",
+      "parameters": [
+        {
+          "name": "page_size",
+          "description": "Rows per page"
+        }
+      ],
+      "response_keys": [
+        "results",
+        "page",
+        "page_size",
+        "total_count",
+        "has_more"
+      ],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "existence + response envelope confirmed against a live shop"
+      }
+    },
+    {
+      "id": "community_balance",
+      "title": "Community Balance",
+      "category": "Community",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/community/balance",
+      "description": "Creator-payout wallet. Read this alongside a campaign budget: a campaign can advertise a large budget while the wallet holds 0, in which case payouts are rejected and creators go unpaid.",
+      "request_body": "{}",
+      "parameters": [],
+      "response_keys": [
+        "balance",
+        "currency",
+        "total_charges",
+        "charges_count",
+        "total_transfers",
+        "transfers_count"
+      ],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "existence + response envelope confirmed against a live shop"
+      }
+    },
+    {
+      "id": "community_stats",
+      "title": "Community Stats",
+      "category": "Community",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/community/stats",
+      "description": "Day series for community GMV / views / videos / spend.",
+      "request_body": "{}",
+      "parameters": [],
+      "response_keys": [
+        "scope",
+        "series",
+        "date_from",
+        "date_to"
+      ],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "existence + response envelope confirmed against a live shop"
+      }
+    },
+    {
+      "id": "community_campaigns_get",
+      "title": "Get Community Campaign",
+      "category": "Community",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/community/campaigns/get",
+      "description": "One campaign's full config. [VERIFY] An empty body returns 404 'Not found', which is consistent with either a missing campaign_id or an absent route — it has not been called with a real campaign_id on this account.",
+      "request_body": "{ \"campaign_id\": \"<id>\" }",
+      "parameters": [
+        {
+          "name": "campaign_id",
+          "description": "Campaign id from /community/campaigns/list"
+        }
+      ],
+      "response_keys": [],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "AMBIGUOUS — 404 on an empty body; not retried with a real campaign_id"
+      }
+    },
+    {
+      "id": "workflows_get",
+      "title": "Get Workflow",
+      "category": "Workflows",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/workflows/get",
+      "description": "One workflow's definition. 400 'Missing workflow_id' without the id.",
+      "request_body": "{ \"workflow_id\": \"<id>\" }",
+      "parameters": [
+        {
+          "name": "workflow_id",
+          "description": "Required"
+        }
+      ],
+      "response_keys": [],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "existence proven by a 400 naming the missing required id; response shape UNVERIFIED"
+      }
+    },
+    {
+      "id": "lists_get",
+      "title": "Get List",
+      "category": "Lists",
+      "tier": "standard",
+      "method": "POST",
+      "url": "https://api.cruva.com/lists/get",
+      "description": "One creator list. 400 'list_id is required and must be an integer' without it — note list_id is an INTEGER, unlike every other id in this API.",
+      "request_body": "{ \"list_id\": 123 }",
+      "parameters": [
+        {
+          "name": "list_id",
+          "description": "Required, integer"
+        }
+      ],
+      "response_keys": [],
+      "_freshness": {
+        "verified": "2026-09-04",
+        "method": "live-probe",
+        "scope": "existence proven by a 400 naming the missing required id; response shape UNVERIFIED"
+      }
+    }
+  ],
+  "_known_404": [
+    "/shop/sample-funnel",
+    "/community/campaigns/participants/list",
+    "/community/campaigns/videos/list",
+    "/email/campaigns/list"
+  ],
+  "_tier_note": "The 'tier' field mirrors the vendor's own standard/enterprise split. It does NOT predict access: /intelligence/* returns 200 on this account's key against a 'scale'-plan shop, while another account's key gets 403 on the same plan. Access is per key. Probe with scripts/cruva-probe.ts."
+}

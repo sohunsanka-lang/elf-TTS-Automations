@@ -1,0 +1,37 @@
+{
+  "_comment": "Copy to clients/<client>/configs/creative-brief.json. Only brand, product_slug, product_name, and cruva_shop_id are required for a full run. Placeholders below — fill in the client's brand + Cruva internal shop id before running.",
+
+  "brand": "<client>",
+  "url": "https://example.com",
+  "default_region": "US",
+
+  "product_slug": "example-product",
+  "product_name": "Example Product",
+  "product_url": "https://shop.tiktok.com/view/product/<product_id>",
+  "positioning_hypothesis": "[VERIFY per product] the one-line bet on why this sells. Steers the Gemini pass and the rollup, but is never cited as evidence — cited market context comes from the skill's web-search step (research-notes.md).",
+
+  "_research": "OPTIONAL path to the cited web-search notes Claude writes in step 2. Defaults to <deliverables>/<product_slug>-<DATE>/research-notes.md — set this only to point somewhere else.",
+  "research_notes": null,
+
+  "_leg1_dna": "Cruva + Gemini + Claude. cruva_shop_id is the Cruva INTERNAL id from cruva.com/dashboard/my-shops -> the shop -> View Info -> Shop ID. NOT the TikTok shop code.",
+  "cruva_shop_id": "<CRUVA_INTERNAL_SHOP_ID>",
+  "product": {
+    "name": "Example Product",
+    "name_match": "Example",
+    "cruva_product_id": null
+  },
+  "calibration": {
+    "window_days": 30,
+    "top_videos_per_product": 10,
+    "metric": "gmv",
+    "gemini_model": "gemini-3.5-flash",
+    "anthropic_model": "claude-sonnet-5",
+    "brand_context": "[VERIFY per shop] what the brand sells, hero categories, target creators, claims to avoid",
+    "voice_notes": "Analytical and direct. Name the patterns AND the misses. No marketing fluff."
+  },
+
+  "_leg1b_baseline": "OPTIONAL cross-shop baseline. Reachable on this account's key (/intelligence/* probed 2026-09-04); set cruva_brand_id to switch it on. Omitting it costs nothing — the DNA leg is the real performance read and a missing baseline is not a gap.",
+  "cruva_brand_id": null,
+  "baseline_window_days": 60,
+  "baseline_top_videos": 10
+}

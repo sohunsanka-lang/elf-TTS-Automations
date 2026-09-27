@@ -1,0 +1,14 @@
+{
+  "name": "affiliate-health-score-engine",
+  "private": true,
+  "type": "module",
+  "description": "Brand-agnostic affiliate health-score engine (Cruva REST). Spec B (level-vs-own-history + trend) with a Spec A structural fallback for demo shops. Vendored so /affiliate-health-score is copy-and-run against clients/<client>/. Read-only.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}

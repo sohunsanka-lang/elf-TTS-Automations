@@ -1,0 +1,29 @@
+{
+  "source": "clankers-report-kit",
+  "commit": "9fdc4e1",
+  "synced": "2026-09-27",
+  "files": {
+    "kit/report-chassis/components.ts": "4ade4771479efecf",
+    "kit/report-chassis/index.ts": "6efc8bfdc21c3966",
+    "kit/report-chassis/charts.ts": "274b1755a28bdbe6",
+    "kit/report-chassis/sections.ts": "92c5cb2ad0c4b740",
+    "kit/format.ts": "6a47d719e1a2f46d",
+    "kit/page.ts": "fb266ac8e017689b",
+    "kit/house-skin/index.ts": "c09cb7a7441e191b",
+    "kit/house-skin/fonts/playfair-display.woff2": "5d91eb5d522a0308",
+    "kit/house-skin/fonts/space-grotesk.woff2": "a0d054c4af557de2",
+    "kit/house-skin/tokens.json": "7e5040476a7b2e41",
+    "kit/index.ts": "262e5258172822e8",
+    "kit/fill.ts": "2226be793459518f",
+    "kit/render-probe.ts": "a11fb79acc17c91f",
+    "pages/dark-horse-outreach.ts": "197298c7ece6b5ef",
+    "pages/weekly-client-report.ts": "219fcdffddce3af4",
+    "pages/affiliate-health-score.ts": "0eaae43d824ec46b",
+    "pages/competitor-gap-analysis.ts": "7c93407ee13c6bd9",
+    "pages/gmv-max-weekly-audit.ts": "f3b061bf77434fac",
+    "pages/program-diagnostic.ts": "b54958ee78f057c8",
+    "pages/index.ts": "f191580ef5b1b8ad",
+    "pages/creative-brief.ts": "db42697e0b158dff",
+    "kit.ts": "ec5a39cdfbd6ec32"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "_comment": "EXAMPLE client config. Copy to configs/affiliate-health-score.json in the client run dir and fill real values. `brand` + `cruva_shop_id` are required; `brand_assets.header_logo` (optional, path relative to this config) puts the CLIENT's logo on the report; `calibration` (optional) deep-overrides the engine's config.example.json (only the keys you change \u2014 weights, anchors, band cutoffs, lever_plays copy). The report carries the client's identity only \u2014 there is no vendor or product chrome.",
+  "brand": "Example Brand",
+  "cruva_shop_id": "<CRUVA_INTERNAL_SHOP_ID>",
+  "brand_tokens": {
+    "primary": "#23234a",
+    "accent": "#e0563f",
+    "surface": "#f6f4ef",
+    "hero": "#edeae2",
+    "line": "#ddd6c9"
+  },
+  "calibration": {
+    "pillar_weights": {
+      "acquisition": 20,
+      "activation": 25,
+      "efficiency": 20,
+      "retention": 20,
+      "concentration": 15
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "_comment": "Config for the golden render only. The fixture is a real capture from the Alpine USA demo shop, so the brand name matches it, but the golden must not read the live client config: the moment someone adds a data_caveats entry there, the golden fails in CI with no obvious cause. No shop id, because a fixture render makes no call.",
+  "brand": "Alpine USA",
+  "cruva_shop_id": null,
+  "data_caveats": []
+}

@@ -1,0 +1,85 @@
+/* GENERATED FILE — DO NOT EDIT (source: lib/report-chassis/components.ts; regen: bun run sync-house-skin).
+ * The house COMPONENT ANATOMY for SKIN B (neo-brutalist) — the reports. Paste verbatim into a
+ * hand-written render, after the :root block from house-skin.css and the @font-face block from
+ * house-fonts.css. Every rule references var(--…) only, so this block is identical in every report
+ * regardless of client accent. Do not hand-tune a border width or a shadow offset here — change
+ * lib/report-chassis/components.ts and re-sync. */
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px 80px}
+h1,h2,h3,.serif,.kpi .val,.eff .val,.mq .qn{font-family:var(--font-heading);font-weight:900}
+b,strong{color:var(--ink);font-weight:800}
+.muted{color:var(--muted);font-size:11px;font-weight:500}
+.sub{font-size:13.5px;color:var(--slate);margin:18px 0 14px;max-width:80ch}
+.legend{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+a.vlink{color:var(--clay-deep);text-decoration:none;border-bottom:2px solid var(--clay-deep);font-weight:800;white-space:nowrap}
+a.vlink:hover{background:var(--clay-deep);color:#fff}
+
+.brandbar{display:flex;align-items:center;justify-content:center;gap:18px;padding:26px 0 18px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em}
+.mark{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:none}
+.mark svg,.mark img{display:block;width:100%;height:100%}
+.mark.logo,.mark.logo img{width:auto;height:auto}
+.brand-word{font-size:26px;font-weight:900;letter-spacing:-.03em;color:var(--ink);font-family:var(--font-heading)}
+
+.hero{background:var(--clay);border:4px solid var(--ink);box-shadow:12px 12px 0 var(--ink);padding:38px 34px 32px;margin:4px 0 40px}
+.hero .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.18em;font-weight:800;color:#fff;opacity:.82}
+.hero h1{font-size:52px;line-height:1.02;margin:12px 0 14px;color:#fff;letter-spacing:-.02em}
+.hero .dek{font-size:16px;color:#fff;opacity:.93;max-width:62ch;margin:0}
+.hero .dek b{color:#fff;font-weight:900}
+.hero .metaline{font-size:13px;color:#fff;opacity:.82;margin-top:16px}
+.hero .metaline b{color:#fff;font-weight:800}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0 0}
+.kpi{background:var(--card);padding:16px 15px;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);text-align:left}
+.kpi .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800}
+.kpi .val{font-size:32px;margin-top:4px;color:var(--ink);letter-spacing:-.02em;line-height:1.08}
+.kpi .d{font-size:12px;margin-top:3px;font-weight:800}
+.kpi .note{font-size:10.5px;color:var(--muted);margin-top:2px}
+.effgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:14px 0}
+.eff{background:var(--card);padding:15px;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink)}
+.eff .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:800;display:flex;align-items:center;gap:6px}
+.eff .val{font-size:28px;margin-top:5px;color:var(--ink);line-height:1.1}
+.eff .d{font-size:11.5px;margin-top:5px;font-weight:700}
+.eff .note{font-size:10.5px;color:var(--muted);margin-top:3px}
+.card{background:var(--card);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:16px 18px;margin:12px 0}
+
+h2{font-size:24px;margin:54px 0 0;display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:#fff;padding:8px 16px;box-shadow:6px 6px 0 var(--clay)}
+h2 .n{font-size:13px;font-weight:900;color:var(--ink);background:#fff;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+/* the h2 shadow hangs 6px below the box, so whatever follows must clear it or the
+   two collide — a bug that only shows once a renderer puts tight copy under a heading */
+h2 + *{margin-top:18px}
+
+.banner{padding:18px 20px;background:var(--clay-tint);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--clay);font-size:14px;color:var(--slate);margin:24px 0 8px}
+.banner .bh{font-weight:900;color:var(--ink);font-size:13px;display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.banner.warn{background:var(--amber-tint)}
+.banner.alert{background:var(--red-tint)}
+
+table{border-collapse:collapse;width:100%;font-size:13px;background:var(--card);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);margin:14px 0 8px}
+th,td{padding:10px 12px;text-align:left;border-bottom:2px solid var(--ink);vertical-align:top}
+tr:last-child td{border-bottom:none}
+th{background:var(--ink);color:#fff;font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:.07em}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.strong,.strong{font-weight:900;color:var(--ink)}
+td.flag{background:var(--clay-tint);color:var(--clay-deep);font-weight:800}
+.delta-neg{color:var(--clay-deep);font-weight:800}.delta-pos{color:var(--green);font-weight:800}.delta-flat{color:var(--muted)}.delta-warn{color:var(--amber);font-weight:800}
+
+.chip{display:inline-block;padding:3px 9px;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;border:2px solid var(--ink)}
+.chip-scale{background:var(--green-tint);color:var(--green)}.chip-maintain{background:var(--blue-tint);color:var(--blue)}.chip-replace{background:var(--clay-tint);color:var(--clay-deep)}.chip-cut{background:var(--paper);color:var(--slate)}
+.chip-good{background:var(--green-tint);color:var(--green)}.chip-warn{background:var(--amber-tint);color:var(--amber)}.chip-bad{background:var(--red-tint);color:var(--red)}
+.chip-lever-budget{background:var(--green-tint);color:var(--green)}.chip-lever-target{background:var(--ink);color:#fff}.chip-lever-scale{background:var(--green-tint);color:var(--green)}.chip-lever-replace{background:var(--clay-tint);color:var(--clay-deep)}.chip-lever-fix{background:var(--paper);color:var(--slate)}
+.tag{font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;padding:2px 6px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+.dot.ok{color:var(--green)}.dot.bad{color:var(--clay-deep)}
+
+.matrix{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:14px 0}
+.mq{border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:14px}
+.mq .qn{font-size:32px;line-height:1.05}
+.mq .ql{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;margin-top:3px}
+.mq .qd{font-size:10.5px;color:var(--muted);margin-top:5px}
+.mq.scale{background:var(--green-tint)}.mq.maintain{background:var(--blue-tint)}.mq.replace{background:var(--clay-tint)}.mq.cut{background:var(--card)}
+
+.foot{margin-top:48px;font-size:11px;color:var(--muted);border-top:3px solid var(--ink);padding-top:16px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.foot .fb{display:flex;align-items:center;gap:8px}
+
+@media(max-width:760px){.kpis,.effgrid,.matrix{grid-template-columns:repeat(2,1fr)}.hero h1{font-size:38px}.hero{box-shadow:8px 8px 0 var(--ink);padding:26px 20px 22px}}

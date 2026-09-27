@@ -1,0 +1,11 @@
+{
+  "_comment": "Config for the golden render only. The fixture is a real Alpine USA capture (2026-09-24, window ending 2026-09-19). No shop id: a fixture render makes no call, and check-shops only scans clients/.",
+  "brand": "Alpine USA",
+  "slug": "alpine-usa",
+  "cruva_shop_id": null,
+  "owner": "Account team",
+  "logo_ink": "auto",
+  "standing_asks": [],
+  "data_caveats": [],
+  "calibration": {}
+}

@@ -1,0 +1,35 @@
+{
+  "_comment": "Config for the golden render only. Same search, competitors, thresholds and offer as clients/alpine-usa/configs/dark-horse-outreach.json, frozen so a live-config edit cannot silently break the golden. No shop id: a fixture render makes no call.",
+  "brand": "Alpine USA",
+  "cruva_shop_id": null,
+  "region": "us",
+  "search_term": "protein",
+  "competitors": [
+    {
+      "brand": "MYPROTEIN",
+      "needles": [
+        "myprotein"
+      ]
+    },
+    {
+      "brand": "Bucked Up",
+      "needles": [
+        "bucked up"
+      ]
+    },
+    {
+      "brand": "Bloom Nutrition",
+      "needles": [
+        "bloom nutrition clear protein"
+      ]
+    }
+  ],
+  "thresholds": {},
+  "windows": null,
+  "offer": {
+    "product_name": "Protein Electrolyte Soda",
+    "brand_one_liner": "A canned soda with protein and electrolytes from Alpine USA.",
+    "sample_offer": "free sample",
+    "commission_pct": null
+  }
+}

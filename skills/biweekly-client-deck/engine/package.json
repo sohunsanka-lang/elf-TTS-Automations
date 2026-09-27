@@ -1,0 +1,14 @@
+{
+  "name": "biweekly-client-deck-engine",
+  "private": true,
+  "type": "module",
+  "description": "Brand-agnostic biweekly TikTok Shop client deck (Cruva REST + intelligence → 13 fixed 16:9 slides in Skin D → PDF via headless Chrome). Vendored so /biweekly-client-deck is copy-and-run against clients/<client>/. Read-only.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}
