@@ -111,7 +111,7 @@ A per-client \`.env\` is optional and only needed if this client sits on a diffe
 
 - **Cruva shop:** ${c.cruva_shop_name} (\`${c.cruva_shop_id}\`)
 - **Plan:** ${c.plan}
-- **Scope:** [FILL: which of the seven skills this client is on]
+- **Scope:** [FILL: which of the eight skills this client is on]
 - **Cadence:** [FILL]
 - **Contacts:** [FILL]
 - **Notes:** [FILL: hero SKUs, category, anything a skill run needs to know]
