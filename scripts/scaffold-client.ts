@@ -214,6 +214,8 @@ A per-client \`.env\` is optional and only needed if this client sits on a diffe
       },
     }),
 
+    "configs/forecast.json": j(forecastConfig(c)),
+
     "configs/creative-brief.json": j({
       _comment:
         "One brief = one product. Pick the product from the shop's own top-GMV videos in the window (see SKILL.md step 1), then fill the product block below.",
@@ -283,4 +285,37 @@ if (import.meta.main) {
   for (const c of targets) console.log(scaffold(c, force).join("\n"));
   console.log(`\n${GREEN}OK${RESET} — scaffolded ${targets.length} client folder(s).`);
   console.log(`${DIM}Fill the [FILL] fields in configs/ and notes/brief.md before running a skill.${RESET}`);
+}
+
+/**
+ * The forecast config. Growth rates are left null on purpose: the engine refuses to render until the
+ * account team sets all three (0 = flat, written on purpose), because a default rate is how the
+ * first real forecast shipped a flat base case.
+ */
+function forecastConfig(c: ClientRow): Record<string, unknown> {
+  const ex = JSON.parse(readFileSync(join(ROOT, "skills", "forecast", "engine", "configs", "forecast.example.json"), "utf8"));
+  const fill = (what: string) => `[FILL: ${what}]`;
+  const kase = (title: string) => ({ affiliateGrowth: null, title, name: fill("what has to happen for this path") });
+  return {
+    _comment: "Affiliate P&L forecast. Set the three monthly growth rates with the account team (e.g. 0.1 = +10% a month; 0 = flat on purpose), mark unconfirmed cost inputs placeholder:true, and fill comps from the marketplace brand search. See skills/forecast/SKILL.md.",
+    client: c.slug,
+    brand: c.display_name,
+    cruva_shop_id: c.cruva_shop_id,
+    pull: ex.pull,
+    assumptions: {
+      referral: ex.assumptions.referral,
+      cogsPctMsrp: { value: 0.25, source: `confirm with ${c.display_name}`, placeholder: true },
+      shipUnit: { value: 5, source: `confirm with ${c.display_name}`, placeholder: true },
+      returns: { value: 0.05, source: `confirm with ${c.display_name}`, placeholder: true },
+    },
+    projection: { horizon: 3, cases: { worst: kase("A · Worst case"), base: kase("B · Base case"), best: kase("C · Best case") }, seasonality: null, sensitivity: ex.projection.sensitivity },
+    gmvMax: { include: true },
+    comps: { basis: fill("window and basis, e.g. marketplace GMV, 30 days to <date>"), rows: [] },
+    narrative: Object.fromEntries(
+      Object.entries(ex.narrative as Record<string, unknown>).map(([k, v]) => [
+        k,
+        k === "reasons" ? Object.fromEntries(["worst", "base", "best"].map((c2) => [c2, { why: fill("why this path happens"), todo: fill("what makes it happen") }])) : k === "read" ? { headline: fill("the read in a few words"), body: fill("two or three sentences"), tone: "warn" } : fill(k),
+      ]),
+    ),
+  };
 }

@@ -3,8 +3,12 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
-  "description": "Template client repo for TikTok Shop automations on Cruva: seven skills, the house presentation kit, the check gate. Use this template, add a client row, scaffold, run.",
+  "description": "Template client repo for TikTok Shop automations on Cruva: eight skills, the house presentation kit, the check gate. Use this template, add a client row, scaffold, run.",
+  "engines": {
+    "bun": ">=1.1"
+  },
   "scripts": {
+    "setup": "sh scripts/setup.sh",
     "sync-house-skin": "bun scripts/sync-house-skin.ts",
     "check-presentation": "bun scripts/check-presentation.ts",
     "check": "bun scripts/check-shops.ts && bun scripts/check-kit.ts && bun scripts/check-presentation.ts && bun scripts/check-runtime.ts && bun scripts/make-example-fixtures.ts --check && bun scripts/check-golden.ts && bun run check:engines",

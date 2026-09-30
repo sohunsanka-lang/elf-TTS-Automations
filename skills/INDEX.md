@@ -7,7 +7,7 @@ and provenance: [`../RUBRIC.md`](../RUBRIC.md).
 Every skill is **REST-only** against the Cruva API with the one key in the root `.env`. None of them
 needs the Cruva MCP connector (see `../CLAUDE.md`, "REST only").
 
-## The seven
+## The eight
 
 | # | Skill | What it produces |
 |---|---|---|
@@ -18,6 +18,7 @@ needs the Cruva MCP connector (see `../CLAUDE.md`, "REST only").
 | 5 | [Weekly Slack report](weekly-client-report/SKILL.md) | Monday week-in-review (last 7 days vs the prior 7) with three next moves, as markdown + HTML + a five-line Slack draft. Slack is draft-only. |
 | 6 | [Creative brief](creative-brief/SKILL.md) | The creator-facing brief for one product: the shop's own winning videos torn down, merged with cited research, rendered to one page. |
 | 7 | [Dark-horse outreach](dark-horse-outreach/SKILL.md) | Creators ramping fast on competitors' top products (a poach list) plus 2-3 DM drafts per creator tier. Draft only: nothing is sent, nothing is written to Cruva. |
+| 8 | [Affiliate P&L forecast](forecast/SKILL.md) | Monthly P&L, creator cohort, peer matrix, worst / base / best cases compounded at monthly growth rates the account team sets, GMV Max below contribution, and a growth x product-cost sensitivity grid. Rendered through `lib/report-kit`. |
 
 ## Supporting
 
@@ -37,6 +38,7 @@ needs the Cruva MCP connector (see `../CLAUDE.md`, "REST only").
 | `/weekly-client-report` | yes | Slack connector only if `slack_channel` is set, and then draft-only |
 | `/creative-brief` | yes | `yt-dlp`; `GEMINI_API_KEY` optional (`--no-visual` without it); `ANTHROPIC_API_KEY` optional (keyless merge otherwise) |
 | `/dark-horse-outreach` | yes | `ANTHROPIC_API_KEY` optional (keyless merge otherwise) |
+| `/forecast` | yes | peer rows from the marketplace brand search (Cruva MCP or the dashboard); `/ads/campaigns` optional (section 8 drops without it) |
 | `/cruva-probe` | yes | none |
 | `/research` | no | your own web search |
 

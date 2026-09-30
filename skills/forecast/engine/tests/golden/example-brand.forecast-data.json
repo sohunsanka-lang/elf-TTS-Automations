@@ -1,0 +1,439 @@
+{
+  "brand": "Example Brand",
+  "asOf": "2026-09-27",
+  "assumptions": {
+    "commission": 0.19,
+    "unitPrice": 26,
+    "aov": 26,
+    "cogsPctMsrp": 0.25,
+    "shipUnit": 5,
+    "referral": 0.06,
+    "returns": 0.05,
+    "samplesPerMonth": 1444
+  },
+  "assumptionNotes": [
+    {
+      "label": "Affiliate commission",
+      "value": "19.0% of affiliate GMV",
+      "source": "Measured: Sep commission ÷ Sep affiliate GMV"
+    },
+    {
+      "label": "Revenue per unit",
+      "value": "$26.00",
+      "source": "Measured: Sep total GMV ÷ units sold"
+    },
+    {
+      "label": "Samples per month",
+      "value": "1,444",
+      "source": "Measured: Sep samples shipped, 30-day run-rate, held in every case"
+    },
+    {
+      "label": "Growth, worst case",
+      "value": "−10% a month",
+      "source": "Set by the account team; section 9 shows the range"
+    },
+    {
+      "label": "Growth, base case",
+      "value": "+10% a month",
+      "source": "Set by the account team; section 9 shows the range"
+    },
+    {
+      "label": "Growth, best case",
+      "value": "+25% a month",
+      "source": "Set by the account team; section 9 shows the range"
+    },
+    {
+      "label": "Seasonality",
+      "value": "None",
+      "source": "Not modelled; last year's Q4 is not used as a multiplier"
+    },
+    {
+      "label": "Platform referral fee",
+      "value": "6%",
+      "source": "TikTok Shop standard rate"
+    },
+    {
+      "label": "Product cost",
+      "value": "25% of price",
+      "source": "Placeholder: confirm with the client"
+    },
+    {
+      "label": "Shipping",
+      "value": "$5 per order",
+      "source": "Placeholder: confirm with the client"
+    },
+    {
+      "label": "Returns",
+      "value": "5%",
+      "source": "Placeholder: confirm with the client"
+    }
+  ],
+  "months": [
+    {
+      "label": "Sep (run-rate)",
+      "gross": 92444,
+      "affiliate": 57778,
+      "commission": 10978,
+      "actual": true
+    },
+    {
+      "label": "Oct",
+      "gross": 101689,
+      "affiliate": 63556,
+      "commission": 12076,
+      "next": true
+    },
+    {
+      "label": "Nov",
+      "gross": 111858,
+      "affiliate": 69911,
+      "commission": 13283
+    },
+    {
+      "label": "Dec",
+      "gross": 123044,
+      "affiliate": 76902,
+      "commission": 14611
+    }
+  ],
+  "scenarios": [
+    {
+      "key": "A",
+      "tone": "down",
+      "title": "A · Worst case",
+      "name": "Seeding slows and new creators stop replacing churned ones",
+      "perMonth": [
+        83200,
+        74880,
+        67392
+      ],
+      "growth": -0.1
+    },
+    {
+      "key": "B",
+      "tone": "base",
+      "title": "B · Base case",
+      "name": "Seeding holds its pace and the Q4 ramp continues",
+      "perMonth": [
+        101689,
+        111858,
+        123044
+      ],
+      "growth": 0.1,
+      "base": true
+    },
+    {
+      "key": "C",
+      "tone": "up",
+      "title": "C · Best case",
+      "name": "Seeding scales and second posts convert",
+      "perMonth": [
+        115556,
+        144444,
+        180556
+      ],
+      "growth": 0.25
+    }
+  ],
+  "sensitivity": {
+    "growth": [
+      -0.2,
+      -0.1,
+      0,
+      0.1,
+      0.2,
+      0.3
+    ],
+    "cogs": [
+      0.15,
+      0.25,
+      0.35
+    ],
+    "note": "Each row compounds every GMV line from Sep (run-rate) at one monthly rate for Oct, Nov, Dec. Columns move product cost, which is still a placeholder. Example sensitivityNote. Replace with the client read."
+  },
+  "cohort": [
+    {
+      "m": "Mar",
+      "active": 39,
+      "perActive": 231,
+      "ret": 0.077,
+      "neu": 36,
+      "top50": "0 / 0"
+    },
+    {
+      "m": "Apr",
+      "active": 39,
+      "perActive": 231,
+      "ret": 0.179,
+      "neu": 32,
+      "top50": "1 / 1"
+    },
+    {
+      "m": "May",
+      "active": 35,
+      "perActive": 194,
+      "ret": 0.103,
+      "neu": 31,
+      "top50": "0 / 1"
+    },
+    {
+      "m": "Jun",
+      "active": 34,
+      "perActive": 185,
+      "ret": 0.143,
+      "neu": 29,
+      "top50": "1 / 1"
+    },
+    {
+      "m": "Jul",
+      "active": 30,
+      "perActive": 200,
+      "ret": 0.088,
+      "neu": 27,
+      "top50": "0 / 1"
+    },
+    {
+      "m": "Aug",
+      "active": 353,
+      "perActive": 48,
+      "ret": 0.8,
+      "neu": 329,
+      "top50": "14 / 14"
+    },
+    {
+      "m": "Sep (1-27)",
+      "active": 776,
+      "perActive": 67,
+      "ret": 0.28,
+      "neu": 677,
+      "top50": "14 / 29",
+      "peak": true
+    },
+    {
+      "m": "Oct (implied)",
+      "active": 854,
+      "perActive": 74,
+      "ret": null,
+      "neu": null,
+      "top50": null
+    },
+    {
+      "m": "Nov (implied)",
+      "active": 939,
+      "perActive": 74,
+      "ret": null,
+      "neu": null,
+      "top50": null
+    },
+    {
+      "m": "Dec (implied)",
+      "active": 1033,
+      "perActive": 74,
+      "ret": null,
+      "neu": null,
+      "top50": null
+    }
+  ],
+  "comps": [
+    {
+      "name": "Peer One",
+      "gmv": 60000,
+      "creators": 900,
+      "videos": 400
+    },
+    {
+      "name": "Example Brand",
+      "gmv": 50000,
+      "creators": 250,
+      "videos": 300,
+      "self": true
+    },
+    {
+      "name": "Peer Two",
+      "gmv": 42000,
+      "creators": 300,
+      "videos": 210
+    }
+  ],
+  "trend": [
+    {
+      "label": "Nov '25",
+      "gmv": 67200,
+      "affiliate": 21000,
+      "videos": 600
+    },
+    {
+      "label": "Dec '25",
+      "gmv": 60800,
+      "affiliate": 19000,
+      "videos": 500
+    },
+    {
+      "label": "Jan",
+      "gmv": 32000,
+      "affiliate": 10000,
+      "videos": 120
+    },
+    {
+      "label": "Feb",
+      "gmv": 22400,
+      "affiliate": 7000,
+      "videos": 80
+    },
+    {
+      "label": "Mar",
+      "gmv": 28800,
+      "affiliate": 9000,
+      "videos": 80
+    },
+    {
+      "label": "Apr",
+      "gmv": 28800,
+      "affiliate": 9000,
+      "videos": 80
+    },
+    {
+      "label": "May",
+      "gmv": 21760,
+      "affiliate": 6800,
+      "videos": 70
+    },
+    {
+      "label": "Jun",
+      "gmv": 20160,
+      "affiliate": 6300,
+      "videos": 70
+    },
+    {
+      "label": "Jul",
+      "gmv": 19200,
+      "affiliate": 6000,
+      "videos": 60
+    },
+    {
+      "label": "Aug",
+      "gmv": 27200,
+      "affiliate": 17000,
+      "videos": 800
+    },
+    {
+      "label": "Sep (1-27)",
+      "gmv": 83200,
+      "affiliate": 52000,
+      "videos": 1600
+    }
+  ],
+  "narrative": {
+    "heroDek": "Example heroDek. Replace with the client read.",
+    "heroStats": [
+      {
+        "label": "Oct GMV, base",
+        "value": "$101.7K",
+        "note": "Dec $123.0K · Sep (run-rate) $92.4K"
+      },
+      {
+        "label": "Dec range",
+        "value": "$67.4K to $180.6K",
+        "note": "worst to best case"
+      },
+      {
+        "label": "Affiliate share",
+        "value": "63%",
+        "note": "Sep (1-27)"
+      },
+      {
+        "label": "Creator retention",
+        "value": "28%",
+        "note": "Aug posters who posted again"
+      }
+    ],
+    "read": {
+      "headline": "example headline",
+      "body": "Example read. Replace with the client read.",
+      "tone": ""
+    },
+    "cohortIntro": "Posting creators per month from the full affiliate video roster, with affiliate GMV per posting creator. Retained = share of last month's posters who posted again. Top-50 kept = of the top 50 creators by lifetime GMV who posted last month, how many posted again. Rows marked implied are the base case's affiliate GMV divided by Sep's $74 per creator; they restate the forecast, they do not drive it.",
+    "cohortBanner": "Example cohortBanner. Replace with the client read.",
+    "compsIntro": "Example compsIntro. Replace with the client read.",
+    "compsBanner": "Example compsBanner. Replace with the client read.",
+    "trendNote": "Example trendNote. Replace with the client read.",
+    "reasons": [
+      {
+        "title": "A · Worst case",
+        "tone": "down",
+        "gap": "Example: why this path happens. Modelled at −10% a month.",
+        "todo": "Example: what makes it happen."
+      },
+      {
+        "title": "B · Base case",
+        "tone": "base",
+        "gap": "Example: why this path happens. Modelled at +10% a month.",
+        "todo": "Example: what makes it happen."
+      },
+      {
+        "title": "C · Best case",
+        "tone": "up",
+        "gap": "Example: why this path happens. Modelled at +25% a month.",
+        "todo": "Example: what makes it happen."
+      }
+    ],
+    "pnlIntro": "Base case. Sep (run-rate) is the 30-day run-rate of Sep 1-27. Oct, Nov, Dec compound every GMV line at +10% a month; commission stays at the measured 19.0% of affiliate GMV. Product cost, shipping and returns are placeholders until Example Brand confirms them.",
+    "scenarioBanner": "Example scenarioBanner. Replace with the client read.",
+    "confidence": "Example confidence. Replace with the client read."
+  },
+  "paidLayer": {
+    "campaign": "EXAMPLE_ALL_PRODUCTS (ROAS target 5x)",
+    "rows": [
+      {
+        "label": "Mar",
+        "spend": 6000,
+        "revenue": 13800,
+        "orders": 400
+      },
+      {
+        "label": "Apr",
+        "spend": 8000,
+        "revenue": 18400,
+        "orders": 500
+      },
+      {
+        "label": "May",
+        "spend": 10000,
+        "revenue": 23000,
+        "orders": 600
+      },
+      {
+        "label": "Jun",
+        "spend": 12000,
+        "revenue": 27600,
+        "orders": 700
+      },
+      {
+        "label": "Jul",
+        "spend": 14000,
+        "revenue": 32200,
+        "orders": 800
+      },
+      {
+        "label": "Aug",
+        "spend": 16000,
+        "revenue": 36800,
+        "orders": 900
+      },
+      {
+        "label": "Sep (1-27)",
+        "spend": 18000,
+        "revenue": 86400,
+        "orders": 1000
+      }
+    ],
+    "spend": [
+      20000,
+      20000,
+      20000,
+      20000
+    ],
+    "note": "ROAS went from 2.30x in Aug to 4.80x in Sep (1-27). Sep (1-27) attributed revenue ($86.4K) is higher than total shop GMV ($83.2K), which confirms the overlap. The forecast holds GMV Max spend at Sep's 30-day pace of $20,000 a month in every case."
+  },
+  "footerBasis": "Shop data through 2026-09-27 · peers: marketplace GMV, trailing 30 days"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "forecast-engine",
+  "private": true,
+  "type": "module",
+  "description": "Affiliate P&L forecast: read-only Cruva pull, user-set growth projection, render through the report kit's forecast page. Vendored so /forecast is copy-and-run.",
+  "engines": { "bun": ">=1.1" },
+  "scripts": {
+    "forecast": "bun build-forecast.ts",
+    "make-fixture": "bun tests/make-fixture.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}

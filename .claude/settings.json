@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh scripts/setup.sh --check >/dev/null 2>&1 || echo 'This repo needs Bun (https://bun.sh) and it is not installed. Tell the user to run ./scripts/setup.sh (or: curl -fsSL https://bun.sh/install | bash) before running any skill.'"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -11,9 +11,10 @@ import programDiagnostic from "./program-diagnostic.ts";
 import competitorGapAnalysis from "./competitor-gap-analysis.ts";
 import weeklyClientReport from "./weekly-client-report.ts";
 import darkHorseOutreach from "./dark-horse-outreach.ts";
+import forecast from "./forecast.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const PAGES: Page<any>[] = [gmvMaxWeeklyAudit, affiliateHealthScore, competitorGapAnalysis, programDiagnostic, weeklyClientReport, darkHorseOutreach, creativeBrief];
+export const PAGES: Page<any>[] = [gmvMaxWeeklyAudit, affiliateHealthScore, competitorGapAnalysis, programDiagnostic, weeklyClientReport, darkHorseOutreach, forecast, creativeBrief];
 
 export function pageByName(name: string): Page<unknown> {
   const p = PAGES.find((x) => x.name === name);

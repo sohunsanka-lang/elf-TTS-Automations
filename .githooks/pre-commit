@@ -6,8 +6,10 @@
 #
 # Same `bun run check` CI runs.
 if ! command -v bun >/dev/null 2>&1; then
-  echo "pre-commit: bun not on PATH, skipping checks."
-  exit 0
+  echo "pre-commit: Bun is not installed, so the checks cannot run."
+  echo "  Install it:  curl -fsSL https://bun.sh/install | bash   (or run ./scripts/setup.sh)"
+  echo "  Commit without checks only if you know why:  git commit --no-verify"
+  exit 1
 fi
 # Every engine carries its own devDependencies (tsc). The engine list comes from
 # a glob over skills/*/engine/package.json, so a new engine can never be missed.

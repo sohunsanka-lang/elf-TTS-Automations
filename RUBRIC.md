@@ -64,6 +64,16 @@ $50 in week 1, then at least $500 and 50% growth in week 2, with week 2 under $1
 the creator is established). Library defaults; override in the config's `thresholds`. Tiered by followers: micro under 10k, mid 10k-100k, big 100k+. DM drafts: 2-3
 per non-empty tier, 450 characters max, `{{handle}}` token.
 
+### /forecast
+`/shop/stats` monthly (13 months, `stats[]` required, a missing stat stops the run),
+`/affiliate/videos/list` for the creator roster, `/ads/campaigns` for GMV Max. The last month is the
+baseline (a partial month scaled to a full one). Each of worst / base / best compounds affiliate and
+non-affiliate GMV at a monthly rate the account team sets; a missing rate is refused and 0 is the
+only flat line (the first real run froze its drivers and plateaued, which is why). P&L: per-order
+costs on total GMV, commission on the affiliate slice, GMV Max spend below contribution. Section 9
+re-runs the compounding across growth x product cost; the base cell equals the base card (tested).
+Peers come from the marketplace brand search, one window for every row.
+
 ## Fixtures and goldens
 
 | Skill | Fixture | Kind |

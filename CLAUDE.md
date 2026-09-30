@@ -1,6 +1,6 @@
 # TTS-Automations-Template
 
-A client repo made from this template runs the seven TikTok Shop skills an account team uses,
+A client repo made from this template runs the eight TikTok Shop skills an account team uses,
 against the shops on its roster, and renders every deliverable through the house presentation kit.
 Read `README.md` for the onboarding flow. This file is the rules and the gotchas.
 

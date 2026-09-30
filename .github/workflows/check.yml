@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: .bun-version
       # Each engine is its own Bun workspace with its own devDependencies (tsc).
       # Without this, `check:engines` dies on "tsc: command not found" and the
       # failure looks like a type error rather than a missing install.

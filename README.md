@@ -4,7 +4,7 @@ The starting point for every client's TikTok Shop automations repo. Click **Use 
 add the client's shop to the roster, scaffold, run. Every report it produces comes out of the
 house presentation kit, so the first deliverable looks like the fiftieth.
 
-Seven skills, all REST-only against the Cruva API, each with a frozen fixture and a golden render:
+Eight skills, all REST-only against the Cruva API, each with a frozen fixture and a golden:
 
 | Skill | What you get |
 |---|---|
@@ -15,21 +15,23 @@ Seven skills, all REST-only against the Cruva API, each with a frozen fixture an
 | `/weekly-client-report` | The Monday week-in-review plus a five-line Slack draft |
 | `/creative-brief` | The creator-facing brief for one product, from the shop's own winning videos |
 | `/dark-horse-outreach` | Creators ramping fast on competitors' products, plus DM drafts per creator tier |
+| `/forecast` | The affiliate P&L forecast: worst / base / best cases at monthly growth rates you set, GMV Max, a growth x product-cost sensitivity grid |
 
 Details: [`skills/INDEX.md`](skills/INDEX.md). Rules and API gotchas: [`CLAUDE.md`](CLAUDE.md).
 Provenance: [`RUBRIC.md`](RUBRIC.md).
 
 ## Onboard a client (15 minutes)
 
-Prerequisites: [Bun](https://bun.sh) 1.1+, `yt-dlp` (creative brief), `pdftoppm` from poppler
-(deck PDF check), Google Chrome or `CHROME_BIN` (renders), `jq` (optional).
+Prerequisites: [Bun](https://bun.sh) 1.1+ (the setup script checks for it and offers to install it),
+`yt-dlp` (creative brief), `pdftoppm` from poppler (deck PDF check), Google Chrome or `CHROME_BIN`
+(renders), `jq` (optional).
 
 ```bash
-# 1. make the repo from this template on GitHub, then
+# 0. clone, then run setup FIRST: it checks for Bun and offers the bun.sh installer if it is missing,
+#    installs every engine, enables the git hooks and creates .env from .env.example
 git clone https://github.com/<org>/<Client>-TTS-Automations.git && cd <Client>-TTS-Automations
-cp .env.example .env                      # paste the client's Cruva key into CRUVA_API_KEY
-bun run install-engines
-git config core.hooksPath .githooks
+./scripts/setup.sh                        # no Bun yet? it prints: curl -fsSL https://bun.sh/install | bash
+#    then paste the client's Cruva key into CRUVA_API_KEY in .env
 
 # 2. find the shop id (read-only), add a row to clients/account-map.json, scaffold the folder
 curl -s -H "x-api-key: $CRUVA_API_KEY" https://api.cruva.com/v1/account/shops | jq '.data[] | {shop_name, shop_id, plan}'
@@ -74,6 +76,10 @@ bun skills/creative-brief/engine/creative-brief.ts --config $C/creative-brief.js
 bun scripts/render-brief.ts $D/<product-slug>-$(date +%F)
 
 bun skills/dark-horse-outreach/engine/dark-horse-outreach.ts --config $C/dark-horse-outreach.json --window-end $(date +%F)
+
+# set the three growth rates in $C/forecast.json first; the engine refuses to guess them
+bun skills/forecast/engine/build-forecast.ts run --config $C/forecast.json \
+  --out $D/forecast-$(date +%F)/<client>-affiliate-forecast.html
 ```
 
 Or in Claude Code: `/weekly-client-report <client>`, `/dark-horse-outreach <client>`, and so on.

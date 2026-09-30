@@ -1,0 +1,123 @@
+{
+  "_comment": "Starting point for clients/<client>/configs/forecast.json. Replace cruva_shop_id with the roster id, set the three growth rates with the account team (0 = flat, written on purpose), mark every unconfirmed cost input placeholder:true, and fill comps from the marketplace brand search (same 30-day window for every row).",
+  "client": "example-brand",
+  "brand": "Example Brand",
+  "cruva_shop_id": "000000000000000000000000",
+  "pull": {
+    "historyMonths": 13,
+    "cohortMonths": 7
+  },
+  "assumptions": {
+    "referral": {
+      "value": 0.06,
+      "source": "TikTok Shop standard rate"
+    },
+    "cogsPctMsrp": {
+      "value": 0.25,
+      "source": "confirm with the client",
+      "placeholder": true
+    },
+    "shipUnit": {
+      "value": 5,
+      "source": "confirm with the client",
+      "placeholder": true
+    },
+    "returns": {
+      "value": 0.05,
+      "source": "confirm with the client",
+      "placeholder": true
+    }
+  },
+  "projection": {
+    "horizon": 3,
+    "cases": {
+      "worst": {
+        "affiliateGrowth": -0.1,
+        "title": "A \u00b7 Worst case",
+        "name": "Seeding slows and new creators stop replacing churned ones"
+      },
+      "base": {
+        "affiliateGrowth": 0.1,
+        "title": "B \u00b7 Base case",
+        "name": "Seeding holds its pace and the Q4 ramp continues"
+      },
+      "best": {
+        "affiliateGrowth": 0.25,
+        "title": "C \u00b7 Best case",
+        "name": "Seeding scales and second posts convert"
+      }
+    },
+    "seasonality": null,
+    "sensitivity": {
+      "growth": [
+        -0.2,
+        -0.1,
+        0,
+        0.1,
+        0.2,
+        0.3
+      ],
+      "cogs": [
+        0.15,
+        0.25,
+        0.35
+      ]
+    }
+  },
+  "gmvMax": {
+    "include": true
+  },
+  "comps": {
+    "basis": "marketplace GMV, trailing 30 days",
+    "rows": [
+      {
+        "name": "Peer One",
+        "gmv": 60000,
+        "creators": 900,
+        "videos": 400
+      },
+      {
+        "name": "Example Brand",
+        "gmv": 50000,
+        "creators": 250,
+        "videos": 300,
+        "self": true
+      },
+      {
+        "name": "Peer Two",
+        "gmv": 42000,
+        "creators": 300,
+        "videos": 210
+      }
+    ]
+  },
+  "narrative": {
+    "heroDek": "Example heroDek. Replace with the client read.",
+    "read": {
+      "headline": "example headline",
+      "body": "Example read. Replace with the client read.",
+      "tone": ""
+    },
+    "cohortBanner": "Example cohortBanner. Replace with the client read.",
+    "compsIntro": "Example compsIntro. Replace with the client read.",
+    "compsBanner": "Example compsBanner. Replace with the client read.",
+    "trendNote": "Example trendNote. Replace with the client read.",
+    "reasons": {
+      "worst": {
+        "why": "Example: why this path happens.",
+        "todo": "Example: what makes it happen."
+      },
+      "base": {
+        "why": "Example: why this path happens.",
+        "todo": "Example: what makes it happen."
+      },
+      "best": {
+        "why": "Example: why this path happens.",
+        "todo": "Example: what makes it happen."
+      }
+    },
+    "scenarioBanner": "Example scenarioBanner. Replace with the client read.",
+    "sensitivityNote": "Example sensitivityNote. Replace with the client read.",
+    "confidence": "Example confidence. Replace with the client read."
+  }
+}
