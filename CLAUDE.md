@@ -59,7 +59,9 @@ reference/cruva/          API reference, probe history, CHANGELOG
 - **Copy:** number-led titles, no em-dashes, no "X, not Y" headlines, no vendor names in anything
   client-facing, no invented numbers (an empty slot says so).
 - **Read-only by default.** No skill here sends a DM, toggles an automation or writes to Cruva, except
-  `/sample-approval` with `apply: true` after a reviewed dry run. Never set invite-level
+  `/sample-approval` (`apply: true` and `--apply`, after a reviewed dry run) and `/contest-launch` /
+  `/applicant-review` (each run on the user's confirmation). Never touch the client's Discord without
+  the owner's go. Never set invite-level
   `auto_approve_free_samples`. Slack is draft-only. DM copy is drafts only.
 - **Secrets:** the key lives only in the gitignored root `.env`. Never commit it, never paste it
   into docs or fixtures.

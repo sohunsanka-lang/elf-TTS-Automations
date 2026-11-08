@@ -13,6 +13,8 @@ at `7ae4f32` (2026-09-24).
 | `creative-brief` | AP `57be8c2` | None to the engine. Golden stays the generated example-brand fixture |
 | `competitor-gap-analysis` | AP `57be8c2` (SKILL.md + template) | **REST engine built here** (was MCP-driven): `engine/` writes `gap-data.json`, all prose rule-derived; template caveats and dates tokenised; synthetic fixture retired for an Alpine USA capture |
 | `weekly-exec-report` | library `2fc1490` | `routine/compute.py` dropped (Bun-only repo); REST engine is the path; Naturium config in brand tokens |
+| `angle-analyzer` | library branch `angle-analyzer` `cd5a450` (PR #10) | None; Naturium config, themes drafted from the brand guide `[VERIFY]` |
+| `brand-discord-build`, `community-sync`, `content-feedback`, `trend-brief`, `contest-launch`, `applicant-review` | library `2fc1490` | `brand-discord-build/SKILL.md:105` reworded so the runtime gate does not read a Python mention as an invocation |
 | `sample-approval` | library `2fc1490` | None; Naturium config ships `apply: false`, threshold and cooldown `[VERIFY]` |
 | `dark-horse-outreach` | library `7ae4f32`: `competitor-scout` engine + `outreach` copy | **Composed here.** Scout pipeline kept, its off-canon HTML replaced by a house-chassis poach list; DM drafts per tier, keyless merge path |
 | `cruva-probe`, `research` | AP `57be8c2` | None |

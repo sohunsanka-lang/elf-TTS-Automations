@@ -13,6 +13,11 @@ REST-only against the Cruva API with the one key in `.env`:
 | `/gmv-max-weekly-audit` | GMV Max creative fatigue audit: ROAS/CPA WoW, pacing, every creative sorted scale / hold / drop |
 | `/weekly-exec-report` | The Monday exec deck (week vs prior week, 8-week trend, trending products) |
 | `/sample-approval` | Rule-gated sample approval, dry run by default (`apply: false`) |
+| `/angle-analyzer` | Every creator video themed (and judged against the month's brief when there is one) into a content database. Scaffold: needs a Gemini key and a Supabase project; `--dry-run` works today |
+
+Discord creator community (scaffold, no server yet): `/brand-discord-build`, `/community-sync`,
+`/content-feedback`, `/trend-brief`, `/contest-launch`, `/applicant-review`. Runbook:
+[`clients/naturium/discord/DISCORD-SETUP.md`](clients/naturium/discord/DISCORD-SETUP.md).
 | `/creative-brief` | The creator-facing brief for one product, from the shop's own winning videos |
 | `/dark-horse-outreach` | Creators ramping fast on competitors' products, plus DM drafts per creator tier |
 | `/forecast` | The affiliate P&L forecast: worst / base / best cases at monthly growth rates you set, GMV Max, a growth x product-cost sensitivity grid |
@@ -69,6 +74,10 @@ bun skills/gmv-max-weekly-audit/engine/gmv-max-weekly-audit.ts --config $C/gmv-m
 
 bun skills/weekly-exec-report/engine/weekly-exec-report.ts --client <client>   # W = 7 days ending yesterday
 
+bun skills/sample-approval/engine/sample-approval.ts --config $C/sample-approval.json   # dry run; --apply only with apply: true
+
+bun skills/angle-analyzer/engine/angle-analyzer.ts --client <client> --dry-run  # plan + estimate; live needs Gemini + Supabase
+
 bun skills/creative-brief/engine/creative-brief.ts --config $C/creative-brief.json --deliverables $D --no-visual
 bun scripts/render-brief.ts $D/<product-slug>-$(date +%F)
 
@@ -108,6 +117,8 @@ report HTML; if a page needs a new component, add it in the kit and re-sync
 
 ## Posture
 
-Read-only by default. `/sample-approval` is the one skill that can write (approve samples), and only
-when its config says `apply: true` after a reviewed dry run; it never turns on invite-level
-auto-approve. DMs are drafts in a file. Slack is draft-only.
+Read-only by default. `/sample-approval` can write to Cruva (approve qualifying requests, and use
+Cruva's reversible Ignore on the rest), only when the config says `apply: true` AND the run passes
+`--apply`, after a reviewed dry run; it never turns on invite-level auto-approve. `/contest-launch`
+and `/applicant-review` write to Cruva and DM creators, each only on the user's confirmation.
+`/angle-analyzer` writes only to the client's own content database. DMs are drafts in a file. Slack is draft-only.

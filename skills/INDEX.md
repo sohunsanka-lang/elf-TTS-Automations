@@ -15,10 +15,23 @@ needs the Cruva MCP connector (see `../CLAUDE.md`, "REST only").
 | 2 | [Affiliate health score](affiliate-health-score/SKILL.md) | The whole affiliate program graded in one number: five pillars against the shop's own trailing baseline plus a trend, banded Healthy / Stable / At-Risk / Critical. |
 | 3 | [GMV Max creative fatigue audit](gmv-max-weekly-audit/SKILL.md) | A media buyer's weekly GMV Max read: ROAS and CPA week over week, pacing, CTR/CPM/CVR, and every creative sorted into scale / maintain / replace / cut. |
 | 4 | [Weekly exec report](weekly-exec-report/SKILL.md) | The Monday exec deck: the week against the prior week, an 8-week trend, trending products and written takeaways. REST path here (the library's MCP compute step is Python and is not shipped). |
-| 5 | [Sample approval](sample-approval/SKILL.md) | Rule-gated approval of pending sample requests (GMV threshold, cooldown, daily cap). Dry run unless the config says `apply: true`. |
+| 5 | [Sample approval](sample-approval/SKILL.md) | Rule-gated approval of pending sample requests (L30 GMV threshold, cooldown, per-run cap), Cruva's reversible Ignore on the rest. Dry run unless the config says `apply: true` and the run passes `--apply`. |
 | 6 | [Creative brief](creative-brief/SKILL.md) | The creator-facing brief for one product: the shop's own winning videos torn down, merged with cited research, rendered to one page. |
 | 7 | [Dark-horse outreach](dark-horse-outreach/SKILL.md) | Creators ramping fast on competitors' top products (a poach list) plus 2-3 DM drafts per creator tier. Draft only: nothing is sent, nothing is written to Cruva. |
 | 8 | [Affiliate P&L forecast](forecast/SKILL.md) | Monthly P&L, creator cohort, peer matrix, worst / base / best cases compounded at monthly growth rates the account team sets, GMV Max below contribution, and a growth x product-cost sensitivity grid. Rendered through `lib/report-kit`. |
+| 9 | [Angle analyzer](angle-analyzer/SKILL.md) | Every creator video since a start date: transcript, hook, selling points, creative idea, tone and one theme from the client's list, plus a strong/partial/none verdict against the month's brief when `configs/briefs/<YYYY-MM>.json` exists. Stored in the client's own Supabase database. |
+
+## Discord creator community (scaffold)
+
+No server is built. `brand-discord-build` runs from `~/projects/creator-community-bot`; the other five
+write drop files the bot reads (`NATURIUM_BOT_DATA_DIR`). Runbook: `../clients/naturium/discord/DISCORD-SETUP.md`.
+
+- [Brand Discord build](brand-discord-build/SKILL.md): template, roles, channels, About chain, seeded content.
+- [Community sync](community-sync/SKILL.md): Cruva community campaigns, participants and roster to the bot.
+- [Content feedback](content-feedback/SKILL.md): queued content-review submissions into coaching DMs.
+- [Trend brief](trend-brief/SKILL.md): weekly top-video breakdown as an engagement post.
+- [Contest launch](contest-launch/SKILL.md): a Cruva community campaign from a brief, wallet checked first. Writes to Cruva.
+- [Applicant review](applicant-review/SKILL.md): approve or reject campaign applicants on confirmation. Writes to Cruva.
 
 ## Supporting
 
@@ -35,7 +48,8 @@ needs the Cruva MCP connector (see `../CLAUDE.md`, "REST only").
 | `/affiliate-health-score` | yes | none |
 | `/gmv-max-weekly-audit` | yes | a connected TikTok Ads account (Alpine USA has one) |
 | `/weekly-exec-report` | yes | Slack connector only if `slack_channel` is set; Supabase storage env names only if you publish the deck |
-| `/sample-approval` | yes | none; writes only with `apply: true` |
+| `/sample-approval` | yes | none; writes only with `apply: true` and `--apply` |
+| `/angle-analyzer` | yes | `GEMINI_API_KEY` and the Supabase pair named in its config for a live run (dry run needs neither); `yt-dlp` |
 | `/creative-brief` | yes | `yt-dlp`; `GEMINI_API_KEY` optional (`--no-visual` without it); `ANTHROPIC_API_KEY` optional (keyless merge otherwise) |
 | `/dark-horse-outreach` | yes | `ANTHROPIC_API_KEY` optional (keyless merge otherwise) |
 | `/forecast` | yes | peer rows from the marketplace brand search (Cruva MCP or the dashboard); `/ads/campaigns` optional (section 8 drops without it) |
