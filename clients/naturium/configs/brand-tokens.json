@@ -1,0 +1,10 @@
+{
+  "_comment": "Naturium brand kit for the report kit (--brand). Only accent/accent2/fonts are read; neutrals and status tones stay house-locked. Full palette in ../brand/BRAND.md.",
+  "brand": "Naturium",
+  "accent": "#FD8F7D",
+  "accent2": "#000000",
+  "_accent_source": "Naturium Brand Guide 2026 (Figma proto l7wr49Sbbt53mpRFc25gYZ), Color Palette frame, read by zoom 2026-11-08: Brand Coral #FD8F7D (PMS 170) is the core brand colour; Black #000000 (PMS Black C) is the brand text colour. Coral is ~2.3:1 on white, so it is a fill colour only, never text on light ground.",
+  "_fonts": "Brand faces are Canela (headers, product names, headlines; never all caps), Averta (eyebrows/subheads in caps at 10% tracking, body in sentence case) and Calling Code (mono, small caps CTAs and eyebrows). All three are licensed and not on this machine, so they are named first and fall back to embedded house faces.",
+  "heading_font": "Canela,'Playfair Display',Georgia,serif",
+  "body_font": "Averta,'Space Grotesk',Helvetica,Arial,sans-serif"
+}

@@ -1,0 +1,15 @@
+{
+  "_comment": "The biweekly client deck. Every client runs the SAME engine and the SAME 13-page spine — see skills/biweekly-client-deck/SKILL.md. Nothing here changes the design: the deck is Skin D and that is house-locked.",
+  "brand": "Naturium",
+  "slug": "naturium",
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "owner": "Account team",
+  "_logo_ink_comment": "auto reads an SVG logo's own paint to decide whether the mark needs a light chip behind it. A raster logo cannot be read and assumes dark ink, so set \"light\" if this brand's PNG is a white mark.",
+  "logo_ink": "auto",
+  "_standing_asks_comment": "What the client owes us, carried onto the deck until it lands. One per entry.",
+  "standing_asks": [],
+  "_data_caveats_comment": "Rendered on the method page. Use them when a number is scored on data you know is incomplete.",
+  "data_caveats": [],
+  "_calibration_comment": "Thresholds only. Defaults live in skills/biweekly-client-deck/engine/config.example.json; override a key here only with a reason.",
+  "calibration": {}
+}

@@ -1,0 +1,103 @@
+{
+  "_comment": "Affiliate P&L forecast. Set the three monthly growth rates with the account team (e.g. 0.1 = +10% a month; 0 = flat on purpose), mark unconfirmed cost inputs placeholder:true, and fill comps from the marketplace brand search. See skills/forecast/SKILL.md.",
+  "client": "naturium",
+  "brand": "Naturium",
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "pull": {
+    "historyMonths": 13,
+    "cohortMonths": 7
+  },
+  "assumptions": {
+    "referral": {
+      "value": 0.06,
+      "source": "TikTok Shop standard rate"
+    },
+    "cogsPctMsrp": {
+      "value": 0.25,
+      "source": "confirm with Naturium",
+      "placeholder": true
+    },
+    "shipUnit": {
+      "value": 5,
+      "source": "confirm with Naturium",
+      "placeholder": true
+    },
+    "returns": {
+      "value": 0.05,
+      "source": "confirm with Naturium",
+      "placeholder": true
+    }
+  },
+  "projection": {
+    "horizon": 3,
+    "cases": {
+      "worst": {
+        "affiliateGrowth": null,
+        "title": "A · Worst case",
+        "name": "[FILL: what has to happen for this path]"
+      },
+      "base": {
+        "affiliateGrowth": null,
+        "title": "B · Base case",
+        "name": "[FILL: what has to happen for this path]"
+      },
+      "best": {
+        "affiliateGrowth": null,
+        "title": "C · Best case",
+        "name": "[FILL: what has to happen for this path]"
+      }
+    },
+    "seasonality": null,
+    "sensitivity": {
+      "growth": [
+        -0.2,
+        -0.1,
+        0,
+        0.1,
+        0.2,
+        0.3
+      ],
+      "cogs": [
+        0.15,
+        0.25,
+        0.35
+      ]
+    }
+  },
+  "gmvMax": {
+    "include": true
+  },
+  "comps": {
+    "basis": "[FILL: window and basis, e.g. marketplace GMV, 30 days to <date>]",
+    "rows": []
+  },
+  "narrative": {
+    "heroDek": "[FILL: heroDek]",
+    "read": {
+      "headline": "[FILL: the read in a few words]",
+      "body": "[FILL: two or three sentences]",
+      "tone": "warn"
+    },
+    "cohortBanner": "[FILL: cohortBanner]",
+    "compsIntro": "[FILL: compsIntro]",
+    "compsBanner": "[FILL: compsBanner]",
+    "trendNote": "[FILL: trendNote]",
+    "reasons": {
+      "worst": {
+        "why": "[FILL: why this path happens]",
+        "todo": "[FILL: what makes it happen]"
+      },
+      "base": {
+        "why": "[FILL: why this path happens]",
+        "todo": "[FILL: what makes it happen]"
+      },
+      "best": {
+        "why": "[FILL: why this path happens]",
+        "todo": "[FILL: what makes it happen]"
+      }
+    },
+    "scenarioBanner": "[FILL: scenarioBanner]",
+    "sensitivityNote": "[FILL: sensitivityNote]",
+    "confidence": "[FILL: confidence]"
+  }
+}

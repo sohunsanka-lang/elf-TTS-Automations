@@ -1,0 +1,9 @@
+{
+  "_comment": "Monday week-in-review, REST-only. See skills/weekly-client-report/SKILL.md. slack_channel null = write the Slack draft file only; a channel name = the session also stages it with slack_send_message_draft (never a live post).",
+  "brand": "Naturium",
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "window_days": 7,
+  "top_videos": 5,
+  "slack_channel": null,
+  "notes": []
+}

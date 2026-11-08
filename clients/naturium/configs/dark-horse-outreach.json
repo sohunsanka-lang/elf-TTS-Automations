@@ -1,0 +1,22 @@
+{
+  "_comment": "Scout competitors' top products for fast-ramping creators, then draft DMs per creator tier. Draft only: nothing is sent and nothing is written to Cruva. See skills/dark-horse-outreach/SKILL.md.",
+  "brand": "Naturium",
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "region": "us",
+  "search_term": "[FILL: category keyword, e.g. the hero product type]",
+  "_competitors_comment": "brand = marketplace brand name; needles = substrings that pick that brand's products out of the search results. Empty needles = every product of the brand.",
+  "competitors": [
+    {
+      "brand": "[FILL]",
+      "needles": []
+    }
+  ],
+  "thresholds": {},
+  "windows": null,
+  "offer": {
+    "product_name": "[FILL]",
+    "brand_one_liner": "[FILL: one sentence, no claims the category forbids]",
+    "sample_offer": "[FILL: e.g. free sample, no posting requirement]",
+    "commission_pct": null
+  }
+}

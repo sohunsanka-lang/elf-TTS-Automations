@@ -1,0 +1,28 @@
+{
+  "_comment": "One brief = one product. Pick the product from the shop's own top-GMV videos in the window (see SKILL.md step 1), then fill the product block below.",
+  "brand": "Naturium",
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "url": "[FILL: brand site]",
+  "default_region": "US",
+  "product_slug": "[FILL: kebab-case, used as the deliverable folder name]",
+  "product_name": "[FILL]",
+  "product_url": "[FILL: https://shop.tiktok.com/view/product/<id>]",
+  "positioning_hypothesis": "[FILL: one sentence — what this product is and who bounces off the alternatives]",
+  "research_notes": null,
+  "product": {
+    "name": "[FILL]",
+    "name_match": "[FILL: substring that matches the product in Cruva]",
+    "cruva_product_id": "[FILL]"
+  },
+  "calibration": {
+    "window_days": 30,
+    "top_videos_per_product": 10,
+    "metric": "gmv",
+    "gemini_model": "gemini-3.5-flash",
+    "anthropic_model": "claude-sonnet-5",
+    "brand_context": "[FILL: what the brand sells, hero SKU and price, and any claims the category forbids]",
+    "voice_notes": "[FILL: tone for the written brief]"
+  },
+  "_cruva_brand_id_comment": "The optional cross-shop baseline. This account's key CAN read /intelligence/* (probed 2026-09-04), so fill this in once the brand is resolved with intelligence/brands/search; leave null until then.",
+  "cruva_brand_id": null
+}

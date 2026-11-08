@@ -1,6 +1,14 @@
 {
   "_comment": "The client roster. One row per shop this repo is allowed to touch. scripts/check-shops.ts refuses any configs/*.json whose cruva_shop_id is not listed here under the same slug. Add a client by adding a row, then `bun run scaffold-client -- --slug <slug>`.",
   "_shop_id_note": "cruva_shop_id is Cruva's internal 24-hex shop id (the x-shop-id header), not the TikTok seller id. Copy it from GET /v1/account/shops, never type it.",
-  "_verified": "not yet: run `bun run cruva-probe -- --shop <slug>` after adding the first row",
-  "clients": []
+  "_verified": "2026-11-08: GET /v1/account/shops on the Naturium key returns exactly one shop, Naturium US 6adba19eb9636dd660d577b0 (scale, us)",
+  "clients": [
+    {
+      "display_name": "Naturium",
+      "slug": "naturium",
+      "cruva_shop_name": "Naturium US",
+      "cruva_shop_id": "6adba19eb9636dd660d577b0",
+      "plan": "scale"
+    }
+  ]
 }

@@ -1,0 +1,18 @@
+{
+  "_comment": "Driven by skills/competitor-gap-analysis/SKILL.md, and read by /biweekly-client-deck for its competitor pages. The peer cohort is chosen per run and must be recorded here before the report is quotable — an unrecorded cohort is an unreproducible report.",
+  "brand": "Naturium",
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "target_brand_name": "[FILL: the brand's name as it appears in Cruva marketplace search]",
+  "marketplace_brand_id": null,
+  "category": "[FILL: TikTok Shop category]",
+  "region": "us",
+  "window_days": 30,
+  "_competitors_comment": "Resolve each peer with POST /intelligence/brands/search (the gap engine prints candidates) and paste its brand_id. Scale check: the largest peer should be within ~10x the client, otherwise add closer comps.",
+  "competitors": [],
+  "trajectory_source": "shop_stats_weekly",
+  "trajectory_weeks": 6,
+  "_recruitment_math_comment": "Section 10 only ships when Recruitment is the flagged gap AND the client has given a real monthly sample capacity. Leave null until they do.",
+  "sample_capacity_per_month": null,
+  "_data_caveats_comment": "Rendered on the report. Use when a lever is scored on data you know is incomplete.",
+  "data_caveats": []
+}
