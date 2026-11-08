@@ -24,7 +24,6 @@ README, and every `SKILL.md` explains its inputs. All of them are REST-only.
 ```
 configs/        Committed. One JSON per skill; shop id is pre-filled.
 notes/          Committed. brief.md is the engagement scope.
-reports/        Committed. weekly-client-report markdown + Slack draft (HTML is ignored).
 data/           Gitignored. Raw pulls, created on first run.
 deliverables/   Gitignored. Rendered reports, created on first run.
 ```

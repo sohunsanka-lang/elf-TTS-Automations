@@ -20,7 +20,6 @@ README.md       The shop, its Cruva id, and a run command.
 notes/brief.md  Engagement scope, with [FILL] fields for scope, cadence and contacts.
 configs/        One JSON per skill (7). Shop id pre-filled; judgement calls left as [FILL].
 .env.example    Only needed if this client sits on a different Cruva account.
-reports/        Committed weekly-client-report markdown + Slack draft, created on first run.
 data/           Gitignored, created on first run.
 deliverables/   Gitignored, created on first run.
 ```

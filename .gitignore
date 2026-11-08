@@ -45,5 +45,5 @@ __pycache__/
 venv/
 *.egg-info/
 
-# weekly-client-report: the md + Slack draft commit, the offline HTML (base64 fonts) does not
+# legacy weekly report path: the md + Slack draft commit, the offline HTML (base64 fonts) does not
 clients/*/reports/*.html

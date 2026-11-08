@@ -1,7 +1,7 @@
-# TTS-Automations-Template
+# elf-TTS-Automations
 
-A client repo made from this template runs the eight TikTok Shop skills an account team uses,
-against the shops on its roster, and renders every deliverable through the house presentation kit.
+The e.l.f. Beauty client repo (first brand: Naturium, `clients/naturium/`). It runs the TikTok Shop
+skills an account team uses, against the shops on its roster, and renders every deliverable through the house presentation kit.
 Read `README.md` for the onboarding flow. This file is the rules and the gotchas.
 
 ## Layout
@@ -11,7 +11,7 @@ skills/<slug>/            SKILL.md + engine/ (Bun + TS) + tests/{fixtures,golden
 .claude/skills/<slug>     symlink -> ../../skills/<slug> (makes /<slug> invokable)
 clients/account-map.json  the roster: the only shops this repo may touch
 clients/<client>/         configs/ (committed), notes/, brand/ (logo + brand-tokens.json),
-                          reports/ (committed md + Slack draft), data/ + deliverables/ (gitignored)
+                          discord/ (scaffold), data/ + deliverables/ (gitignored)
 lib/report-kit/           GENERATED: the house presentation kit (tokens, chassis, charts, pages),
                           vendored from clankers-report-kit; never edit here, re-sync
 lib/house-skin, lib/report-chassis   the same canon the engines vendor today (legacy path)
@@ -28,7 +28,7 @@ reference/cruva/          API reference, probe history, CHANGELOG
 - Before trusting a run: `bun run cruva-probe -- --shop <client>`. Record the probe date in
   `account-map.json` `_verified`.
 - Run from the repo root so Bun loads `.env`. `--env-file` disables that autoload.
-- REST only by default. A cloud routine (`skills/weekly-client-report/routine.md`) needs the
+- REST only by default. A cloud routine (`skills/weekly-exec-report/routine.md`) needs the
   client's own Cruva MCP connector; register it only after `list_shops` on that connector shows the
   client's shop.
 
@@ -39,7 +39,7 @@ reference/cruva/          API reference, probe history, CHANGELOG
 - `/intelligence/*` bodies are nested: `{region, params: {...}}`. Access is per key, not per plan;
   on a 403 the skill says so and falls back.
 - `POST /shop/stats` needs a `stats[]` array and a `date_range`; one unknown key 400s the whole call.
-  The proven key list is in `skills/biweekly-client-deck/engine/config.example.json`.
+  The proven key list is in `reference/cruva/cruva-api-notes.md`.
 - `POST /timeseries/products` 400s without a date range; the engines do not use it.
 - A shop's `total_gmv` can read lower than `affiliate_gmv`. Report affiliate GMV.
 - A brand missing from marketplace brand search (new or demo shops) gets its peer row built from its
@@ -58,8 +58,9 @@ reference/cruva/          API reference, probe history, CHANGELOG
   house-locked.
 - **Copy:** number-led titles, no em-dashes, no "X, not Y" headlines, no vendor names in anything
   client-facing, no invented numbers (an empty slot says so).
-- **Read-only by default.** No skill here sends a DM, approves a sample, toggles an automation or
-  writes to Cruva. Slack is draft-only. DM copy is drafts only.
+- **Read-only by default.** No skill here sends a DM, toggles an automation or writes to Cruva, except
+  `/sample-approval` with `apply: true` after a reviewed dry run. Never set invite-level
+  `auto_approve_free_samples`. Slack is draft-only. DM copy is drafts only.
 - **Secrets:** the key lives only in the gitignored root `.env`. Never commit it, never paste it
   into docs or fixtures.
 - **Git:** `main` only. No AI co-author trailers on commits.

@@ -75,7 +75,7 @@ The console prints the cohort it chose (with brand ids) and each lever's % of me
   says so: its creators are the ones who posted in the window while peer creator counts are cumulative
   rosters. In that case recruitment and retention are shown with "basis differs" and are never the headline;
   conversion and sales compare on the same basis.
-- **Cohort.** The same rule as `/biweekly-client-deck`: configured `competitors` win; otherwise the
+- **Cohort.** Configured `competitors` win; otherwise the
   `cohort_size` brands nearest the target in window GMV within `scale_ratio`x, filled with the next-nearest
   when too few qualify (disclosed in the caveats).
 - **Levers.** Recruitment = creators; Retention = videos per creator (shown as %); Conversion = GMV per
