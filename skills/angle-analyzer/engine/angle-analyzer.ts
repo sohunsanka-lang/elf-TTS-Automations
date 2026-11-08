@@ -42,7 +42,7 @@ import { run, type Deps, type Opts } from "./lib/run.ts";
 import { acquireLock } from "./lib/lock.ts";
 import { fileLedger, isoWeekStart, seededLedger } from "./lib/spend.ts";
 import { spendRecorder, type SpendRecorder } from "./lib/spend-recorder.ts";
-import { memoryStore, supabaseStore, type RunLock, type Store } from "./lib/store.ts";
+import { memoryStore, supabaseStore, type RunFinish, type RunLock, type Store } from "./lib/store.ts";
 import type { AnalyzerConfig } from "./lib/types.ts";
 
 /** The shared database lock lapses 30 minutes after its last renewal (one renewal per finished video). */
@@ -136,6 +136,9 @@ async function main() {
 
   let dbLock: RunLock | null = null;
   let recorder: SpendRecorder | null = null;
+  // The `runs` row for this live run, and its outcome once known. A run that throws is closed as exit 1.
+  let runId: number | null = null;
+  let runOutcome: RunFinish | null = null;
   try {
     // The local .lock only protects this checkout. A live run also takes the shared database lock
     // before it reads the week's spend or selects work, so two machines (the routine and a local
@@ -145,6 +148,9 @@ async function main() {
       if (!dbLock) {
         console.log("another angle-analyzer run holds the database lock (it expires after 30 minutes without progress). Exiting.");
         return;
+      }
+      if (!args.metricsOnly) {
+        runId = await store.startRun({ started_at: now.toISOString(), holder: `${hostname()}:${process.pid}`, engine_commit: engineCommit(ROOT), model: config.models.primary });
       }
     }
 
@@ -201,6 +207,11 @@ async function main() {
       log(`STOP ${lateFault}`);
     }
     result.cruva = { ...cruvaStats };
+    runOutcome = {
+      finished_at: new Date().toISOString(), exit_code: result.exitCode, stop_reason: result.stopReason,
+      scanned: result.scanned, selected: result.selected, done: result.done, restricted: result.restricted,
+      failed: result.failed, pending: result.pending, cost_usd: result.costUsd,
+    };
 
     // Summary files for a human. The database is the output; these are a convenience.
     const date = ymd(now);
@@ -250,6 +261,20 @@ async function main() {
         // local spend.jsonl, and the exit code below tells the routine the run did not finish cleanly.
         const total = left.reduce((n, x) => n + x.cost_usd, 0);
         console.error(`ERROR ${left.length} billed call(s), $${total.toFixed(4)}, could not be written to the spend ledger and the next run will not see them: ${e instanceof Error ? e.message : String(e)}`);
+        process.exitCode = 1;
+      }
+    }
+    if (runId !== null) {
+      const outcome: RunFinish = runOutcome ?? {
+        finished_at: new Date().toISOString(), exit_code: 1, stop_reason: "the run threw before it finished",
+        scanned: 0, selected: 0, done: 0, restricted: 0, failed: 0, pending: 0, cost_usd: 0,
+      };
+      // The spend ledger write above can turn a clean run into exit 1.
+      if (process.exitCode === 1) outcome.exit_code = 1;
+      try {
+        await store.finishRun(runId, outcome);
+      } catch (e) {
+        console.error(`WARNING could not close runs row ${runId} (it stays open with no finished_at): ${e instanceof Error ? e.message : String(e)}`);
         process.exitCode = 1;
       }
     }

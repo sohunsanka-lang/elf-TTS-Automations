@@ -147,3 +147,36 @@ describe("memoryStore: the same lock and ledger contract", () => {
     expect(await s.costSince("2026-10-12T00:00:00.000Z")).toBe(1.5);
   });
 });
+
+describe("runs table", () => {
+  const start = { started_at: "2026-10-12T14:30:00.000Z", holder: "h:1", engine_commit: "abc", model: "m" };
+  const fin = { finished_at: "2026-10-12T14:40:00.000Z", exit_code: 0, stop_reason: null, scanned: 5, selected: 3, done: 3, restricted: 0, failed: 0, pending: 0, cost_usd: 0.01 };
+
+  test("supabaseStore inserts a runs row and closes it by id", async () => {
+    const { calls, cfg } = fake([{ status: 201, body: [{ id: 7 }] }, { status: 204 }]);
+    const s = supabaseStore(cfg);
+    const id = await s.startRun(start);
+    expect(id).toBe(7);
+    await s.finishRun(id, fin);
+    expect(calls[0]!.method).toBe("POST");
+    expect(calls[0]!.url).toContain("/rest/v1/runs");
+    expect(calls[0]!.body).toEqual([start]);
+    expect(calls[1]!.method).toBe("PATCH");
+    expect(calls[1]!.url).toContain("runs?id=eq.7");
+    expect(calls[1]!.body).toEqual(fin);
+  });
+
+  test("an insert that returns no id fails loudly", async () => {
+    const { cfg } = fake([{ status: 201, body: [] }]);
+    await expect(supabaseStore(cfg).startRun(start)).rejects.toThrow("no id");
+  });
+
+  test("memoryStore keeps an open row until it is closed", async () => {
+    const s = memoryStore();
+    const id = await s.startRun(start);
+    expect(s.runs[0]!.finished_at).toBeUndefined();
+    await s.finishRun(id, { ...fin, exit_code: 3, stop_reason: "cap" });
+    expect(s.runs[0]).toMatchObject({ id, exit_code: 3, stop_reason: "cap", done: 3 });
+    await expect(s.finishRun(99, fin)).rejects.toThrow();
+  });
+});

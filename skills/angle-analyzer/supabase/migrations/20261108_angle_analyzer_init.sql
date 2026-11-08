@@ -2,7 +2,7 @@
 -- One row per video, one analysis row per video. CAKES' content-analyzer schema (2026-10-12) with
 -- CSC's angle-tracker brief columns put back (brief_month, brief_angle, brief_match, confidence,
 -- evidence, all null for a month without a brief), plus spend_ledger and run_lock.
--- CSC's tracker_runs table is not part of this skill: the engine does not write it.
+-- plus runs (CSC's tracker_runs, widened): one row per live run.
 -- The engine writes with a secret key. RLS is on with no policies, so the publishable key can
 -- read and write nothing.
 
@@ -77,6 +77,30 @@ create table if not exists public.run_lock (
   expires_at timestamptz not null
 );
 
+-- Runs: one row per live run (dry runs and --metrics-only write none). Inserted after the run lock
+-- is taken, closed at the end with the exit code and counts, including a run that faulted (exit 1)
+-- or stopped on the spend cap (exit 3). A row with finished_at null is a run that died without
+-- closing it. A downstream job waits for the latest row to have finished_at, not for the first analysis.
+create table if not exists public.runs (
+  id            bigint generated always as identity primary key,
+  started_at    timestamptz not null,
+  finished_at   timestamptz,
+  holder        text not null,
+  engine_commit text,
+  model         text not null,
+  exit_code     int check (exit_code in (0, 1, 3)),
+  stop_reason   text,
+  scanned       int,
+  selected      int,
+  done          int,
+  restricted    int,
+  failed        int,
+  pending       int,
+  cost_usd      numeric
+);
+create index if not exists runs_started_idx on public.runs (started_at);
+
+alter table public.runs enable row level security;
 alter table public.videos enable row level security;
 alter table public.video_analyses enable row level security;
 alter table public.spend_ledger enable row level security;

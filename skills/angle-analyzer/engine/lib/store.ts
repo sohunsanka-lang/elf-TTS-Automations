@@ -11,6 +11,8 @@
  *    re-judges, which a replaceable analysis row cannot show.
  *  - One live run at a time across every machine: `acquireLock` takes a row in `run_lock` with a
  *    single atomic statement. The local `.lock` file only protects one checkout.
+ *  - Every live run gets a `runs` row: inserted at start, closed with exit code and counts at the
+ *    end (including a fault), so a downstream job can wait for a run to FINISH. Dry runs write none.
  *  - Every paged read orders by a unique key, because offset paging over an unstable order can
  *    skip or repeat rows.
  */
@@ -51,10 +53,30 @@ export interface Store {
   recordSpend(entries: LedgerEntry[]): Promise<void>;
   /** Take the shared run lock, or return null when another run holds it and it has not expired. */
   acquireLock(holder: string, ttlMs: number, now?: () => Date): Promise<RunLock | null>;
+  /** Insert a `runs` row when a live run starts; returns its id. */
+  startRun(row: RunStart): Promise<number>;
+  /** Close a `runs` row: finished_at, exit code and counts. */
+  finishRun(id: number, row: RunFinish): Promise<void>;
+}
+
+export interface RunStart { started_at: string; holder: string; engine_commit: string | null; model: string }
+export interface RunFinish {
+  finished_at: string; exit_code: number; stop_reason: string | null;
+  scanned: number; selected: number; done: number; restricted: number; failed: number; pending: number;
+  cost_usd: number;
 }
 
 export function supabaseStore(cfg: SupabaseConfig): Store {
   return {
+    async startRun(row) {
+      const got = await insertIgnoringDuplicates(cfg, "runs", [row as unknown as Record<string, unknown>], "id");
+      const id = Number(got[0]?.id);
+      if (!Number.isFinite(id)) throw new Error("runs: insert returned no id");
+      return id;
+    },
+    async finishRun(id, row) {
+      await patch(cfg, "runs", `id=eq.${id}`, row as unknown as Record<string, unknown>);
+    },
     async upsertVideos(rows) {
       await upsert(cfg, "videos", rows as unknown as Record<string, unknown>[], "video_id");
     },
@@ -120,6 +142,7 @@ export interface MemoryStore extends Store {
   spend: LedgerEntry[];
   /** The current lock row, so tests can act as a second machine. */
   lock: { holder: string; expires_at: string } | null;
+  runs: Array<{ id: number } & RunStart & Partial<RunFinish>>;
 }
 
 export function memoryStore(clock: () => Date = () => new Date()): MemoryStore {
@@ -131,6 +154,17 @@ export function memoryStore(clock: () => Date = () => new Date()): MemoryStore {
     analyses,
     spend,
     lock: null,
+    runs: [],
+    async startRun(row) {
+      const id = self.runs.length + 1;
+      self.runs.push({ id, ...row });
+      return id;
+    },
+    async finishRun(id, row) {
+      const r = self.runs.find((x) => x.id === id);
+      if (!r) throw new Error(`finishRun: unknown run ${id}`);
+      Object.assign(r, row);
+    },
     async upsertVideos(rows) {
       for (const r of rows) {
         const prev = videos.get(r.video_id!);

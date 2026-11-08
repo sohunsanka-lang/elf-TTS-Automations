@@ -22,7 +22,7 @@ The engine is a deterministic Bun script; the routine only runs it once a day so
 ## Before enabling
 
 1. The schema is applied (`supabase/migrations/20261108_angle_analyzer_init.sql`, see
-   `supabase/README.md`) and all four tables (`videos`, `video_analyses`, `spend_ledger`, `run_lock`) answer 200 over REST.
+   `supabase/README.md`) and all five tables (`videos`, `video_analyses`, `spend_ledger`, `run_lock`, `runs`) answer 200 over REST.
 2. The environment above exists with the four variables and the allowlist; swap it in with
    `RemoteTrigger update {job_config.ccr.environment_id}`.
 3. One local `--limit 30` live run from `main` has written rows and five of them were spot-checked

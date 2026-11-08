@@ -12,7 +12,7 @@ Run `migrations/20261108_angle_analyzer_init.sql` in the project's SQL editor (o
 client's):
 
 ```bash
-bun -e 'const U=Bun.env.SUPABASE_URL_X_CONTENT_DB!, K=Bun.env.SUPABASE_KEY_X_CONTENT_DB!; for (const t of ["videos","video_analyses","spend_ledger","run_lock"]) { const r = await fetch(`${U}/rest/v1/${t}?select=*&limit=0`, { headers: { apikey: K, Authorization: `Bearer ${K}` } }); console.log(t, r.status); }'
+bun -e 'const U=Bun.env.SUPABASE_URL_X_CONTENT_DB!, K=Bun.env.SUPABASE_KEY_X_CONTENT_DB!; for (const t of ["videos","video_analyses","spend_ledger","run_lock","runs"]) { const r = await fetch(`${U}/rest/v1/${t}?select=*&limit=0`, { headers: { apikey: K, Authorization: `Bearer ${K}` } }); console.log(t, r.status); }'
 ```
 
 All four must print 200.
@@ -37,6 +37,13 @@ All four must print 200.
 | `brief_month`, `brief_angle`, `brief_match`, `confidence`, `evidence` | brief mode: the month judged against, the angle key or `none`, `strong`/`partial`/`none`, 0-1 (capped for caption-only), quoted evidence. All null when the month has no brief |
 | `source` | `cruva`, `gemini` or `caption` |
 | `model`, `prompt_version`, `cost_usd`, `raw` | who answered (the confirm model when it ran), against which prompt and brief, at what cost, and the raw answers |
+
+## `runs`: one row per live run
+
+Inserted after the run lock is taken, closed at the end with `exit_code` (0 done, 3 cap stop, 1
+fault), `stop_reason`, the counts and `cost_usd`. Dry runs and `--metrics-only` write none. A row
+with `finished_at` null is a run that was killed before it could close it. Latest run:
+`select * from runs order by started_at desc limit 1;`
 
 ## `spend_ledger` and `run_lock`
 

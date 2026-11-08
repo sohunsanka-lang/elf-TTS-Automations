@@ -25,8 +25,9 @@ Nothing imports from either client repo. A fix there must be ported by hand.
    from the brief tag alone, so it re-judges without `--rejudge`, while a theme edit still needs it.
 3. **Confirm pass is opt-in.** CSC always ran Flash on flagged verdicts; here it runs only when the
    config names `models.confirm` (price and `confirmWhen` required). Default: one Flash Lite call.
-4. **Not ported:** CSC's `tracker_runs` table and `run-log.ts` (a signal for CSC's Monday spark-code
-   intake, nothing in the library reads it), and CSC's Google Sheets angle report
+4. **`tracker_runs` → `runs`, widened.** CSC's table had exit code, analysed and pending; `runs` adds
+   holder, model, stop reason, every count and the run's cost, and is closed even when the run throws.
+   **Not ported:** CSC's `run-log.ts` local log, and CSC's Google Sheets angle report
    (`report-sheet.ts`, Zapier-delivered; client-specific).
 
 ## Tests

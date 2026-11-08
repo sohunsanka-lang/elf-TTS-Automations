@@ -75,7 +75,8 @@ Per run:
 7. Spend: every call reserves its estimate first and writes its real cost as soon as it returns, even
    when the answer is rejected. A call that would cross `spend.maxUsdPerWeek` is not made (exit 3).
    The week is seeded from the database's append-only `spend_ledger`, so the cap holds across cloud
-   clones. A shared `run_lock` keeps two machines from running at once.
+   clones. A shared `run_lock` keeps two machines from running at once, and every live run writes one
+   `runs` row (start, finish, exit code, counts, cost), so a downstream job can wait for a finished run.
 
 **Optional confirm pass (brief mode only).** Add `models.confirm`, its price and `confirmWhen` (see
 `_confirm_comment` in the example config) and a flagged verdict (any angle, low confidence, a
