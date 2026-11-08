@@ -11,7 +11,8 @@ skills/<slug>/            SKILL.md + engine/ (Bun + TS) + tests/{fixtures,golden
 .claude/skills/<slug>     symlink -> ../../skills/<slug> (makes /<slug> invokable)
 clients/account-map.json  the roster: the only shops this repo may touch
 clients/<client>/         configs/ (committed), notes/, brand/ (logo + brand-tokens.json),
-                          discord/ (scaffold), data/ + deliverables/ (gitignored)
+                          discord/ (scaffold), reports/ (sample-approval decision reports, committed),
+                          data/ + deliverables/ (gitignored)
 lib/report-kit/           GENERATED: the house presentation kit (tokens, chassis, charts, pages),
                           vendored from clankers-report-kit; never edit here, re-sync
 lib/house-skin, lib/report-chassis   the same canon the engines vendor today (legacy path)
