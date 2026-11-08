@@ -1,0 +1,209 @@
+---
+name: weekly-exec-report
+description: Build a TikTok Shop client's weekly executive report on Cruva as a 16:9 slide deck and PDF with a short Slack headline (program performance W vs P, top creators, named-creator retention with an 8-week trend and settled cohorts, GMV Max campaigns and creatives, new creators and trending products, a What's Working read from Cruva's own hook and style analysis, and written takeaways), every number computed by script from the shop's Cruva data and every client-specific value read from one config file, run by hand or unattended as a Monday cloud routine that delivers to Slack only after a person approves the format. Invoke as /weekly-exec-report <client> whenever asked for the weekly report, "how did the shop do last week", or the Monday exec update.
+---
+
+# Weekly exec report (/weekly-exec-report)
+
+## Freshness (rules: [`../../reference/FRESHNESS.md`](../../reference/FRESHNESS.md))
+
+- Vendor: cruva (MCP for the routine, REST for the local engine). Depends on
+  `reference/cruva/cruva-mcp-reference.md` (tool names and args) and
+  `reference/cruva/cruva-api-notes.md` (stat keys, window rules).
+- Step 0: check both stamps. Older than 14 days → run `/cruva-probe` Step 1a before trusting a tool name below.
+- Any failed call, or a 200 with a shape these steps do not describe, is a FAILURE. Do not zero-fill.
+  Stop, send the failure note, and say which call broke.
+- Known drift surface (all measured on a reference shop, 2026-09-24 to 2026-10-14): (1) the
+  `get_shop_stats` stat-key list, since a renamed key errors as `<key>_no_chart`; (2) the
+  `list_gmv_max_campaigns` shop-totals line, the only source of ads W vs P; (3) the posted-video export
+  honouring `date_from`/`date_to` as a midnight instant, so `date_to` must be the next month's 1st;
+  (4) the `list_gmv_max_creatives` export taking `performance_from`/`performance_to`, not post dates.
+
+The Monday report for one shop: a 16:9 deck as a PDF, plus one short Slack headline that carries it.
+The script computes every number. You write four short passages and, when told to, post.
+
+Read-only against Cruva. Never send a DM, approve or reject a sample, tag a creator, or call any
+`create_`, `update_`, `delete_`, `toggle_`, `set_`, `record_`, `authorize_`, `merge_`, `remove_` or `upload_` tool.
+
+## What it produces
+
+In `clients/<client>/deliverables/weekly-exec-report-<W end>/` (cloud runs write to a scratch folder instead):
+
+- `deck.pdf` — the report, one slide per page, 16:9.
+- `deck.html` — the same deck as one self-contained file.
+- `headline.txt` — the Slack root message that carries the PDF: verdict plus three or four numbers, under 600 characters, no em-dashes.
+- `messages.md` / `messages.json` — the same facts as a 10-message thread. The agent reads `messages.md`
+  for the numbers and the open `[[AGENT: …]]` slots; the thread is not posted.
+- `clients/<client>/data/weekly-exec-report/<W end>/facts.json` — every number and its basis.
+
+## Dependencies
+
+| Need | Required | When it is missing |
+|---|---|---|
+| `clients/<client>/configs/weekly-exec-report.json` (copy `engine/config.example.json`) | yes | the run stops and names the missing field; a `[FILL…]` placeholder counts as missing |
+| Cruva MCP connector for the client's shop | yes (routine path) | failure note, no partial deck |
+| `CRUVA_API_KEY` in the client's `.env` | local REST path only | use the MCP path instead |
+| Bun ≥ 1.1, `bun install` in `engine/` | yes | no typecheck, no deck |
+| Python 3 (stdlib only) | MCP path only | use the REST path. A Bun-only repo deletes `routine/` and runs routine.md Variant B |
+| Chromium (`bunx playwright install chromium`, or system Chrome) | yes for `--pdf` and `--final` | `--final` refuses to finish, because slide fit cannot be proven |
+| Logo file named in the config | optional | the cover and footer show the brand name |
+| Supabase URL + service key in the env vars the config names | routine only | the routine stops; it needs somewhere to host the PDF |
+| Zapier connector with the Slack "send channel message" action | delivery only | the deck is built, nothing is posted |
+| Network allowlist (cloud): the Supabase host, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net` | routine only | a blocked host answers 403 "request blocked"; add the host it names |
+
+## Step 0 — freshness gate
+
+Check the two stamps named above. Stale → `/cruva-probe` Step 1a first.
+
+## Step 1 — the client config
+
+`clients/<client>/configs/weekly-exec-report.json`. Every field is read by `engine/config.ts` and by
+`routine/compute.py`; both refuse a missing one.
+
+- `brand`, `brand_short`: the cover/footer name and the short form in the headline.
+- `cruva_shop_id`, `tiktok_brand_id`: the shop in Cruva, and its id on the marketplace tools (`brand_id`
+  on `search_marketplace_products` rows). Never infer a brand from a product title.
+- `trending_query`, `trending_kind`: the category text search, and what a real competitor product is.
+- `recipient` (optional): prints a "For …" line on the thread.
+- `brand_color`, `brand_color_deep` (optional), `logo` (optional, repo path): the deck's look.
+- `deck_theme` (optional, `house` or `brandbook`, default `house`): `brandbook` renders giant uppercase titles, a brand-colour cover with the deep-tone headline and the logo in white, pill labels and rounded tint cards. Same 10 or 11 slides and the same numbers; only the look changes.
+- `slack_channel`, `fallback_dm`: where the deck goes, and who gets failure notes (never the channel).
+- `timezone`: the day boundary for "yesterday".
+- `storage`: the env var names and bucket the routine uses to host the PDF.
+- `budget_sentinel`: true when the shop's GMV Max budgets are placeholder values. Pacing and daily cap
+  then read n/a, and the takeaways must not recommend a budget increase from pacing.
+
+## Step 2 — gather the facts (pick one path)
+
+**MCP path (the routine, and any session with the client's Cruva connector).** Fetch the exports listed
+in [`routine.md`](routine.md) into a scratch folder, then:
+
+Not shipped in this repo: the MCP compute step is Python and this repo is Bun-only. Use the REST path below (routine.md Variant B).
+
+**REST path (a local machine with the client's key, or a cloud environment that holds it: routine.md Variant B).**
+
+```bash
+bun skills/weekly-exec-report/engine/weekly-exec-report.ts --client <client>            # W = 7 days ending yesterday
+bun skills/weekly-exec-report/engine/weekly-exec-report.ts --client <client> --end 2026-09-21
+```
+
+W is the 7 days ending on `--end`, P the 7 before. Run on a Monday, W is Monday to Sunday. Both paths
+print a cross-check: active creators counted from the video history against Cruva's own
+`distinct_creators` stat for W. They matched exactly on a reference shop on 2026-09-24 (1,142 each) and on
+2026-10-11 (1,155 each). If they differ by more than 3 percent, stop: the history is incomplete or the
+endpoint changed. The first REST run walks the whole video history; later runs refresh the two newest months.
+
+`compute.py` and `weekly-exec-report.ts` render the same text for the same facts
+(`engine/tests/routine-parity.test.ts` proves it). Change one, change the other.
+
+## Step 3 — trending (Cruva MCP, marketplace tools)
+
+1. `search_marketplace_products` with `search` = `trending_query`, `date_from`/`date_to` = W,
+   `sort: "gmv"`, `as_csv: true`, `limit: 20`. Save as `trending-products.csv`. Rows whose `brand_id`
+   equals `tiktok_brand_id` are the client's own.
+2. For the top two competitor products that match `trending_kind`, `list_marketplace_product_videos`
+   with `ts_start`/`ts_end` = W, `sort: "gmv"`. Use a hook only if the tool returned one; an unanalysed
+   video is listed without a hook. Write `competitor-videos.json`: a list of
+   `{brand, handle, gmv, views, hook|null, url}`.
+3. Both paths build `trending.json` from `trending-products.csv` and `competitor-videos.json` when it does not exist
+   (`compute.py` on the MCP path, `engine/trending.ts` on the REST path), in the same folder as `facts.json`.
+
+If a marketplace call errors, `trending.json` carries `products: []` and the note "Trending: marketplace
+data unavailable this run". That is a visible gap, not a failure.
+
+## Step 4 — the GMV Max creative export
+
+`list_gmv_max_creatives` with `performance_from`/`performance_to` = L30 (the 30 days ending on W's last
+day), `as_csv: true`. Save as `creatives-L30.csv` (MCP path) or
+`clients/<client>/data/weekly-exec-report/<W end>/gmvmax-creatives-L30.csv` (REST path, before Step 2).
+The tool sums ad metrics over exactly those days; REST `/ads/creatives` returns lifetime counters only.
+With the file, the creatives slide ranks by ad spend and ROI; without it the slide says it ranks
+last-30-day posts by GMV to date. Both read "last 30 days", never "this week".
+
+Campaign rows can fall short of Cruva's shop totals (on a reference shop about $5,300 a week, measured
+2026-09-24). The report prints the remainder as "not attributed to any listed campaign in Cruva". Never
+name it or guess what it is.
+
+## Step 5 — the four written passages
+
+Write `insights.json` next to `facts.json`:
+
+```json
+{ "hookClusters": "…", "takeaways": "…", "workingAds": "…", "workingAffiliates": "…" }
+```
+
+Slide space is fixed, so length is enforced: a passage over its cap fails the build and names the field.
+
+- `hookClusters`: up to 3 sentences, each under 140 characters, on the hooks and selling points in the
+  top-creatives part of `messages.md`. Quote only hooks printed there.
+- `workingAds` / `workingAffiliates`: two sentences, under 250 characters in total, the same shape on
+  both slides. First, the three winning traits printed in that block, each with its percentage. Second,
+  what to brief creators on next, naming one hook or selling point printed there. Exec framing: no
+  comparison to weaker videos. Leave a key out when its block says too few videos are analysed.
+- `takeaways`: 3 or 4 sentences, each under 190 characters. What moved most and why; one campaign that
+  deserves more budget (or say none is budget-constrained); one campaign or creative to cut or review;
+  the one retention fact worth repeating. Use only numbers already printed in `messages.md`.
+- No em-dashes. Client-facing copy: tight, plain, number-led.
+
+## Step 6 — build the deck
+
+```bash
+bun skills/weekly-exec-report/engine/deck.ts --client <client> --end <W end> --pdf --final
+bun skills/weekly-exec-report/engine/deck.ts --config clients/<client>/configs/weekly-exec-report.json --dir <scratch> --pdf --final   # the routine
+```
+
+`--final` refuses to finish while any `[[AGENT: …]]` marker is left, whether the script placed it or the
+agent typed it into `insights.json`, and while any slide clips its content (it measures every slide in a
+real browser). `--pdf` checks the page count equals the slide count and deletes the PDF if not.
+
+## Step 7 — deliver, only when told to
+
+Never post to a client channel without an explicit go-ahead from a person. Preview into a private
+channel first; Zapier's DM action cannot attach a file. [`routine.md`](routine.md) has the unattended
+version: it hosts the PDF in a private Supabase bucket, signs a 30-day URL, and posts `headline.txt`
+with the URL as `file` through one Zapier call. With a file attached, Zapier posts as itself and ignores
+the custom bot name and icon (observed 2026-10-14). If that is wrong for the client, post the headline as
+the bot and the PDF as a thread reply.
+
+## Presentation (house format — canonical)
+
+The slides are the kit's `weekly-exec-deck` (`engine/lib/report-kit`, vendored from clankers-report-kit;
+`scripts/check-kit.ts` fails on any local edit). 1280×720, one slide per PDF page, cover on the brand
+colour with the logo on a paper chip, fonts embedded, no external requests. In order:
+
+1. **Cover** — brand, period, one number-led verdict sentence.
+2. **Program performance** — W vs P tiles; the shop-health score is a tile.
+3. **Top creators** — ranked on GMV to date.
+4. **Retention** — 8-week active-creator and GMV trend, and this week's new / returning / retained / reactivated / churned.
+5. **Settled cohorts** — share posting again and earning again, and the sample pipeline's biggest drop-off.
+6. **GMV Max** — spend, revenue, ROI tiles and the campaign table. Omitted when the shop has no campaigns.
+7. **Top creatives** — cards with TikTok links, ad figures and hooks, labelled with their real window.
+8. **New and trending** — new creators earning, and the marketplace sample.
+9. **What's working: ads** — exactly three winning traits (those the top half leads on first, then the most common among top performers). Omitted when too few creatives are analysed.
+10. **What's working: affiliates** — same, for affiliate videos.
+11. **Takeaways** — what to do next week.
+
+Copy rules: number-led titles, no metaphors, no em-dashes. The retention title says what it measures
+("Newer creator cohorts are posting again more/less", "Cohort retention is mixed"); it never says
+"improving" while active creators fall. Exec framing on What's Working: only what is working, never "vs the rest".
+
+## Data-basis rules
+
+- **Two date bases.** Affiliate GMV and commission count sales in W. Creator and video counts count posts made in W.
+- **Retention is by named creator**, from the full posted-video history. New means first post since the
+  history begins; the first month is left-censored and is never a cohort. Retained, reactivated and
+  churned compare W with P; the P line compares P with the week before. Nothing is zero-filled.
+- **"Earned again"** means a video posted that month has made at least one sale to date. It is not GMV earned that month.
+- **The posted-video export's range end is a midnight instant** (measured 2026-09-24), so months are
+  queried as [1st, 1st of next month] and de-duplicated by video id. `/shop/stats` ranges are inclusive days.
+- **Top creators and top creatives rank on GMV to date**, which favours older posts. There is no
+  per-creator WoW delta, because P's videos have had twice as long to earn.
+- **No orders count** on the affiliate side. Cruva reports units.
+- **DMs** are Cruva-sent DMs only. Outreach from other tools does not appear.
+- **Never name or guess** the spend not attributed to any listed campaign.
+
+## Posture
+
+Read-only against Cruva. Nothing messages a creator, approves a sample, or changes a campaign. Slack
+delivery is human-gated: the skill builds, a person approves the format, then the routine posts. A
+failure note goes to `fallback_dm`, never the channel, and no partial deck is ever posted.

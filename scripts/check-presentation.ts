@@ -61,16 +61,13 @@ const CHASSIS_EXEMPT = new Set<string>([]);
  * file belongs here only when a SIBLING in RENDERERS emits the head for it.
  */
 const MARKUP_ONLY = new Set<string>([
-  "skills/biweekly-client-deck/engine/lib/slides.ts",
+
 ]);
 
 /** Every file that emits client-facing CSS. Add a renderer here when you add one. */
 const RENDERERS = [
-  "skills/biweekly-client-deck/engine/lib/render.ts",
-  "skills/biweekly-client-deck/engine/lib/slides.ts",
   "skills/gmv-max-weekly-audit/engine/gmv-max-weekly-audit.ts",
   "skills/affiliate-health-score/engine/lib/scorecard.ts",
-  "skills/weekly-client-report/engine/lib/render.ts",
   "skills/dark-horse-outreach/engine/lib/render.ts",
   "skills/competitor-gap-analysis/template.html",
   "skills/creative-brief/template.html",

@@ -27,8 +27,6 @@ const CHASSIS_SRC_DIR = join(ROOT, "lib", "report-chassis");
 export const VENDOR_TARGETS = [
   "skills/gmv-max-weekly-audit/engine/lib/house-skin",
   "skills/affiliate-health-score/engine/lib/house-skin",
-  "skills/biweekly-client-deck/engine/lib/house-skin",
-  "skills/weekly-client-report/engine/lib/house-skin",
   "skills/dark-horse-outreach/engine/lib/house-skin",
 ];
 
@@ -43,8 +41,6 @@ export const VENDOR_FILES = ["index.ts", "tokens.json"];
 export const CHASSIS_TARGETS = [
   "skills/gmv-max-weekly-audit/engine/lib/report-chassis",
   "skills/affiliate-health-score/engine/lib/report-chassis",
-  "skills/biweekly-client-deck/engine/lib/report-chassis",
-  "skills/weekly-client-report/engine/lib/report-chassis",
   "skills/dark-horse-outreach/engine/lib/report-chassis",
 ];
 export const CHASSIS_FILES = ["index.ts", "components.ts", "sections.ts"];

@@ -1,0 +1,50 @@
+/**
+ * deck: the contract between a skill and the slide layer.
+ *
+ * Mirrors `Page`: a deck declares the SHAPE of its data and a `slides`
+ * function that returns slide specs built only from ./deck/slides.ts. A skill
+ * produces the data as JSON and runs `bun kit deck <name> data.json`. It never
+ * writes HTML. Unknown keys are refused by the same `assertShape`.
+ */
+import { resolveSkin, type SkinName } from "./house-skin/index.ts";
+import { assertShape, type RenderOpts, type Shape } from "./page.ts";
+import { deckDocument, slideFrame, type DeckTheme } from "./deck/chassis.ts";
+export type { DeckTheme };
+import type { DocumentBrand } from "./report-chassis/index.ts";
+
+export interface SlideSpec {
+  eyebrow: string;
+  title: string;
+  sub?: string;
+  body: string;
+  /** "cover" renders the dark title slide with no header. */
+  cls?: "cover" | "divider";
+}
+
+export interface Deck<T = unknown> {
+  name: string;
+  description: string;
+  skin: SkinName;
+  shape: Shape;
+  /** Labelled example values, never a real client. */
+  example: T;
+  /** Optional worst case: every list at its cap, so the render gate proves the slides still fit. */
+  stress?: T;
+  /** Footer label, e.g. "Weekly executive report". */
+  label(data: T): string;
+  slides(data: T): SlideSpec[];
+}
+
+/** Validate, build every slide (caps throw here), frame, wrap. Returns html and the slide count. */
+export function renderDeck<T>(deck: Deck<T>, data: T, opts: RenderOpts & { theme?: DeckTheme } = {}): { html: string; slides: number } {
+  assertShape(data, deck.shape);
+  const skin = resolveSkin(opts.brand ?? null, opts.skin ?? deck.skin);
+  const name = opts.brandName ?? ((data as { brand?: unknown }).brand as string | undefined) ?? "Client";
+  const brand: DocumentBrand = { name, logoSrc: opts.logo?.dataUri, logoHeight: opts.logo?.height, faces: opts.faces };
+  const specs = deck.slides(data);
+  const label = deck.label(data);
+  const frames = specs.map((s, i) =>
+    slideFrame({ eyebrow: s.eyebrow, title: s.title, sub: s.sub, body: s.body, cls: s.cls, bare: s.cls === "cover", n: i + 1, total: specs.length, brand, label }),
+  );
+  return { html: deckDocument({ title: `${name} ${deck.label(data)}`, slides: frames, skin, brand, theme: opts.theme }), slides: specs.length };
+}

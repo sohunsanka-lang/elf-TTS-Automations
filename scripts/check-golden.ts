@@ -46,20 +46,6 @@ interface Target {
 
 const TARGETS: Target[] = [
   {
-    slug: "biweekly-client-deck",
-    fixture: "skills/biweekly-client-deck/tests/fixtures/alpine-usa.json",
-    golden: "skills/biweekly-client-deck/tests/golden/alpine-usa.html",
-    cmd: [
-      "skills/biweekly-client-deck/engine/biweekly-client-deck.ts",
-      "--config", "skills/biweekly-client-deck/tests/example-config.json",
-      "--fixture", "skills/biweekly-client-deck/tests/fixtures/alpine-usa.json",
-      // no logo, no cover frames, no Chrome: the golden must render offline and
-      // identically on any machine. --window-end pins the cadence maths.
-      "--no-thumbs", "--no-pdf", "--window-end", "2026-09-19",
-      "--out", "{OUT}",
-    ],
-  },
-  {
     slug: "gmv-max-weekly-audit",
     fixture: "skills/gmv-max-weekly-audit/tests/fixtures/alpine-usa.json",
     golden: "skills/gmv-max-weekly-audit/tests/golden/alpine-usa.html",
@@ -78,18 +64,6 @@ const TARGETS: Target[] = [
       "skills/affiliate-health-score/engine/affiliate-health-score.ts",
       "--config", "skills/affiliate-health-score/tests/example-config.json",
       "--fixture", "skills/affiliate-health-score/tests/fixtures/alpine-usa.json",
-      "--out", "{OUT}",
-    ],
-  },
-  {
-    slug: "weekly-client-report",
-    fixture: "skills/weekly-client-report/tests/fixtures/alpine-usa.json",
-    golden: "skills/weekly-client-report/tests/golden/alpine-usa.html",
-    cmd: [
-      "skills/weekly-client-report/engine/weekly-client-report.ts",
-      "--config", "skills/weekly-client-report/tests/example-config.json",
-      "--fixture", "skills/weekly-client-report/tests/fixtures/alpine-usa.json",
-      "--date", "2026-09-24",
       "--out", "{OUT}",
     ],
   },

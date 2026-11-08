@@ -1,0 +1,241 @@
+/**
+ * Typed wrappers over the Cruva read endpoints this repo uses. Engines import
+ * from here; nobody builds a Cruva body by hand.
+ *
+ * Measured on a reference shop, 2026-09-24:
+ *
+ *  | endpoint                  | window honored? | paging            | probe |
+ *  |---------------------------|-----------------|-------------------|-------|
+ *  | POST /shop/stats          | YES (date_range)| n/a               | p2,p3 |
+ *  | POST /timeseries/products | YES (search_params.date_range) | page_number | p6 |
+ *  | POST /timeseries/affiliates | NO — same rows for any window | page_number, ≤1000 | p4 |
+ *  | POST /timeseries/videos   | NO — same rows for any window | page_number | p5 |
+ *  | POST /affiliate/samples/list | filters      | page_number       | p7 |
+ *  | POST /affiliate/samples/funnel | unbounded  | n/a               | p8 |
+ *  | POST /ads/campaigns, /ads/creatives | 0 rows on this shop  | page | p9,p10 |
+ *
+ * The two window-blind endpoints are the trap. They return a fixed snapshot, so
+ * "this window vs last window" per creator or per video CANNOT come from them.
+ * Windowed totals come from /shop/stats (which returns percent_change vs the
+ * prior equal window for free); windowed per-video sets are built by filtering
+ * `post_time` client-side (`videosPostedIn`).
+ */
+
+import { post, get, type CruvaConfig } from "./client.ts";
+import { requireKeys, requireRowKeys, SchemaDriftError } from "./guard.ts";
+
+export interface DateRange {
+  from: string; // YYYY-MM-DD, inclusive
+  to: string;
+}
+
+const throttle = (ms = 350) => new Promise((r) => setTimeout(r, ms));
+
+// ─── /shop/stats ──────────────────────────────────────────────────────────── //
+
+/**
+ * Stat keys that returned 200 on this shop. Anything else 400s with the
+ * key echoed plus a `_no_chart` suffix — that suffix is server naming leaking,
+ * not a hint. `distinct_creators` = "Creators With Posts".
+ */
+export const STAT_KEYS = [
+  "affiliate_gmv", "total_gmv", "affiliate_units_sold", "total_units_sold", "videos_posted",
+  "affiliate_videos_posted", "videos_with_sales", "video_views", "commission", "sample_requests",
+  "samples_approved", "samples_shipped", "samples_delivered", "samples_refunded", "dms_sent",
+  "live_gmv", "gpm", "ad_spend", "distinct_creators", "first_time_posters",
+] as const;
+export type StatKey = (typeof STAT_KEYS)[number];
+
+export interface StatRow {
+  [k: string]: unknown;
+  key: StatKey;
+  title: string;
+  total_count: number;
+  /** vs the immediately-preceding equal-length window, in percent. */
+  percent_change: number | null;
+}
+
+/**
+ * Windowed shop totals. The `stats` array is REQUIRED: without it Cruva returns
+ * 200 with an empty set, which reads as "no data" and is not.
+ */
+export async function shopStats(cfg: CruvaConfig, window: DateRange, keys: readonly StatKey[]): Promise<Record<StatKey, StatRow>> {
+  const res = await post<{ data: { stats: StatRow[] } }>(cfg, "/shop/stats", { date_range: window, stats: keys });
+  const rows = requireKeys(res.data, ["stats"], "POST /shop/stats").stats;
+  requireRowKeys(rows, ["key", "total_count", "percent_change"], "POST /shop/stats row");
+  const out = {} as Record<StatKey, StatRow>;
+  for (const r of rows) out[r.key] = r;
+  const missing = keys.filter((k) => !(k in out));
+  if (missing.length) throw new SchemaDriftError("POST /shop/stats (requested keys absent)", missing, Object.keys(out));
+  return out;
+}
+
+/** Seller performance score, 0-5. Context only. */
+export async function shopSps(cfg: CruvaConfig): Promise<number | null> {
+  const res = await get<{ data: { sps: number | null } }>(cfg, "/shop/sps");
+  return requireKeys(res.data, ["sps"], "GET /shop/sps").sps;
+}
+
+// ─── paging helper ────────────────────────────────────────────────────────── //
+
+async function pageAll<T>(
+  cfg: CruvaConfig,
+  path: string,
+  body: Record<string, unknown>,
+  pick: (json: any) => T[],
+  opts: { pageSize?: number; cap?: number } = {},
+): Promise<T[]> {
+  const pageSize = opts.pageSize ?? 200;
+  const cap = opts.cap ?? 20_000;
+  const rows: T[] = [];
+  for (let page = 1; page <= 500; page++) {
+    const json = await post<any>(cfg, path, { ...body, page_number: page, page_size: pageSize });
+    const batch = pick(json);
+    if (!Array.isArray(batch)) throw new SchemaDriftError(`${path} page ${page}`, ["<rows array>"], Object.keys(json ?? {}));
+    rows.push(...batch);
+    if (batch.length < pageSize || rows.length >= cap) break;
+    await throttle();
+  }
+  return rows.slice(0, cap);
+}
+
+// ─── /timeseries/affiliates (WINDOW-BLIND) ────────────────────────────────── //
+
+export interface AffiliateRow {
+  handle: string;
+  creator_oecuid: string;
+  gmv: number;
+  commission: number;
+  units_sold: number;
+  views: number;
+  video_count: number;
+  video_gmv: number;
+  new_video_gmv: number;
+  live_gmv: number;
+  live_count: number;
+  follower_cnt: number;
+  engagement_rate: number | null;
+  conversion_rate: number | null;
+  avg_order_value: number | null;
+  avg_gmv_per_view: number | null;
+  is_fast_growing: boolean;
+  med_gmv_revenue: number | null;
+  /** Creator's TikTok Shop categories, an ARRAY of strings. */
+  category: string[] | null;
+  [k: string]: unknown;
+}
+
+/** Every creator with shop activity, sorted by GMV desc. Snapshot — ignores any date window. */
+export async function affiliatesSnapshot(cfg: CruvaConfig, opts: { cap?: number } = {}): Promise<AffiliateRow[]> {
+  const rows = await pageAll<AffiliateRow>(
+    cfg, "/timeseries/affiliates", { sort_by: "gmv", sort_direction: "desc" },
+    (j) => j.data, { pageSize: 1000, cap: opts.cap },
+  );
+  return requireRowKeys(rows, ["handle", "gmv", "video_count", "views"], "/timeseries/affiliates row") as AffiliateRow[];
+}
+
+// ─── /timeseries/videos (WINDOW-BLIND) ────────────────────────────────────── //
+
+export interface VideoRow {
+  video_id: string;
+  video_link: string;
+  handle: string;
+  title: string;
+  /** MM/DD/YYYY as returned. Use `postDate()` for YYYY-MM-DD. */
+  post_time: string;
+  product_id: string | null;
+  products: string[];
+  gmv: number;
+  commission: number;
+  units_sold: number;
+  views: number;
+  likes: number;
+  comments: number;
+  /** PERCENT (0-100), unlike conversion_rate / engagement_rate on the same row, which are ratios. */
+  ctr: number | null;
+  conversion_rate: number | null;
+  engagement_rate: number | null;
+  avg_order_value: number | null;
+  avg_gmv_per_view: number | null;
+  ad_spend: number | null;
+  roi: number | null;
+  content_overview: string | null;
+  transcript: string | null;
+  hooks: { hook: string; explanation: string; score: number }[] | null;
+  [k: string]: unknown;
+}
+
+/** MM/DD/YYYY → YYYY-MM-DD. */
+export function postDate(v: Pick<VideoRow, "post_time">): string {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v.post_time ?? "");
+  return m ? `${m[3]}-${m[1]}-${m[2]}` : "";
+}
+
+/**
+ * The shop's affiliate videos, sorted by GMV desc. Snapshot — ignores any date window.
+ * The `product_id` filter is ALSO ignored: filter the returned rows client-side.
+ */
+export async function videosSnapshot(cfg: CruvaConfig, opts: { cap?: number; productId?: string; handle?: string } = {}): Promise<VideoRow[]> {
+  const body: Record<string, unknown> = { sort_by: "gmv", sort_direction: "desc" };
+  if (opts.productId) body.product_id = opts.productId;
+  if (opts.handle) body.handle = opts.handle;
+  const rows = await pageAll<VideoRow>(cfg, "/timeseries/videos", body, (j) => j.data, { pageSize: 200, cap: opts.cap ?? 2000 });
+  return requireRowKeys(rows, ["video_id", "handle", "gmv", "post_time", "views"], "/timeseries/videos row") as VideoRow[];
+}
+
+/** Videos POSTED inside a window — the only honest windowed per-video set on this surface. */
+export const videosPostedIn = (rows: VideoRow[], w: DateRange): VideoRow[] =>
+  rows.filter((v) => {
+    const d = postDate(v);
+    return d >= w.from && d <= w.to;
+  });
+
+// ─── /timeseries/products (window honored) ────────────────────────────────── //
+
+export interface ProductRow {
+  product_id: string;
+  product_name: string;
+  price: number;
+  status: number;
+  is_open_plan: boolean;
+  total_gmv: number;
+  affiliate_gmv: number;
+  video_gmv: number;
+  live_gmv: number;
+  shop_tab_gmv: number;
+  shop_tab_impressions: number;
+  units_sold: number;
+  [k: string]: unknown;
+}
+
+/** Per-product GMV split for a window. Body nests under `search_params` — top-level date_range 400s. */
+export async function productsInWindow(cfg: CruvaConfig, window: DateRange, opts: { productId?: string } = {}): Promise<ProductRow[]> {
+  const search_params: Record<string, unknown> = { date_range: window, sort_by: "total_gmv", sort_direction: "DESC" };
+  if (opts.productId) search_params.product_id = opts.productId;
+  const rows = await pageAll<ProductRow>(cfg, "/timeseries/products", { search_params }, (j) => j.data, { pageSize: 100, cap: 2000 });
+  return requireRowKeys(rows, ["product_id", "total_gmv", "affiliate_gmv", "units_sold"], "/timeseries/products row") as ProductRow[];
+}
+
+// ─── samples ──────────────────────────────────────────────────────────────── //
+
+export interface SampleFunnel {
+  [k: string]: unknown;
+  funnel: { stage: string; label: string; count: number; pct_of_entry: number; conversion_from_previous_pct: number | null; dropped_from_previous: number | null }[];
+  by_status: { status: string; count: number; pct_of_total: number; is_open: boolean; avg_age_days?: number; oldest_age_days?: number }[];
+  timing: { step: string; label: string; median_days: number | null }[];
+  biggest_bottleneck: { stage: string; label: string; dropped: number; conversion_pct: number } | null;
+  total_count: number;
+}
+
+/** Whole-history sample pipeline by stage. An empty body = unbounded window. */
+export async function sampleFunnel(cfg: CruvaConfig, body: Record<string, unknown> = {}): Promise<SampleFunnel> {
+  const res = await post<{ data: SampleFunnel }>(cfg, "/affiliate/samples/funnel", body);
+  return requireKeys(res.data, ["funnel", "by_status", "total_count"], "POST /affiliate/samples/funnel") as SampleFunnel;
+}
+
+/** Sample requests. Statuses come back human-readable ("To Review", "Approved"…), not slugs. */
+export async function sampleRequests(cfg: CruvaConfig, filters: Record<string, unknown> = {}, opts: { cap?: number } = {}): Promise<Record<string, unknown>[]> {
+  const rows = await pageAll<Record<string, unknown>>(cfg, "/affiliate/samples/list", filters, (j) => j.data?.results, { pageSize: 200, cap: opts.cap ?? 5000 });
+  requireRowKeys(rows, ["apply_id", "handle"], "/affiliate/samples/list row");
+  return rows;
+}

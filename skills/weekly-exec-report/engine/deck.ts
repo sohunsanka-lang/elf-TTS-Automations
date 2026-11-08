@@ -1,0 +1,246 @@
+#!/usr/bin/env bun
+/**
+ * /weekly-exec-report deck renderer: the same facts the Slack thread is built
+ * from, as a slide deck and PDF. Never posts anything.
+ *
+ *   bun skills/weekly-exec-report/engine/deck.ts --client <slug> | --config <path>  [--end YYYY-MM-DD | --dir <folder>] [--pdf] [--final]
+ *
+ * Reads facts.json, trending.json, insights.json from data/weekly-exec-report/<end>/
+ * (or from --dir, which is also where the outputs go: the cloud routine uses /tmp/<client>).
+ * Writes deck.html, deck.pdf (with --pdf) and headline.txt (the Slack root message).
+ *
+ * Agent-written text (insights.json) fills the lead sentences and takeaways. Until it
+ * exists the deck carries a visible [[AGENT: ...]] slot and --final refuses to finish.
+ * Numbers are never invented here: every figure comes from facts.json.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { extname, resolve } from "node:path";
+import { configPathFromArgs, loadReportConfig, type ReportConfig } from "./config.ts";
+import { renderDeck } from "./lib/report-kit/kit/deck.ts";
+import { printPdf } from "./lib/report-kit/kit/pdf.ts";
+import { assertDeckFits } from "./lib/report-kit/kit/render-probe.ts";
+import deck, { type WeeklyExecData } from "./lib/report-kit/decks/weekly-exec-deck.ts";
+import { int, md, monthName, pct, retentionRead, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
+import type { Facts } from "./weekly-exec-report.ts";
+import type { PatternBlock } from "./lib/cruva/patterns.ts";
+
+const ROOT = resolve(import.meta.dir, "../../..");
+
+/** Cruva-sourced display text is clipped to the slide cap with an ellipsis. Agent text is never clipped: a cap breach is an error. */
+const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 3).trimEnd() + "...");
+const at = (h: string) => (!h ? "Handle unavailable" : h.startsWith("@") ? h : `@${h}`);
+const sentences = (t: string | string[] | undefined): string[] =>
+  t == null ? [] : (Array.isArray(t) ? t : t.split(/(?<=[.!?])\s+/)).map((x) => x.trim()).filter(Boolean);
+
+/** Compact money for a KPI tile: $412K, $1.2M, $118. */
+export function moneyShort(n: number): string {
+  const a = Math.abs(n);
+  if (a >= 1e6) return "$" + (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M";
+  if (a >= 1e3) return "$" + (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return "$" + Math.round(n);
+}
+export function countShort(n: number): string {
+  const a = Math.abs(n);
+  if (a >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (a >= 1e4) return Math.round(n / 1e3) + "K";
+  return Math.round(n).toLocaleString("en-US");
+}
+const chg = (a: number, b: number) => (b ? ((a - b) / b) * 100 : null);
+
+export interface DeckInputs {
+  config: ReportConfig;
+  facts: Facts;
+  trending: Trending | null;
+  insights: Insights | null;
+}
+
+/** Map the engine's model onto the kit's weekly-exec-deck shape. `slots` collects open agent placeholders. */
+export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecData {
+  const { facts: f, trending, insights: ins, config: rc } = inp;
+  const s = f.statsW, p = f.statsP;
+  const slot = (what: string) => {
+    const t = `[[AGENT: ${what}]]`;
+    slots.push(t);
+    return t;
+  };
+
+  const gpvW = s.affiliate_videos_posted.total_count ? s.affiliate_gmv.total_count / s.affiliate_videos_posted.total_count : 0;
+  const gpvP = p.affiliate_videos_posted.total_count ? p.affiliate_gmv.total_count / p.affiliate_videos_posted.total_count : 0;
+  const stat = (label: string, k: keyof Facts["statsW"], fmt: (n: number) => string, note?: string) => ({ label, value: fmt(s[k].total_count), delta: s[k].percent_change, note });
+
+  const kpis: WeeklyExecData["kpis"] = [
+    stat("Shop GMV", "total_gmv", moneyShort, "all channels"),
+    stat("Affiliate GMV", "affiliate_gmv", moneyShort),
+    stat("Units sold", "total_units_sold", countShort),
+    stat("Video views", "video_views", countShort),
+    { label: "GMV per video", value: "$" + gpvW.toFixed(gpvW < 100 ? 2 : 0), delta: chg(gpvW, gpvP), note: "affiliate videos posted" },
+    stat("Active creators", "distinct_creators", countShort, "posted this week"),
+    stat("First-time posters", "first_time_posters", countShort),
+    stat("Samples shipped", "samples_shipped", countShort),
+  ];
+
+  const aff = s.affiliate_gmv.percent_change;
+  const verdict = `Affiliate GMV ${moneyShort(s.affiliate_gmv.total_count)}, ${signed(aff)} on the prior week, from ${int(s.distinct_creators.total_count)} active creators (${signed(s.distinct_creators.percent_change)}).`;
+
+  const rw = f.retentionW;
+  const read = retentionRead(f.settled);
+  const dir = read.startsWith("improving") ? "improving" : read.startsWith("declining") ? "declining" : read.startsWith("mixed") ? "mixed" : null;
+
+  const d = f.ads.detail;
+  const roas = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "n/a" : `${x.toFixed(1)}x`);
+  const ads: WeeklyExecData["ads"] = d
+    ? {
+        kpis: [
+          { label: "Ad spend", value: moneyShort(d.totalsW.ad_spend), delta: null, note: `prior ${moneyShort(d.totalsW.prev.ad_spend)}` },
+          { label: "Ad revenue", value: moneyShort(d.totalsW.ad_revenue), delta: chg(d.totalsW.ad_revenue, d.totalsW.prev.ad_revenue) },
+          { label: "ROAS", value: roas(d.totalsW.ad_roi), delta: chg(d.totalsW.ad_roi, d.totalsW.prev.ad_roi) },
+          { label: "Orders, listed campaigns", value: countShort(d.listedOrdersW), delta: chg(d.listedOrdersW, d.listedOrdersP) },
+        ],
+        campaigns: d.lines.slice(0, 8).map((c) => ({ name: clip(shortName(c.name), 40), spend: c.spend, revenue: c.revenue, roi: c.roi, orders: c.orders })),
+      }
+    : null;
+
+  const fromAds = d?.topBySpend ? [...d.topBySpend, ...(d.topByRoi ?? [])] : null;
+  // both paths are the last 30 days (the creatives export window), never "this week"
+  const creativesTitle = fromAds ? "Top ad creatives, last 30 days" : "Top creatives by GMV, last 30 days";
+  const creativesSub = fromAds ? "Ranked by ad spend and ROI" : "Videos posted in the last 30 days, ranked by GMV to date (no ad export this run)";
+  const creatives: WeeklyExecData["creatives"] = fromAds
+    ? fromAds.slice(0, 6).map((c) => ({ handle: clip(at(c.handle), 28), figs: clip(`${usd(c.spend)} spend · ${roas(c.roi)} ROI · ${int(c.orders)} orders`, 70), hook: clip(c.hook ?? c.product, 120), url: c.url || null }))
+    : [...f.topCreativesL30, ...f.topEfficientL30].slice(0, 6).map((c) => ({ handle: clip(at(c.handle), 28), figs: clip(`${usd(c.gmv)} GMV · ${int(c.views)} views`, 70), hook: clip(c.hook ?? c.product, 120), url: c.url || null }));
+
+  const trendingLines: string[] = [];
+  if (trending) {
+    for (const x of trending.products.filter((y) => !y.isOwn).slice(0, 3)) trendingLines.push(clip(`${x.brand}: ${shortName(x.name)}, ${usd(x.gmv)}`, 160));
+    for (const v of (trending.competitorVideos ?? []).slice(0, 2)) trendingLines.push(clip(`${v.brand} ${at(v.handle)}${v.views != null ? `, ${int(v.views)} views` : ""}${v.hook ? `. Hook: ${v.hook}` : ""}`, 160));
+  } else trendingLines.push(slot("trending.json missing: run SKILL.md Step 3"));
+  // an explicit "unavailable" note (written by the routine when the marketplace pull fails) is shown as is; it is a known gap, not an open slot
+  const unavailable = trending?.note?.startsWith("Trending: marketplace data unavailable") ? trending.note : null;
+  if (!trendingLines.length) trendingLines.push(unavailable ? clip(unavailable, 160) : "No marketplace results returned this run.");
+
+  const working = (b: PatternBlock | null, lead: string | undefined, kind: string): WeeklyExecData["workingAds"] => {
+    if (!b || !b.enough) return null;
+    const traits = winningTraits(b).map((t) => ({
+      label: clip(t.label, 40),
+      value: t.kind === "attr" ? clip(`${t.value} (${pct(t.win! * 100)} of top)`, 40) : t.kind === "flag" ? `${pct(t.win! * 100)} of top performers` : `${t.sec}s at the median`,
+    }));
+    return {
+      coverage: `Top half of ${b.analysed} analysed ${kind} (of ${b.total}).`,
+      lead: lead ?? slot(`${kind}: one or two sentences on what is working and what to brief next`),
+      traits: traits.length ? traits : [{ label: "Style", value: "No single trait stands out" }],
+      hooks: b.hooks.slice(0, 3).map((h) => clip(`"${h.hook}" ${at(h.handle)}, ${h.score}/10`, 150)),
+      points: b.points.slice(0, 3).map((x) => clip(`${x.point} (${at(x.handle)}, ${x.score}/10)`, 150)),
+    };
+  };
+
+  // no .slice here: a passage over the slide cap must fail the build, not lose a conclusion quietly
+  const hookClusters = sentences(ins?.hookClusters);
+  const takeaways = sentences(ins?.takeaways);
+
+  return {
+    brand: rc.brand,
+    period: span(f.W),
+    compare: span(f.P),
+    verdict,
+    kpis,
+    // the shop performance score has no tile of its own (the grid holds eight); it is stated under the tiles, with its gap when Cruva returns none
+    read: f.sps == null ? "Shop performance score: unavailable this run." : `Shop performance score ${f.sps.toFixed(1)}/5${f.sps < 3.5 ? ", below the 3.5 floor at which TikTok restricts messaging creators" : ""}.`,
+    topCreators: f.topCreatorsW.slice(0, 10).map((c) => ({ handle: clip(at(c.handle), 40), gmv: c.gmv, videos: c.videos })),
+    retention: {
+      label: dir === "improving" ? "Newer creator cohorts are posting again more" : dir === "declining" ? "Newer creator cohorts are posting again less" : dir === "mixed" ? "Cohort retention is mixed" : "Creator retention this week",
+      weeks: f.weeks.map((w) => ({ week: w.week.from.slice(5).replace("-", "/"), active: w.active, fresh: w.new, gmv: w.affiliateGmv })),
+      window: [
+        { label: "Active", value: int(rw.active) },
+        { label: "New", value: int(rw.new) },
+        { label: "Returning", value: int(rw.returning) },
+        { label: "Retained from last week", value: int(rw.retained) },
+        { label: "Reactivated", value: int(rw.reactivated) },
+        { label: "Churned", value: int(rw.churned) },
+      ],
+    },
+    cohorts: f.settled.slice(-6).map((c) => ({ cohort: monthName(c.cohort), size: c.size, posted: `${pct(c.posted[1])} / ${pct(c.posted[2])}`, earned: `${pct(c.earned[1])} / ${pct(c.earned[2])}` })),
+    bottleneck: f.funnel.biggest_bottleneck ? clip(`Biggest sample drop-off: ${f.funnel.biggest_bottleneck.label}, ${pct(f.funnel.biggest_bottleneck.conversion_pct)} convert.`, 160) : undefined,
+    ads,
+    creativesTitle,
+    creativesSub,
+    creatives,
+    hookClusters: hookClusters.length ? hookClusters : [slot("hook clusters across the creatives shown")],
+    newIn: f.newInW.slice(0, 6).map((c) => ({ handle: clip(at(c.handle), 40), gmv: c.gmv })),
+    trending: trendingLines.slice(0, 5),
+    workingAds: working(f.working.ads, ins?.workingAds, "ad creatives"),
+    workingAffiliates: working(f.working.affiliates, ins?.workingAffiliates, "affiliate videos"),
+    takeaways: takeaways.length ? takeaways : [slot("3-4 takeaways: what moved most, one budget increase, one cut or review, one retention fact")],
+  };
+}
+
+const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml" };
+/** The client's logo as an inline data URI (the deck is one self-contained file), or undefined when none is configured. */
+export function logoFromConfig(rc: ReportConfig, root = ROOT): string | undefined {
+  if (!rc.logo) return undefined;
+  const file = resolve(root, rc.logo);
+  const mime = MIME[extname(file).toLowerCase()];
+  if (!mime) throw new Error(`logo ${rc.logo}: use a png, jpg or svg`);
+  if (!existsSync(file)) throw new Error(`logo not found: ${file}`);
+  return `data:${mime};base64,${readFileSync(file).toString("base64")}`;
+}
+
+/** The Slack root message that carries the PDF. No em-dashes, under 600 characters. */
+export function headlineText(f: Facts, data: WeeklyExecData, rc: ReportConfig): string {
+  const s = f.statsW;
+  const lines = [
+    `*${rc.brand_short} TikTok Shop weekly report, week of ${data.period}, ${f.W.to.slice(0, 4)}*`,
+    data.verdict,
+    `- Shop GMV ${usd(s.total_gmv.total_count)} (${signed(s.total_gmv.percent_change)})`,
+    `- Active creators ${int(s.distinct_creators.total_count)} (${signed(s.distinct_creators.percent_change)})`,
+    ...(f.ads.detail ? [`- Ad ROAS ${f.ads.detail.totalsW.ad_roi == null ? "n/a" : f.ads.detail.totalsW.ad_roi.toFixed(2) + "x"}`] : []),
+    `Full deck attached.`,
+  ];
+  return lines.join("\n");
+}
+
+if (import.meta.main) {
+  const argv = process.argv.slice(2);
+  const arg = (k: string) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1] : undefined);
+  const rc = loadReportConfig(configPathFromArgs(argv), ROOT);
+  const dirArg = arg("dir");
+  const end = arg("end");
+  const base = argv.includes("--client") ? `clients/${arg("client")}/` : "";
+  const dataDir = dirArg ? resolve(dirArg) : resolve(ROOT, `${base}data/weekly-exec-report/${end ?? ""}`);
+  if (!dirArg && !end) throw new Error("pass --end YYYY-MM-DD or --dir <folder with facts.json>");
+  const read = <T>(file: string): T | null => (existsSync(resolve(dataDir, file)) ? (JSON.parse(readFileSync(resolve(dataDir, file), "utf8")) as T) : null);
+  const facts = read<Facts>("facts.json");
+  if (!facts) throw new Error(`no facts.json in ${dataDir}; run weekly-exec-report.ts (or compute.py) first`);
+  const outDir = dirArg ? dataDir : resolve(ROOT, `${base}deliverables/weekly-exec-report-${facts.W.to}`);
+  mkdirSync(outDir, { recursive: true });
+
+  const slots: string[] = [];
+  const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json") }, slots);
+  const dataUri = logoFromConfig(rc);
+  const { html, slides } = renderDeck(deck, data, {
+    brand: { accent: rc.brand_color, accent2: rc.brand_color_deep ?? rc.brand_color },
+    logo: dataUri ? { dataUri, height: 22 } : undefined,
+    brandName: rc.brand,
+    theme: rc.deck_theme ?? "house",
+  });
+  writeFileSync(resolve(outDir, "deck.html"), html);
+  const headline = headlineText(facts, data, rc);
+  writeFileSync(resolve(outDir, "headline.txt"), headline);
+  // an open marker can come from a slot() or from text the agent wrote into insights.json
+  const markers = (html.match(/\[\[AGENT/g) ?? []).length;
+  const open = Math.max(slots.length, markers);
+  if (argv.includes("--final")) {
+    if (open) {
+      console.error(`--final: ${open} [[AGENT: …]] marker(s) still open. Fill trending.json / insights.json first.`);
+      process.exit(1);
+    }
+    if (!assertDeckFits(html, "weekly-exec-deck", slides)) {
+      console.error("--final: no Chrome found to measure the slides, so the fit cannot be proven. Install Chromium (bunx playwright install chromium).");
+      process.exit(1);
+    }
+  }
+  let pdfNote = "";
+  if (argv.includes("--pdf")) {
+    const r = printPdf(html, resolve(outDir, "deck.pdf"), { expectPages: slides });
+    pdfNote = `, deck.pdf (${r.pages} pages, ${r.kb} KB)`;
+  }
+  console.log(`${slides} slides → ${outDir}/deck.html${pdfNote}, headline.txt${open ? `  DRAFT: ${open} agent slot(s) open` : ""}`);
+}

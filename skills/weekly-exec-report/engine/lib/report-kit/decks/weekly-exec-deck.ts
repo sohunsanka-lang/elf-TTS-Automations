@@ -1,0 +1,238 @@
+/**
+ * weekly-exec-deck: the weekly TikTok Shop executive report as a slide deck.
+ *
+ * Generic across clients: the adapter in a client repo maps its engine model
+ * onto this shape. Exec framing rule: the What's Working slides state only
+ * positive traits, never a comparison against weaker videos.
+ */
+import type { Deck, SlideSpec } from "../kit/deck.ts";
+import { money, compact } from "../kit/format.ts";
+import { bulletList, capText, columns, creativeCards, heading, kpiGrid, ranked, simpleTable, traitChips, trend } from "../kit/deck/slides.ts";
+import { esc } from "../kit/house-skin/index.ts";
+
+const KPI = { label: "string", value: "string", delta: "number?", note: "string?", goodWhen: "string?" };
+const WORKING = {
+  "?": "optional",
+  coverage: "string",
+  lead: "string?",
+  traits: [{ label: "string", value: "string" }],
+  hooks: ["string"],
+  points: ["string"],
+};
+
+export interface WeeklyExecData {
+  brand: string;
+  period: string;
+  compare: string;
+  verdict: string;
+  kpis: Array<{ label: string; value: string; delta: number | null; note?: string; goodWhen?: "up" | "down" }>;
+  read?: string;
+  topCreators: Array<{ handle: string; gmv: number; videos: number }>;
+  retention: {
+    label: string;
+    weeks: Array<{ week: string; active: number; fresh: number; gmv: number }>;
+    window: Array<{ label: string; value: string }>;
+  };
+  cohorts: Array<{ cohort: string; size: number; posted: string; earned: string }>;
+  bottleneck?: string;
+  ads?: { kpis: WeeklyExecData["kpis"]; campaigns: Array<{ name: string; spend: number; revenue: number; roi: number; orders: number }> } | null;
+  /** The slide says which window and which ranking the cards show; the adapter knows, the kit does not. */
+  creativesTitle: string;
+  creativesSub: string;
+  creatives: Array<{ handle: string; figs: string; hook: string; url: string | null }>;
+  hookClusters: string[];
+  newIn: Array<{ handle: string; gmv: number }>;
+  trending: string[];
+  workingAds?: { coverage: string; lead?: string; traits: Array<{ label: string; value: string }>; hooks: string[]; points: string[] } | null;
+  workingAffiliates?: { coverage: string; lead?: string; traits: Array<{ label: string; value: string }>; hooks: string[]; points: string[] } | null;
+  takeaways: string[];
+}
+
+const workingBody = (w: NonNullable<WeeklyExecData["workingAds"]>, where: string): string =>
+  (w.lead ? `<div class="card summary" data-slot="lead">${esc(capText(`${where}.lead`, w.lead, 260))}</div>` : "") + traitChips(w.traits, `${where}.traits`) + columns("two", heading("Hooks that land") + bulletList(w.hooks, `${where}.hooks`, 3, 150), heading("Selling points") + bulletList(w.points, `${where}.points`, 3, 150)) +
+  `<p class="legend">${esc(capText(`${where}.coverage`, w.coverage, 140))}</p>`;
+
+const deck: Deck<WeeklyExecData> = {
+  name: "weekly-exec-deck",
+  description: "Weekly TikTok Shop executive report: verdict, program KPIs, creators, retention, ads, creatives, what is working, takeaways. 11 slides (10 with no ads).",
+  skin: "B",
+  shape: {
+    brand: "string",
+    period: "string",
+    compare: "string",
+    verdict: "string",
+    kpis: [KPI],
+    read: "string?",
+    topCreators: [{ handle: "string", gmv: "number", videos: "number" }],
+    retention: { label: "string", weeks: [{ week: "string", active: "number", fresh: "number", gmv: "number" }], window: [{ label: "string", value: "string" }] },
+    cohorts: [{ cohort: "string", size: "number", posted: "string", earned: "string" }],
+    bottleneck: "string?",
+    ads: { "?": "optional", kpis: [KPI], campaigns: [{ name: "string", spend: "number", revenue: "number", roi: "number", orders: "number" }] },
+    creativesTitle: "string",
+    creativesSub: "string",
+    creatives: [{ handle: "string", figs: "string", hook: "string", url: "string?" }],
+    hookClusters: ["string"],
+    newIn: [{ handle: "string", gmv: "number" }],
+    trending: ["string"],
+    workingAds: WORKING,
+    workingAffiliates: WORKING,
+    takeaways: ["string"],
+  },
+  example: {
+    brand: "Example Brand",
+    period: "Sep 21 to Sep 27",
+    compare: "Sep 14 to Sep 20",
+    verdict: "Affiliate GMV grew 12% on more creators posting, and ad ROI held above 3x.",
+    kpis: [
+      { label: "Total GMV", value: "$412K", delta: 8.2, note: "all channels" },
+      { label: "Affiliate GMV", value: "$301K", delta: 12.1 },
+      { label: "Units sold", value: "9,840", delta: 6.4 },
+      { label: "Video views", value: "18.2M", delta: 3.1 },
+      { label: "GMV per video", value: "$118", delta: 4.0 },
+      { label: "Creators posting", value: "1,142", delta: 9.0 },
+      { label: "First-time posters", value: "216", delta: 14.5 },
+      { label: "Samples shipped", value: "1,380", delta: -2.0, goodWhen: "up" },
+    ],
+    read: "More creators are posting and each video earns slightly more.",
+    topCreators: [
+      { handle: "@creator_one", gmv: 21400, videos: 9 },
+      { handle: "@creator_two", gmv: 17250, videos: 6 },
+      { handle: "@creator_three", gmv: 12800, videos: 11 },
+    ],
+    retention: {
+      label: "Retention is improving: more creators came back than left.",
+      weeks: [
+        { week: "Aug 3", active: 920, fresh: 180, gmv: 210000 },
+        { week: "Aug 10", active: 980, fresh: 190, gmv: 232000 },
+        { week: "Aug 17", active: 1010, fresh: 175, gmv: 244000 },
+        { week: "Aug 24", active: 1040, fresh: 201, gmv: 251000 },
+      ],
+      window: [
+        { label: "Active", value: "1,142" },
+        { label: "New", value: "216" },
+        { label: "Returning", value: "926" },
+        { label: "Retained", value: "804" },
+        { label: "Reactivated", value: "122" },
+        { label: "Churned", value: "190" },
+      ],
+    },
+    cohorts: [
+      { cohort: "Jun", size: 240, posted: "61% / 44%", earned: "38% / 27%" },
+      { cohort: "Jul", size: 268, posted: "64% / 47%", earned: "41% / 29%" },
+    ],
+    bottleneck: "Biggest sample bottleneck: content pending after delivery.",
+    ads: {
+      kpis: [
+        { label: "Ad spend", value: "$31.2K", delta: 5.0, goodWhen: "down" },
+        { label: "Ad revenue", value: "$104K", delta: 9.0 },
+        { label: "ROI", value: "3.3x", delta: 3.8 },
+        { label: "Orders", value: "2,310", delta: 7.2 },
+      ],
+      campaigns: [
+        { name: "Hero product", spend: 18200, revenue: 62400, roi: 3.4, orders: 1400 },
+        { name: "Bundle push", spend: 9100, revenue: 27300, roi: 3.0, orders: 640 },
+      ],
+    },
+    creativesTitle: "Top creatives, last 30 days",
+    creativesSub: "Ranked by ad spend and ROI",
+    creatives: [
+      { handle: "@creator_one", figs: "$4,120 spend · 3.9x ROI · 210 orders", hook: "Before and after in the first two seconds", url: "https://www.tiktok.com/@creator_one/video/1" },
+      { handle: "@creator_two", figs: "$3,380 spend · 3.4x ROI · 160 orders", hook: "Creator shows the product in use at once", url: null },
+    ],
+    hookClusters: ["Result shown before any talking", "Direct question to the viewer"],
+    newIn: [
+      { handle: "@new_one", gmv: 5200 },
+      { handle: "@new_two", gmv: 3900 },
+    ],
+    trending: ["Category product A is climbing on TikTok Shop", "Competitor video on routine format drew 1.2M views"],
+    workingAds: {
+      coverage: "Based on 40 of 52 analysed ad creatives.",
+      lead: "Lead with the result and show the product in the first three seconds.",
+      traits: [
+        { label: "Product in first 3s", value: "Yes" },
+        { label: "Face on screen", value: "Yes" },
+      ],
+      hooks: ["Result first, explanation after"],
+      points: ["Visible texture change"],
+    },
+    workingAffiliates: null,
+    takeaways: ["Keep scaling the two creators above $15K", "Brief new posters on result-first hooks", "Hold ad budget; ROI is above target"],
+  },
+  label: () => "Weekly executive report",
+  slides(d): SlideSpec[] {
+    const out: SlideSpec[] = [];
+    out.push({
+      cls: "cover",
+      eyebrow: "Weekly executive report",
+      title: d.brand,
+      body: `<div class="sl-eyebrow">Weekly executive report</div><h1>${esc(capText("brand", d.brand, 40))} TikTok Shop</h1><div class="cv-period">${esc(d.period)} &nbsp;&middot;&nbsp; vs ${esc(d.compare)}</div><div class="cv-verdict" data-slot="verdict">${esc(capText("verdict", d.verdict, 200))}</div>`,
+    });
+    out.push({ eyebrow: "Program performance", title: "Where the week landed", sub: `${d.period} vs ${d.compare}`, body: kpiGrid(d.kpis) + (d.read ? `<p class="legend">${esc(capText("read", d.read, 160))}</p>` : "") });
+    out.push({
+      eyebrow: "Creators",
+      title: "Top creators by GMV",
+      sub: `Posts from ${d.period}, GMV to date`,
+      body: ranked(d.topCreators.map((c) => ({ label: c.handle, value: c.gmv, display: `${money(c.gmv)} · ${c.videos} videos` }))),
+    });
+    out.push({
+      eyebrow: "Retention",
+      title: capText("retention.label", d.retention.label, 80),
+      sub: "Active creators and GMV, last 8 weeks",
+      body: columns(
+        "wide-left",
+        trend(d.retention.weeks.map((w) => ({ label: w.week, bar: w.active, line: w.gmv })), { barLabel: "Active creators", lineLabel: "Affiliate GMV", fmtLine: (n) => "$" + compact(n) }),
+        heading("This week") + simpleTable(["Group", "Creators"], d.retention.window.map((w) => [w.label, w.value]), { maxRows: 6, where: "retention.window" }),
+      ),
+    });
+    out.push({
+      eyebrow: "Retention",
+      title: "Do new creators keep posting and earning?",
+      sub: "Share posting again and earning again. Earned = sales to date on that month's posts",
+      body: simpleTable(["Cohort", "Creators", "Posted again (m1 / m2)", "Earned again (m1 / m2)"], d.cohorts.map((c) => [c.cohort, compact(c.size), c.posted, c.earned]), { maxRows: 8, where: "cohorts" }) + (d.bottleneck ? `<p class="legend">${esc(capText("bottleneck", d.bottleneck, 160))}</p>` : ""),
+    });
+    if (d.ads) {
+      out.push({
+        eyebrow: "Paid",
+        title: "GMV Max",
+        sub: `${d.period}. Spend, revenue and ROAS are shop totals; the table lists campaigns only`,
+        body: kpiGrid(d.ads.kpis.slice(0, 4), "ads.kpis") + simpleTable(["Campaign", "Spend", "Revenue", "ROI", "Orders"], d.ads.campaigns.map((c) => [c.name, money(c.spend), money(c.revenue), c.roi.toFixed(1) + "x", compact(c.orders)]), { maxRows: 8, where: "ads.campaigns" }),
+      });
+    }
+    out.push({
+      eyebrow: "Creatives",
+      title: capText("creativesTitle", d.creativesTitle, 70),
+      sub: capText("creativesSub", d.creativesSub, 90),
+      body: creativeCards(d.creatives) + (d.hookClusters.length ? bulletList(d.hookClusters, "hookClusters", 3, 150) : ""),
+    });
+    out.push({
+      eyebrow: "Momentum",
+      title: "New this week and trending",
+      body: columns("two", heading("Top videos posted this week") + simpleTable(["Creator", "GMV to date"], d.newIn.map((n) => [n.handle, money(n.gmv)]), { maxRows: 6, where: "newIn" }), heading("Trending in the category") + bulletList(d.trending, "trending", 5, 160)),
+    });
+    if (d.workingAds) out.push({ eyebrow: "What is working", title: "Ads: the winning pattern", body: workingBody(d.workingAds, "workingAds") });
+    if (d.workingAffiliates) out.push({ eyebrow: "What is working", title: "Affiliates: the winning pattern", body: workingBody(d.workingAffiliates, "workingAffiliates") });
+    out.push({ eyebrow: "Takeaways", title: "What to do next week", body: bulletList(d.takeaways, "takeaways", 5, 200) });
+    return out;
+  },
+};
+/** Every list at its cap and every passage near its length cap: the worst weekly report the slides must still hold. */
+const nth = <A>(n: number, f: (i: number) => A): A[] => Array.from({ length: n }, (_, i) => f(i));
+const near = (n: number): string => ("A passage that uses most of the room it is given on its slide, " as string).repeat(4).slice(0, n - 1).trimEnd() + ".";
+const ex = deck.example;
+deck.stress = {
+  ...ex,
+  kpis: nth(8, (i) => ({ label: `Metric number ${i + 1}`, value: "$1,234K", delta: i % 2 ? -3.5 : 4.2, note: "a note near its cap of chars" })),
+  read: near(160),
+  topCreators: nth(10, (i) => ({ handle: `@creator_with_a_long_handle_${i + 1}`, gmv: 20000 - i * 1500, videos: 3 + i })),
+  cohorts: nth(8, (i) => ({ cohort: `Month ${i + 1}`, size: 900 + i, posted: "61% / 44%", earned: "38% / 27%" })),
+  bottleneck: near(160),
+  ads: { kpis: ex.ads!.kpis, campaigns: nth(8, (i) => ({ name: `Campaign name that runs fairly long ${i + 1}`, spend: 9000 - i * 500, revenue: 30000 - i * 1000, roi: 3.1, orders: 600 - i * 10 })) },
+  creatives: nth(6, (i) => ({ handle: `@creator_handle_${i + 1}`, figs: "$4,120 spend · 3.9x ROI · 210 orders and more", hook: near(120), url: "https://www.tiktok.com/@creator/video/1" })),
+  hookClusters: [near(140), near(140), near(140)],
+  newIn: nth(6, (i) => ({ handle: `@new_creator_${i + 1}`, gmv: 5200 - i * 300 })),
+  trending: nth(5, () => near(160)),
+  workingAds: { coverage: near(140), lead: near(260), traits: nth(6, (i) => ({ label: `Trait label ${i + 1}`, value: "A value near forty chars wide ok" })), hooks: nth(3, () => near(150)), points: nth(3, () => near(150)) },
+  workingAffiliates: { coverage: near(140), lead: near(260), traits: nth(6, (i) => ({ label: `Trait label ${i + 1}`, value: "A value near forty chars wide ok" })), hooks: nth(3, () => near(150)), points: nth(3, () => near(150)) },
+  takeaways: nth(5, () => near(200)),
+};
+export default deck;

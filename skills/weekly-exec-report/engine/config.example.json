@@ -1,0 +1,19 @@
+{
+  "_comment": "Copy to clients/<client>/configs/weekly-exec-report.json and fill every field. Nothing in the engines, the deck or the routine names a client; this file is the only place it lives.",
+  "brand": "Example Brand",
+  "brand_short": "EB",
+  "cruva_shop_id": "[FILL: Cruva internal shop id from list_shops, not the TikTok shop code]",
+  "tiktok_brand_id": "[FILL: the brand's id on the Cruva marketplace tools (brand_id on search_marketplace_products rows)]",
+  "trending_query": "[FILL: marketplace text search for the category, e.g. face towel]",
+  "trending_kind": "[FILL: what a real competitor product is, in words, e.g. disposable face towels]",
+  "recipient": "Optional. Name, title: prints a 'For ...' line on the thread. Remove the key for none.",
+  "brand_color": "#003A66",
+  "brand_color_deep": "#00294A",
+  "logo": "clients/<client>/brand/logo.png",
+  "slack_channel": "[FILL: Slack channel id, C...]",
+  "fallback_dm": "[FILL: Slack user id for failure notes, U...]",
+  "timezone": "America/Los_Angeles",
+  "storage": { "supabase_url_env": "SUPABASE_URL", "key_env": "SUPABASE_SERVICE_ROLE_KEY", "bucket": "weekly-reports" },
+  "deck_theme": "house",
+  "budget_sentinel": false
+}

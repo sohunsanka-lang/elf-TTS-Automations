@@ -1,0 +1,91 @@
+# Copy to <client-repo>/.github/workflows/sample-approval.yml and replace every <client> with the
+# client folder name (clients/<client>/). The engine must live at skills/sample-approval/engine/ in
+# that repo. No model in the loop: a run costs zero tokens.
+#
+# Writes need BOTH "apply": true in clients/<client>/configs/sample-approval.json AND --apply.
+# Scheduled runs always pass --apply, so the committed config is the on/off switch.
+#
+# Secrets: CRUVA_API_KEY (required), SLACK_WEBHOOK_URL (optional; the webhook picks the channel;
+# only scheduled runs post unless a manual run ticks post_slack).
+name: sample-approval
+
+on:
+  schedule:
+    # 9am America/Los_Angeles, Tue + Thu. Cron is UTC only, so one entry per DST state; the gate
+    # step lets exactly one through each day (keyed on which cron fired, so a late run isn't dropped).
+    # Another timezone: change both crons AND the offsets in the gate step.
+    - cron: "0 16 * * 2,4" # 9am PDT
+    - cron: "0 17 * * 2,4" # 9am PST
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run never writes; apply writes only if the config says apply:true"
+        type: choice
+        options: [dry-run, apply]
+        default: dry-run
+      post_slack:
+        description: "post the count to the Slack webhook (scheduled runs always post)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # commit the run report
+
+concurrency:
+  group: sample-approval
+  cancel-in-progress: false # never cut a run off mid-write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: gate (one 9am Pacific run per day)
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          go=true
+          if [ "$EVENT" = "schedule" ]; then
+            off=$(TZ=America/Los_Angeles date +%z)
+            if [ "$CRON" = "0 16 * * 2,4" ] && [ "$off" != "-0700" ]; then go=false; fi
+            if [ "$CRON" = "0 17 * * 2,4" ] && [ "$off" != "-0800" ]; then go=false; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "event=$EVENT cron=$CRON offset=${off:-n/a} go=$go"
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
+      - uses: oven-sh/setup-bun@v2
+        if: steps.gate.outputs.go == 'true'
+        with:
+          bun-version: latest
+      - name: install engine deps
+        if: steps.gate.outputs.go == 'true'
+        working-directory: skills/sample-approval/engine
+        run: bun install --frozen-lockfile || bun install
+      - name: run
+        if: steps.gate.outputs.go == 'true'
+        env:
+          CRUVA_API_KEY: ${{ secrets.CRUVA_API_KEY }}
+          SLACK_WEBHOOK_URL: ${{ (github.event_name == 'schedule' || inputs.post_slack) && secrets.SLACK_WEBHOOK_URL || '' }}
+          APPLY_FLAG: ${{ (github.event_name == 'schedule' || inputs.mode == 'apply') && '--apply' || '' }}
+        run: bun skills/sample-approval/engine/sample-approval.ts --config clients/<client>/configs/sample-approval.json $APPLY_FLAG
+      - name: keep the run record (gitignored deliverables) as an artifact
+        if: always() && steps.gate.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-approval-${{ github.run_id }}
+          path: clients/<client>/deliverables/sample-approval-*
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: commit the report (also on failure, so a -FAILED.md lands)
+        if: always() && steps.gate.outputs.go == 'true'
+        run: |
+          git add clients/<client>/reports/sample-approval-*.md
+          if git diff --cached --quiet; then echo "no report to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "sample-approval: <client> $(TZ=America/Los_Angeles date +%F)"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

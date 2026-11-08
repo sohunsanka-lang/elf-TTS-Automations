@@ -1,0 +1,88 @@
+/**
+ * The per-client config for /weekly-exec-report: everything that differs between clients lives here,
+ * so the engines, the deck and the routine prompt carry no client name, id or colour of their own.
+ *
+ * File: clients/<client>/configs/weekly-exec-report.json (see config.example.json). routine/compute.py
+ * reads the same file and applies the same required-field rule, so the two stay in step.
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+export interface ReportConfig {
+  /** Client-facing name, as it appears on the cover and in the footer. */
+  brand: string;
+  /** Short form for the headline and the thread title (e.g. "CSC"). */
+  brand_short: string;
+  /** Cruva's internal shop id (NOT the TikTok shop code). */
+  cruva_shop_id: string;
+  /** The brand's id on the Cruva marketplace tools; marks the client's own rows in the trending pull. */
+  tiktok_brand_id: string;
+  /** Marketplace text search the trending section runs (e.g. "face towel"). */
+  trending_query: string;
+  /** What the competitor products must be, in words, for the agent's video pull (e.g. "disposable face towels"). */
+  trending_kind: string;
+  /** Optional "For <recipient>" line on the thread. */
+  recipient?: string;
+  /** Brand accent, #RRGGBB. */
+  brand_color: string;
+  /** Darker partner of the accent; defaults to the accent. */
+  brand_color_deep?: string;
+  /** Logo path relative to the repo root (png, jpg, svg). Optional. */
+  logo?: string;
+  slack_channel: string;
+  /** Slack user id that gets failure notes, never the channel. */
+  fallback_dm: string;
+  timezone: string;
+  storage: { supabase_url_env: string; key_env: string; bucket: string };
+  /** Deck look: "house" (default, the original) or "brandbook" (giant caps, brand-colour cover, rounded cards). */
+  deck_theme?: "house" | "brandbook";
+  /** True when the shop's GMV Max budgets are placeholder sentinels: pacing and cap are then n/a. */
+  budget_sentinel: boolean;
+}
+
+const REQUIRED = [
+  "brand", "brand_short", "cruva_shop_id", "tiktok_brand_id", "trending_query", "trending_kind",
+  "brand_color", "slack_channel", "fallback_dm", "timezone", "storage", "budget_sentinel",
+] as const;
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Validate a parsed config. Throws a message naming the first bad field; an unfilled `[FILL…]` counts as missing. */
+export function parseReportConfig(raw: unknown, where = "weekly-exec-report.json"): ReportConfig {
+  if (!raw || typeof raw !== "object") throw new Error(`${where}: not a JSON object`);
+  const c = raw as Record<string, unknown>;
+  for (const k of REQUIRED) {
+    const v = c[k];
+    if (v === undefined || v === null || v === "") throw new Error(`${where}: required field "${k}" is missing`);
+    if (typeof v === "string" && /^\[FILL/i.test(v)) throw new Error(`${where}: "${k}" is still a placeholder (${v})`);
+  }
+  for (const k of ["brand_color", "brand_color_deep"] as const) {
+    const v = c[k];
+    if (v !== undefined && !(typeof v === "string" && HEX.test(v))) throw new Error(`${where}: "${k}" must be #RRGGBB, got ${JSON.stringify(v)}`);
+  }
+  const s = c.storage as Record<string, unknown>;
+  for (const k of ["supabase_url_env", "key_env", "bucket"]) {
+    if (typeof s?.[k] !== "string" || !s[k]) throw new Error(`${where}: storage.${k} is missing`);
+  }
+  if (c.deck_theme !== undefined && c.deck_theme !== "house" && c.deck_theme !== "brandbook") throw new Error(`${where}: "deck_theme" must be "house" or "brandbook", got ${JSON.stringify(c.deck_theme)}`);
+  if (typeof c.budget_sentinel !== "boolean") throw new Error(`${where}: "budget_sentinel" must be true or false`);
+  return c as unknown as ReportConfig;
+}
+
+/** Read and validate a config file. Relative paths resolve from the repo root. */
+export function loadReportConfig(path: string, root: string): ReportConfig {
+  const file = resolve(root, path);
+  if (!existsSync(file)) throw new Error(`config not found: ${file}`);
+  return parseReportConfig(JSON.parse(readFileSync(file, "utf8")), path);
+}
+
+/** `--config <path>` or `--client <slug>` from argv; the slug form points at clients/<slug>/configs/. */
+export function configPathFromArgs(argv: string[]): string {
+  const arg = (k: string) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1] : undefined);
+  const cfg = arg("config");
+  if (cfg) return cfg;
+  const client = arg("client");
+  if (client) return `clients/${client}/configs/weekly-exec-report.json`;
+  throw new Error("pass --config <path to weekly-exec-report.json> or --client <slug>");
+}

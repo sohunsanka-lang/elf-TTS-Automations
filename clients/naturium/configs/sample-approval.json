@@ -1,0 +1,12 @@
+{
+  "_comment": "/sample-approval for Naturium. Dry run only until the brand confirms its sample guardrails; the numbers are the library's first-deployment defaults, not Naturium's rules. Writes need \"apply\": true AND --apply.",
+  "brand": "Naturium",
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "timezone": "America/Los_Angeles",
+  "threshold_l30_gmv": 5000,
+  "_threshold_comment": "[VERIFY with Naturium: L30 GMV floor and cooldown]",
+  "cooldown_days": 183,
+  "max_approves_per_run": 50,
+  "exempt_handles": [],
+  "apply": false
+}

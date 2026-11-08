@@ -1,0 +1,89 @@
+/**
+ * Pure formatting helpers and the two agent-written file shapes, shared by the Slack-thread renderer
+ * (weekly-exec-report.ts) and the deck (deck.ts). No I/O and no Cruva calls, so the cloud deck path
+ * loads this without any REST code.
+ */
+import type { Win, CohortRow } from "./lib/cruva/retention.ts";
+import type { PatternBlock } from "./lib/cruva/patterns.ts";
+
+// ─── formatting ───────────────────────────────────────────────────────────── //
+
+export const usd = (n: number | null | undefined, cents = false) =>
+  n == null || !Number.isFinite(n) ? "unavailable" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+export const int = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "unavailable" : Math.round(n).toLocaleString("en-US"));
+export const pct = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "unavailable" : `${n.toFixed(1)}%`);
+export const signed = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "n/a" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`);
+export const md = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+export const span = (w: Win) => (w.from.slice(0, 7) === w.to.slice(0, 7) ? `${md(w.from)}-${Number(w.to.slice(8))}` : `${md(w.from)}-${md(w.to)}`);
+/** Listing titles run 200 characters; keep the part before the first comma, capped at 60. */
+export const shortName = (n: string) => {
+  const head = n.split(/,| - | \| /)[0]!.trim();
+  return head.length > 60 ? head.slice(0, 57).trimEnd() + "..." : head;
+};
+export const monthName = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
+/** isOwn marks the client's own rows in the marketplace pull (brand_id equals tiktok_brand_id in the config). */
+export interface Trending {
+  query: string;
+  window: Win;
+  products: { name: string; brand: string; gmv: number; units?: number; videos?: number; isOwn: boolean }[];
+  competitorVideos?: { brand: string; handle: string; gmv?: number; views?: number; hook?: string | null; url: string }[];
+  note?: string;
+}
+export interface Insights {
+  hookClusters?: string;
+  takeaways?: string;
+  /** One or two sentences each: what the winning pattern means for the next creator brief. */
+  workingAds?: string;
+  workingAffiliates?: string;
+}
+
+/** The retention direction sentence, shared by the Slack renderer and the deck. */
+export function retentionRead(settled: CohortRow[]): string {
+  return settled.length >= 2
+    ? settled.every((c, i) => i === 0 || ((c.posted[1] ?? 0) >= (settled[i - 1]!.posted[1] ?? 0)))
+      ? "improving: month+1 posting retention rose with each newer cohort"
+      : settled.every((c, i) => i === 0 || ((c.posted[1] ?? 0) <= (settled[i - 1]!.posted[1] ?? 0)))
+        ? "declining: month+1 posting retention fell with each newer cohort"
+        : "mixed: month+1 posting retention did not move in one direction across these cohorts"
+    : "not enough settled cohorts to call a direction";
+}
+
+
+// ─── what's working: the three winning traits ─────────────────────────────── //
+
+export const WINNING_TRAITS = 3;
+
+export interface WinningTrait {
+  kind: "attr" | "flag" | "screen";
+  label: string;
+  /** Categorical value ("demo"), for kind "attr" only. */
+  value?: string;
+  /** Share of top performers with the trait, 0..1; null for screen time, which is a median. */
+  win: number | null;
+  /** Median seconds the product is on screen among top performers, for kind "screen" only. */
+  sec?: number;
+}
+
+/**
+ * Exactly WINNING_TRAITS traits per block (fewer only when Cruva returned fewer), so the ads and
+ * affiliates slides always carry the same number of bubbles. Order: traits top performers show more
+ * often than the other analysed videos (by share of top performers, then by the gap; the product
+ * screen time, a median with no share, after them), then the traits most common among top performers.
+ * A trait no top performer has is never shown.
+ */
+export function winningTraits(b: PatternBlock): WinningTrait[] {
+  type C = WinningTrait & { lead: boolean; gap: number };
+  const shares: C[] = [
+    ...b.attrs.map((a): C => ({ kind: "attr", label: a.label, value: a.value, win: a.win, lead: a.win > a.other, gap: a.win - a.other })),
+    ...b.flags
+      .filter((x): x is { label: string; win: number; other: number | null } => x.win != null)
+      .map((x): C => ({ kind: "flag", label: x.label, win: x.win, lead: x.other == null || x.win > x.other, gap: x.win - (x.other ?? 0) })),
+  ]
+    .filter((c) => c.win! > 0)
+    .sort((a, b) => b.win! - a.win! || b.gap - a.gap || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
+  const ss = b.screenSec;
+  const screen: C[] = ss.win != null ? [{ kind: "screen", label: "Product on screen", win: null, sec: ss.win, lead: ss.other == null || ss.win > ss.other, gap: 0 }] : [];
+  const ordered = [...shares.filter((c) => c.lead), ...screen.filter((c) => c.lead), ...shares.filter((c) => !c.lead), ...screen.filter((c) => !c.lead)];
+  return ordered.slice(0, WINNING_TRAITS).map(({ lead: _l, gap: _g, ...t }) => t);
+}

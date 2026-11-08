@@ -1,0 +1,18 @@
+{
+  "_comment": "Naturium weekly exec deck. See skills/weekly-exec-report/SKILL.md. tiktok_brand_id from search_marketplace_brands('Naturium') on 2026-11-08.",
+  "brand": "Naturium",
+  "brand_short": "NAT",
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "tiktok_brand_id": "7494992975549794710",
+  "trending_query": "[FILL: marketplace text search for the category to watch, e.g. body wash]",
+  "trending_kind": "[FILL: what a real competitor product is, in words]",
+  "brand_color": "#FD8F7D",
+  "brand_color_deep": "#000000",
+  "logo": "clients/naturium/brand/logo.png",
+  "slack_channel": "[FILL: Slack channel id, C...]",
+  "fallback_dm": "[FILL: Slack user id for failure notes, U...]",
+  "timezone": "America/Los_Angeles",
+  "storage": { "supabase_url_env": "SUPABASE_URL", "key_env": "SUPABASE_SERVICE_ROLE_KEY", "bucket": "weekly-reports" },
+  "deck_theme": "house",
+  "budget_sentinel": false
+}

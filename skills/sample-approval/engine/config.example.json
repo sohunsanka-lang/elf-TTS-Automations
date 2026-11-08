@@ -1,0 +1,11 @@
+{
+  "_comment": "Per-client config for /sample-approval. Copy to clients/<client>/configs/sample-approval.json and fill every [VERIFY]. The rules come from the client (their sample guardrails); the numbers below are the first deployment's defaults, not universal truths. Writes need \"apply\": true AND the --apply flag.",
+  "brand": "[VERIFY: brand display name]",
+  "cruva_shop_id": "[VERIFY: Cruva INTERNAL 24-hex shop id, dashboard → shop → View Info]",
+  "timezone": "America/Los_Angeles",
+  "threshold_l30_gmv": 5000,
+  "cooldown_days": 183,
+  "max_approves_per_run": 50,
+  "exempt_handles": [],
+  "apply": false
+}

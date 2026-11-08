@@ -1,0 +1,14 @@
+{
+  "name": "sample-approval-engine",
+  "private": true,
+  "type": "module",
+  "description": "Rule-gated Cruva sample-request approver for /sample-approval: approve one request per $5k+ L30 creator with no approval in the cooldown window, ignore the rest. Dry run unless --apply and config apply:true.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}

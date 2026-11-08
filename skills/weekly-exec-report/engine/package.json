@@ -1,0 +1,14 @@
+{
+  "name": "weekly-exec-report-engine",
+  "private": true,
+  "type": "module",
+  "description": "Weekly TikTok Shop exec report on Cruva: computes every number, builds the slide deck PDF and the Slack headline. Reads clients/<client>/configs/weekly-exec-report.json.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}

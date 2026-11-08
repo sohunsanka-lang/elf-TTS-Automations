@@ -98,7 +98,6 @@ README, and every \`SKILL.md\` explains its inputs. All of them are REST-only.
 \`\`\`
 configs/        Committed. One JSON per skill; shop id is pre-filled.
 notes/          Committed. brief.md is the engagement scope.
-reports/        Committed. weekly-client-report markdown + Slack draft (HTML is ignored).
 data/           Gitignored. Raw pulls, created on first run.
 deliverables/   Gitignored. Rendered reports, created on first run.
 \`\`\`
@@ -141,30 +140,9 @@ A per-client \`.env\` is optional and only needed if this client sits on a diffe
       cruva_shop_id: c.cruva_shop_id,
     }),
 
-    "configs/biweekly-client-deck.json": j({
-      _comment:
-        "The biweekly client deck. Every client runs the SAME engine and the SAME 13-page spine — see skills/biweekly-client-deck/SKILL.md. Nothing here changes the design: the deck is Skin D and that is house-locked.",
-      brand: c.display_name,
-      slug: c.slug,
-      cruva_shop_id: c.cruva_shop_id,
-      owner: "Account team",
-      _logo_ink_comment:
-        "auto reads an SVG logo's own paint to decide whether the mark needs a light chip behind it. A raster logo cannot be read and assumes dark ink, so set \"light\" if this brand's PNG is a white mark.",
-      logo_ink: "auto",
-      _standing_asks_comment:
-        "What the client owes us, carried onto the deck until it lands. One per entry.",
-      standing_asks: [],
-      _data_caveats_comment:
-        "Rendered on the method page. Use them when a number is scored on data you know is incomplete.",
-      data_caveats: [],
-      _calibration_comment:
-        "Thresholds only. Defaults live in skills/biweekly-client-deck/engine/config.example.json; override a key here only with a reason.",
-      calibration: {},
-    }),
-
     "configs/competitor-gap-analysis.json": j({
       _comment:
-        "Driven by skills/competitor-gap-analysis/SKILL.md, and read by /biweekly-client-deck for its competitor pages. The peer cohort is chosen per run and must be recorded here before the report is quotable — an unrecorded cohort is an unreproducible report.",
+        "Driven by skills/competitor-gap-analysis/SKILL.md. The peer cohort is chosen per run and must be recorded here before the report is quotable — an unrecorded cohort is an unreproducible report.",
       brand: c.display_name,
       cruva_shop_id: c.cruva_shop_id,
       target_brand_name: "[FILL: the brand's name as it appears in Cruva marketplace search]",
@@ -182,17 +160,6 @@ A per-client \`.env\` is optional and only needed if this client sits on a diffe
       sample_capacity_per_month: null,
       _data_caveats_comment: "Rendered on the report. Use when a lever is scored on data you know is incomplete.",
       data_caveats: [],
-    }),
-
-    "configs/weekly-client-report.json": j({
-      _comment:
-        "Monday week-in-review, REST-only. See skills/weekly-client-report/SKILL.md. slack_channel null = write the Slack draft file only; a channel name = the session also stages it with slack_send_message_draft (never a live post).",
-      brand: c.display_name,
-      cruva_shop_id: c.cruva_shop_id,
-      window_days: 7,
-      top_videos: 5,
-      slack_channel: null,
-      notes: [],
     }),
 
     "configs/dark-horse-outreach.json": j({

@@ -1,0 +1,157 @@
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+
+// several tests start a real Chrome (slide fit, PDF); CI runners need more than the 5s default
+setDefaultTimeout(60_000);
+import { mkdtempSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { renderDeck } from "../lib/report-kit/kit/deck.ts";
+import { assertDeckFits, findChrome } from "../lib/report-kit/kit/render-probe.ts";
+import deck from "../lib/report-kit/decks/weekly-exec-deck.ts";
+import { toDeckData, headlineText, logoFromConfig } from "../deck.ts";
+import { facts, trending, rc } from "./fixture.ts";
+
+const insights = {
+  hookClusters: "Result-first openings recur. Direct questions to the viewer recur.",
+  takeaways: "Scale the top ad. Brief new posters on result-first hooks. Review the no-target campaign.",
+  workingAds: "Lead with the result and show the product early.",
+};
+const cfgFile = (dir: string) => {
+  const f = join(dir, "weekly-exec-report.json");
+  writeFileSync(f, JSON.stringify(rc));
+  return f;
+};
+const brand = { accent: rc.brand_color, accent2: rc.brand_color_deep! };
+const LOGO = "data:image/svg+xml;base64," + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="12"><rect width="40" height="12" fill="#003A66"/></svg>').toString("base64");
+
+describe("weekly-exec deck adapter", () => {
+  test("the shared fixture maps to a valid deck and renders every slide", () => {
+    const slots: string[] = [];
+    const data = toDeckData({ config: rc, facts: facts(), trending, insights }, slots);
+    expect(slots).toEqual([]);
+    const { html, slides } = renderDeck(deck, data, { brand, logo: { dataUri: LOGO }, brandName: rc.brand });
+    // cover, program, creators, retention x2, ads, creatives, momentum, working ads, takeaways (affiliates not enough)
+    expect(slides).toBe(10);
+    expect(html).toContain("Example Brand");
+  });
+
+  test("brand accent comes from the config, not the house clay", () => {
+    const data = toDeckData({ config: rc, facts: facts(), trending, insights });
+    const { html } = renderDeck(deck, data, { brand, brandName: rc.brand });
+    expect(html.toLowerCase()).toContain(rc.brand_color.toLowerCase());
+  });
+
+  test("no ads detail drops the ads slide", () => {
+    const f = facts();
+    f.ads.detail = null;
+    const data = toDeckData({ config: rc, facts: f, trending, insights });
+    expect(data.ads).toBeNull();
+    expect(renderDeck(deck, data, { brand }).slides).toBe(9);
+  });
+
+  test("missing insights leave visible agent slots", () => {
+    const slots: string[] = [];
+    toDeckData({ config: rc, facts: facts(), trending, insights: null }, slots);
+    expect(slots.length).toBeGreaterThanOrEqual(3);
+    expect(slots.every((s) => s.startsWith("[[AGENT:"))).toBe(true);
+  });
+
+  test("agent text over a cap is refused, not clipped", () => {
+    const data = toDeckData({ config: rc, facts: facts(), trending, insights: { ...insights, takeaways: "x".repeat(400) } });
+    expect(() => renderDeck(deck, data, { brand })).toThrow(/cap/);
+  });
+
+  test("headline is short and has no em-dash", () => {
+    const f = facts();
+    const data = toDeckData({ config: rc, facts: f, trending, insights });
+    const h = headlineText(f, data, rc);
+    expect(h.length).toBeLessThan(600);
+    expect(h).not.toContain("—");
+    expect(h).toContain("week of Sep 18-24");
+  });
+
+  test("deck.ts CLI writes deck.html and headline.txt from a folder, and --final refuses open slots", () => {
+    const dir = mkdtempSync(join(tmpdir(), "wer-deck-"));
+    writeFileSync(join(dir, "facts.json"), JSON.stringify(facts()));
+    writeFileSync(join(dir, "trending.json"), JSON.stringify(trending));
+    const script = resolve(import.meta.dir, "../deck.ts");
+    const draft = Bun.spawnSync(["bun", script, "--config", cfgFile(dir), "--dir", dir, "--final"], { stdout: "pipe", stderr: "pipe" });
+    expect(draft.exitCode).toBe(1);
+    expect(existsSync(join(dir, "deck.html"))).toBe(true);
+    writeFileSync(join(dir, "insights.json"), JSON.stringify(insights));
+    // --final also measures the slides, so it needs a Chrome to pass
+    if (!findChrome()) return;
+    const done = Bun.spawnSync(["bun", script, "--config", cfgFile(dir), "--dir", dir, "--final"], { stdout: "pipe", stderr: "pipe" });
+    expect(done.exitCode).toBe(0);
+    expect(readFileSync(join(dir, "headline.txt"), "utf8")).toContain("Full deck attached.");
+  });
+
+  test("--final refuses a marker the agent typed into insights.json, not only the script's own slots", () => {
+    const dir = mkdtempSync(join(tmpdir(), "wer-deck-"));
+    writeFileSync(join(dir, "facts.json"), JSON.stringify(facts()));
+    writeFileSync(join(dir, "trending.json"), JSON.stringify(trending));
+    writeFileSync(join(dir, "insights.json"), JSON.stringify({ ...insights, workingAds: "[[AGENT: todo]]" }));
+    const r = Bun.spawnSync(["bun", resolve(import.meta.dir, "../deck.ts"), "--config", cfgFile(dir), "--dir", dir, "--final", "--pdf"], { stdout: "pipe", stderr: "pipe" });
+    expect(r.exitCode).toBe(1);
+    expect(existsSync(join(dir, "deck.pdf"))).toBe(false);
+  });
+
+  test("too many hook sentences or takeaways fail the build instead of being dropped", () => {
+    const four = "One. Two. Three. Four.";
+    const six = "One. Two. Three. Four. Five. Six.";
+    expect(() => renderDeck(deck, toDeckData({ config: rc, facts: facts(), trending, insights: { ...insights, hookClusters: four } }), { brand })).toThrow(/cap/);
+    expect(() => renderDeck(deck, toDeckData({ config: rc, facts: facts(), trending, insights: { ...insights, takeaways: six } }), { brand })).toThrow(/cap/);
+  });
+
+  test("the creatives slide names its real window and ranking on both paths", () => {
+    const withAds = toDeckData({ config: rc, facts: facts(), trending, insights });
+    expect(withAds.creativesTitle).toContain("last 30 days");
+    expect(withAds.creativesTitle).not.toContain("this week");
+    const f = facts();
+    f.ads.detail = null;
+    const organic = toDeckData({ config: rc, facts: f, trending, insights });
+    expect(organic.creativesTitle).toContain("last 30 days");
+    expect(organic.creativesSub).toContain("GMV");
+    expect(organic.creativesSub).not.toContain("spend and ROI");
+  });
+
+  test.each(["house", "brandbook"] as const)("a deck filled to its caps still fits every slide (%s theme)", (theme) => {
+    if (!findChrome()) return;
+    const long = (n: number) => "Quite a long sentence that uses most of the room it is given ".repeat(4).slice(0, n - 1).trimEnd() + ".";
+    const near = {
+      hookClusters: [long(139), long(139), long(139)].join(" "),
+      takeaways: [long(189), long(189), long(189), long(189)].join(" "),
+      workingAds: long(249),
+      workingAffiliates: long(249),
+    };
+    const data = toDeckData({ config: rc, facts: facts(), trending, insights: near });
+    const { html, slides } = renderDeck(deck, data, { brand, logo: { dataUri: LOGO }, brandName: rc.brand, theme });
+    expect(assertDeckFits(html, "weekly-exec-deck", slides)).toBe(true);
+  });
+
+  test("an explicit unavailable note renders as a known gap, not an open slot", () => {
+    const slots: string[] = [];
+    const gap = { query: "q", window: { from: "2026-09-18", to: "2026-09-24" }, products: [], note: "Trending: marketplace data unavailable this run" };
+    const data = toDeckData({ config: rc, facts: facts(), trending: gap, insights }, slots);
+    expect(slots).toEqual([]);
+    expect(data.trending).toEqual(["Trending: marketplace data unavailable this run"]);
+    expect(renderDeck(deck, data, { brand }).html).not.toContain("[[AGENT");
+  });
+
+  test("no trending.json at all is still an open slot that --final refuses", () => {
+    const slots: string[] = [];
+    toDeckData({ config: rc, facts: facts(), trending: null, insights }, slots);
+    expect(slots.length).toBe(1);
+  });
+});
+
+describe("shop performance score", () => {
+  test("is stated under the KPI tiles, with an explicit gap when Cruva returns none", () => {
+    const f = facts();
+    expect(toDeckData({ config: rc, facts: f, trending, insights }).read).toContain("4.2/5");
+    f.sps = null;
+    expect(toDeckData({ config: rc, facts: f, trending, insights }).read).toContain("unavailable");
+    f.sps = 3.1;
+    expect(toDeckData({ config: rc, facts: f, trending, insights }).read).toContain("below the 3.5 floor");
+  });
+});
