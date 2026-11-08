@@ -1,0 +1,24 @@
+{
+  "_comment": "Test fixture: a fictional brand. Never a client.",
+  "brand": "Example Brand",
+  "brand_line": "You analyse one TikTok Shop creator video for Example Brand, a skincare brand whose products include the Glow Serum and the Barrier Cream.",
+  "themes": {
+    "product_demo": "showing the product itself, the texture, the pack or an unboxing without a stronger idea above",
+    "routine": "a routine or get-ready-with-me the product is part of",
+    "problem_solution": "a specific problem and how the product solves it",
+    "review_testimonial": "a personal review, results or recommendation without a stronger idea above",
+    "off_topic": "not about the product's use or benefits"
+  },
+  "cruva_shop_id": "000000000000000000000001",
+  "startDate": "2026-10-01",
+  "supabase": { "url_env": "SUPABASE_URL_EXAMPLE_CONTENT_DB", "key_env": "SUPABASE_KEY_EXAMPLE_CONTENT_DB" },
+  "models": { "primary": "gemini-3.5-flash-lite", "mediaResolution": "MEDIA_RESOLUTION_LOW" },
+  "captionConfidenceCap": 0.5,
+  "concurrency": 2,
+  "maxNewPerRun": 600,
+  "maxAttempts": 3,
+  "spend": { "maxUsdPerWeek": 8, "pricesPerMTok": { "gemini-3.5-flash-lite": { "in": 0.30, "out": 2.50 } } },
+  "cruvaFirst": true,
+  "cruvaMaxRequestsPerSecond": 2.5,
+  "maxVideoMiB": 14
+}

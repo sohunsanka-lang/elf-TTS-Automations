@@ -1,0 +1,32 @@
+{
+  "_comment": "Driven by skills/angle-analyzer/SKILL.md (library cd5a450). Every Naturium video since startDate analysed once and stored in the Naturium content database. [VERIFY] brand_line, themes and startDate with the e.l.f. / Naturium team before reading trends off them: themes were drafted 2026-11-08 from the Naturium Brand Guide 2026 (Product Philosophy franchises; Photo & Video 'who we show' and 'what we show'), see clients/naturium/brand/guide-notes.md. Editing themes changes the prompt version; --rejudge then re-classifies from stored text. Brief mode: drop a month's brief at configs/briefs/<YYYY-MM>.json. SCAFFOLD: no GEMINI_API_KEY and no Supabase project yet, so only --dry-run works today.",
+  "brand": "Naturium",
+  "brand_line": "You analyse one TikTok Shop creator video for Naturium, an e.l.f. Beauty skincare and body care brand whose franchises include Multi-Peptide, Multi-Bright, Barrier Bounce, Glow Getter and Dew-Glow, alongside its serums, acid treatments, cleansers, body washes and Phyto-Glow lip balms.",
+  "themes": {
+    "ingredient_education": "explaining an active ingredient, its percentage or how it works on skin (niacinamide, retinol, vitamin C, peptides, acids)",
+    "skin_concern_results": "a specific skin concern (breakouts, dark spots, texture, dryness, fine lines, dullness) and how the product helps it",
+    "before_after": "a before and after, a day 1 against a later day, or results from consistent use",
+    "routine_grwm": "a morning or night routine or get-ready-with-me the product is part of",
+    "texture_sensorial": "the formula itself: texture, swatch, lather, glow, scent or how it feels on skin",
+    "body_care": "body skin: body wash, lotion, oil, scrub or butter, shower routines, body concerns",
+    "sun_protection": "SPF, sunscreen or the Dew-Glow tinted moisturizer as sun protection or a base",
+    "lip_care": "lip balms, lip masks or lip SPF",
+    "comparison_dupe": "a comparison with another brand or product, a dupe, or a price-for-value argument",
+    "product_demo": "showing the product itself, the pack, a haul or an unboxing without a stronger idea above",
+    "review_testimonial": "a personal review, favourites or recommendation without a stronger idea above",
+    "seasonal_trend": "a holiday, sale event, trend, challenge or skit built around the moment",
+    "off_topic": "not about the product's use or benefits"
+  },
+  "cruva_shop_id": "6adba19eb9636dd660d577b0",
+  "startDate": "2026-11-01",
+  "supabase": { "url_env": "SUPABASE_URL_NATURIUM_CONTENT_DB", "key_env": "SUPABASE_KEY_NATURIUM_CONTENT_DB" },
+  "models": { "primary": "gemini-3.5-flash-lite", "mediaResolution": "MEDIA_RESOLUTION_LOW" },
+  "captionConfidenceCap": 0.5,
+  "concurrency": 6,
+  "maxNewPerRun": 600,
+  "maxAttempts": 3,
+  "spend": { "maxUsdPerWeek": 8, "pricesPerMTok": { "gemini-3.5-flash-lite": { "in": 0.30, "out": 2.50 } } },
+  "cruvaFirst": true,
+  "cruvaMaxRequestsPerSecond": 2.5,
+  "maxVideoMiB": 14
+}

@@ -1,0 +1,10 @@
+{
+  "month": "2026-10",
+  "title": "October Test Brief",
+  "source": "fixture",
+  "overview": "Two angles for a fictional brand.",
+  "angles": [
+    { "key": "night_routine", "name": "Night routine", "product": "Barrier Cream", "angle": "The last step of a night routine.", "concept": "Show the cream as the final step before bed.", "hookIdeas": ["My last step every night"], "whatToShow": "Routine, then the cream, then lights off.", "cta": "Shop the Barrier Cream." },
+    { "key": "glow_test", "name": "Glow test", "product": "Glow Serum", "angle": "One week of the serum.", "concept": "Day 1 against day 7.", "hookIdeas": ["Day 1 vs day 7"], "whatToShow": "Bare skin day 1, bare skin day 7.", "cta": "Shop the Glow Serum." }
+  ]
+}

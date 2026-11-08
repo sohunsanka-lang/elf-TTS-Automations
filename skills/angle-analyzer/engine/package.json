@@ -1,0 +1,14 @@
+{
+  "name": "angle-analyzer-engine",
+  "private": true,
+  "type": "module",
+  "description": "Every affiliate video since startDate analysed once (Cruva analysis first, else Gemini 3.5 Flash Lite on the smallest mp4 at low resolution), themed from the client list, judged against the month brief when there is one, stored in the client content database.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}
