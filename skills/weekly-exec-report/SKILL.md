@@ -47,9 +47,8 @@ In `clients/<client>/deliverables/weekly-exec-report-<W end>/` (cloud runs write
 | Python 3 (stdlib only) | MCP path only | use the REST path. A Bun-only repo deletes `routine/` and runs routine.md Variant B |
 | Chromium (`bunx playwright install chromium`, or system Chrome) | yes for `--pdf` and `--final` | `--final` refuses to finish, because slide fit cannot be proven |
 | Logo file named in the config | optional | the cover and footer show the brand name |
-| Supabase URL + service key in the env vars the config names | routine only | the routine stops; it needs somewhere to host the PDF |
-| Zapier connector with the Slack "send channel message" action | delivery only | the deck is built, nothing is posted |
-| Network allowlist (cloud): the Supabase host, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net` | routine only | a blocked host answers 403 "request blocked"; add the host it names |
+| `SLACK_BOT_TOKEN` (the Clankers app's bot token), bot invited to `slack_channel` | delivery only | the deck is built, nothing is posted; `engine/lib/slack.ts doctor` names the fix |
+| Network allowlist (cloud): `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net` | routine only | a blocked host answers 403 "request blocked"; add the host it names |
 
 ## Step 0 — freshness gate
 
@@ -69,7 +68,7 @@ Check the two stamps named above. Stale → `/cruva-probe` Step 1a first.
 - `deck_theme` (optional, `house` or `brandbook`, default `house`): `brandbook` renders giant uppercase titles, a brand-colour cover with the deep-tone headline and the logo in white, pill labels and rounded tint cards. Same 10 or 11 slides and the same numbers; only the look changes.
 - `slack_channel`, `fallback_dm`: where the deck goes, and who gets failure notes (never the channel).
 - `timezone`: the day boundary for "yesterday".
-- `storage`: the env var names and bucket the routine uses to host the PDF.
+- `storage` (optional, legacy): no longer read; the PDF is attached to the Slack message.
 - `budget_sentinel`: true when the shop's GMV Max budgets are placeholder values. Pacing and daily cap
   then read n/a, and the takeaways must not recommend a budget increase from pacing.
 
@@ -159,11 +158,20 @@ real browser). `--pdf` checks the page count equals the slide count and deletes 
 ## Step 7 — deliver, only when told to
 
 Never post to a client channel without an explicit go-ahead from a person. Preview into a private
-channel first; Zapier's DM action cannot attach a file. [`routine.md`](routine.md) has the unattended
-version: it hosts the PDF in a private Supabase bucket, signs a 30-day URL, and posts `headline.txt`
-with the URL as `file` through one Zapier call. With a file attached, Zapier posts as itself and ignores
-the custom bot name and icon (observed 2026-10-14). If that is wrong for the client, post the headline as
-the bot and the PDF as a thread reply.
+DM or a private channel first. Delivery is one command, as the Clankers Slack app:
+
+```bash
+cp <dir>/deck.pdf <dir>/<client>-weekly-<END>.pdf   # the attachment's name is what Slack shows
+bun skills/weekly-exec-report/engine/lib/slack.ts post --channel <slack_channel> \
+  --text-file <dir>/headline.txt --file <dir>/<client>-weekly-<END>.pdf
+```
+
+`<dir>` is the folder `deck.ts --dir` built into (Step 6), which holds `deck.pdf` and `headline.txt`.
+
+`headline.txt` is the message and the PDF is attached to it. One message, no thread replies. A
+`U…` id as `--channel` sends the preview to that person's DM. [`routine.md`](routine.md) has the
+unattended version. Never Zapier's Slack app (it shows "Zapier" whenever a file is attached) and
+never the Slack connector (it posts as the person signed in).
 
 ## Presentation (house format — canonical)
 

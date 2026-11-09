@@ -13,7 +13,6 @@
   "slack_channel": "[FILL: Slack channel id, C...]",
   "fallback_dm": "[FILL: Slack user id for failure notes, U...]",
   "timezone": "America/Los_Angeles",
-  "storage": { "supabase_url_env": "SUPABASE_URL", "key_env": "SUPABASE_SERVICE_ROLE_KEY", "bucket": "weekly-reports" },
   "deck_theme": "house",
   "budget_sentinel": false
 }

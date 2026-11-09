@@ -67,6 +67,6 @@ export const rc: ReportConfig = {
   brand: "Example Brand", brand_short: "EB", cruva_shop_id: "shop-0001", tiktok_brand_id: "brand-0001",
   trending_query: "face towel", trending_kind: "disposable face towels", recipient: "Pat Example, Director of TikTok Shop",
   brand_color: "#003A66", brand_color_deep: "#00294A", slack_channel: "C0000000001", fallback_dm: "U0000000001",
-  timezone: "America/Los_Angeles", storage: { supabase_url_env: "SUPABASE_URL", key_env: "SUPABASE_SERVICE_ROLE_KEY", bucket: "weekly-reports" },
+  timezone: "America/Los_Angeles",
   budget_sentinel: false,
 };

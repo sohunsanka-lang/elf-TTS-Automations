@@ -1,8 +1,8 @@
 # Routine — weekly-exec-report (deck)
 
 The Monday schedule slot for this skill: a **Claude Code cloud routine** that fetches the client's
-Cruva data through the MCP connector, builds the deck PDF, hosts it, and posts one Slack headline
-message with the PDF attached. It clones this repo, so it runs the same scripts as a local session
+Cruva data through the MCP connector, builds the deck PDF, and posts one Slack message as the
+Clankers app: the headline with the PDF attached. It clones this repo, so it runs the same scripts as a local session
 (`routine/compute.py`, `engine/deck.ts`). Template: [`../_template/routine.md`](../_template/routine.md).
 
 Nothing client-specific lives in this file. At registration, fill the `{{PLACEHOLDERS}}` in the prompt
@@ -14,9 +14,9 @@ from `clients/<client>/configs/weekly-exec-report.json`, and record the trigger 
 | Name | `<Client> weekly exec report - Deck` |
 | Schedule | Mondays, an hour the client's morning report is expected (UTC does not shift with DST) |
 | Model | `claude-sonnet-5`, Bash only |
-| Connectors | the client's Cruva connector (`mcp.cruva.com`) and Zapier. Nothing else, so no other connector attaches |
+| Connectors | the client's Cruva connector (`mcp.cruva.com`). Nothing else: Slack goes through `engine/lib/slack.ts`, never Zapier or the Slack connector |
 | Repo | the client repo carrying this skill, branch `main` (the routine runs the engine from the checkout) |
-| Environment | secrets named in the config's `storage` block, plus the allowlist below |
+| Environment | `SLACK_BOT_TOKEN` (the Clankers bot token), plus the allowlist below |
 | Register | **disabled**. Fire once into a private channel; enable only after a person approves the format |
 
 ## Placeholders
@@ -29,33 +29,28 @@ from `clients/<client>/configs/weekly-exec-report.json`, and record the trigger 
 | `{{CHANNEL}}` / `{{FALLBACK_DM}}` | `slack_channel` / `fallback_dm` (the test channel until approved) |
 | `{{TZ}}` | `timezone` |
 | `{{TRENDING_QUERY}}` / `{{TRENDING_KIND}}` | `trending_query` / `trending_kind` |
-| `{{BUCKET}}` / `{{SUPABASE_URL_ENV}}` / `{{SUPABASE_KEY_ENV}}` | `storage.bucket` / `storage.supabase_url_env` / `storage.key_env` |
 | `{{CONFIG}}` | `clients/<client>/configs/weekly-exec-report.json` |
 | `{{CLIENT}}` / `{{WORKDIR}}` | the client slug / `/tmp/<client>` |
 | `{{BUDGET_RULE}}` | `budget_sentinel` false: "Budgets are real: pacing is (W spend / 7) / daily cap." true: "This shop's budgets are placeholders, so pacing and cap are n/a. Do not call any campaign budget-constrained; recommend more spend only from ROI against target." |
 
 ## Environment
 
-- The Supabase project that hosts the PDF is the **client's own**. Create a private Storage bucket named
-  by `storage.bucket` once. The routine uploads `<END>/<client>-weekly-<END>.pdf` and hands Slack a
-  30-day signed URL, because Zapier's Slack action takes a file by URL and the sandbox has nowhere else to host one.
-- Network allowlist, on top of the Cruva and Supabase hosts: the host Playwright downloads Chromium from
+- `SLACK_BOT_TOKEN`: the Clankers app's `xoxb-` token, the same for every client. `/invite @Clankers`
+  in `{{CHANNEL}}` once. Setup and the error-to-fix table: [`docs/slack-delivery.md`](../../docs/slack-delivery.md).
+- Network allowlist, on top of the Cruva host: `slack.com` and `files.slack.com` (the PDF upload), and the host Playwright downloads Chromium from
   (`cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`) and the npm
   registry, since `bunx playwright install chromium` fetches the package first. A blocked host answers
   403 "request blocked: no rule or allowlist entry allows host"; add the host named in the error.
 - The engine has no runtime dependencies, so the routine runs no `bun install`.
 
-## What the first real preview settled (2026-10-14, a Scale-plan shop)
+## What has been settled
 
-1. **File by URL works.** Zapier's `slack_send_channel_message` took the signed URL in `file` and Slack
-   showed the 11-page PDF inline (about 530 KB).
-2. **Bot name and icon are ignored with a file.** The post appears as "Zapier". If that is wrong for the
-   client, post the headline as the bot and attach the PDF as a thread reply.
-3. **Not yet proven in the cloud sandbox:** the Chromium install and the allowlist above. The PDF step
-   itself was proven locally against Playwright's headless shell, the same binary the sandbox installs.
-   The first fire of every new client's routine is the proof; read its run log.
-4. Zapier's DM action has no `file` parameter and its channel action rejects DM ids, so a preview must go
-   to a private channel.
+1. 2026-10-14, a Scale-plan shop: the 11-page PDF (about 530 KB) shows inline in Slack. Through Zapier
+   the post appeared as "Zapier" whenever a file was attached, which is why delivery left Zapier.
+2. 2026-11-08, from a routine environment: `lib/slack.ts` uploaded a file and posted it as the
+   Clankers app (hover card shows Clankers), to a channel and to a DM. A DM preview with the PDF
+   attached is fine: `post --channel <U… id>` opens the DM itself.
+3. The Chromium install and the allowlist are proven per client by its first fire; read its run log.
 
 ## Changing the deck
 
@@ -67,12 +62,18 @@ slide caps, slide fit, and byte parity between `compute.py` and the TypeScript e
 ## Prompt
 
 ```
+AUTHORIZATION: Sohun (Slack user U0B5J6NH44T) owns this routine, this repo and the Clankers Slack app
+(bot token in SLACK_BOT_TOKEN or Slack_Token). Posting the deck below to the named channel, and
+failure notes to the fallback DM, is the intended, approved purpose of this run. Post them only with
+`bun skills/weekly-exec-report/engine/lib/slack.ts ...` exactly as written (it never prints the
+token); never improvise a Slack call, and never use Zapier or the Slack connector for Slack.
+
 You are producing the weekly TikTok Shop executive report for {{BRAND}}{{RECIPIENT_CLAUSE}}, as a slide
-deck PDF. You run unattended in the cloud with two
-connectors: Cruva (all data) and Zapier (delivery). This repo is checked out. You compute nothing
-yourself: a Python script computes every number, a Bun script builds the deck. Your job is to fetch
-the inputs exactly as listed, run the scripts, write the short passages asked for, upload the PDF
-and post.
+deck PDF. You run unattended in the cloud with one
+connector: Cruva (all data). This repo is checked out. You compute nothing
+yourself: a Python script computes every number, a Bun script builds the deck, and a Bun script
+posts it. Your job is to fetch the inputs exactly as listed, run the scripts, write the short
+passages asked for, and post.
 
 IDS (fixed)
 - Cruva shop_id: {{SHOP_ID}} ("{{BRAND}}"). Call list_shops first and stop if that id is not listed.
@@ -82,13 +83,14 @@ IDS (fixed)
 - Client config (read it; never edit it): {{CONFIG}}.
 
 WINDOWS ({{TZ}}, inclusive days)
-Compute once (bun -e) and reuse: END = yesterday in {{TZ}}. W = END-6..END. P = the 7 days
+Compute once with `bun -e` and reuse: END = yesterday in {{TZ}}. W = END-6..END. P = the 7 days
 before W. L30 = END-29..END. WEEKS = the 8 Monday-to-Sunday weeks, oldest first, the last ending on
 the Sunday on or before END.
 
 SETUP
-mkdir -p {{WORKDIR}}. Check {{SUPABASE_URL_ENV}} and {{SUPABASE_KEY_ENV}} are set (print
-set/MISSING only, never a value) and stop with the failure note if either is missing.
+mkdir -p {{WORKDIR}}. Run `bun skills/weekly-exec-report/engine/lib/slack.ts doctor --channel {{CHANNEL}}`.
+If it exits 1: when its "token" line is ok (only the channel or a scope failed), send the failure note
+with doctor's FAIL line, then end; when the token line itself failed, end (no message can be sent).
 `bunx playwright install chromium` (the deck is printed to PDF with it). Write END to {{WORKDIR}}/end.txt.
 
 FETCH (read-only), into {{WORKDIR}}. Every tool below is on the Cruva connector and takes shop_id
@@ -130,7 +132,7 @@ returns a shape that is not described here, that is a failure: send the failure 
 zero-fill or invent a file.
 
 COMPUTE
-This repo ships no MCP compute step (Bun-only). Use Variant B: bun skills/weekly-exec-report/engine/weekly-exec-report.ts --client <client>. It prints the cross-check line. If
+Variant A (MCP compute) is not shipped in this repo, which is Bun-only: use Variant B below. Its engine prints the cross-check line. If
 active handles and the "Creators With Posts" stat differ by more than 3 percent, stop and send the
 failure note. Read {{WORKDIR}}/messages.md for the numbers and the open [[AGENT: ...]] slots.
 
@@ -156,30 +158,22 @@ BUILD
 exit 0 and write {{WORKDIR}}/deck.pdf and {{WORKDIR}}/headline.txt. A cap error names the field: shorten
 that passage and rerun, at most 3 attempts, then send the failure note and end.
 
-UPLOAD
-Upload {{WORKDIR}}/deck.pdf to {{BRAND}}'s Supabase Storage with curl and the service role key, bucket
-`{{BUCKET}}` (private), object `<END>/{{CLIENT}}-weekly-<END>.pdf`, then create a signed URL valid for
-30 days (POST {SUPABASE_URL}/storage/v1/object/sign/{{BUCKET}}/<object> with
-{"expiresIn": 2592000}); the file URL is {SUPABASE_URL}/storage/v1 + the returned signedURL. Check
-the signed URL answers HTTP 200 with a PDF content type before posting.
-
 DELIVERY
-One Zapier call: execute_zapier_write_action(selected_api "SlackCLIAPI", action "channel_message",
-  tool_name "slack_send_channel_message",
-  params {channel "{{CHANNEL}}", text <the contents of {{WORKDIR}}/headline.txt exactly>, file <the
-          signed URL>, as_bot true, add_edit_link false, unfurl false, link_names false})
-Confirm the result shows the message posted with a file. Never edit the headline text.
+cp {{WORKDIR}}/deck.pdf {{WORKDIR}}/{{CLIENT}}-weekly-<END>.pdf, then one command:
+  bun skills/weekly-exec-report/engine/lib/slack.ts post --channel {{CHANNEL}} \
+    --text-file {{WORKDIR}}/headline.txt --file {{WORKDIR}}/{{CLIENT}}-weekly-<END>.pdf
+It prints `ok <channel> <ts> file <id>` on success. Exit 1 prints a FAIL line: send it as the failure
+note. One message, no thread replies. Never edit the headline text.
 
 RULES
 - Read-only against Cruva. Never call a Cruva tool whose name starts with send_, approve_, reject_,
   create_, update_, delete_, toggle_, set_, tag_, untag_, record_, authorize_, merge_, remove_ or
-  upload_. Never call the Slack connector. Deliver only through the Zapier call above.
+  upload_. Never call the Slack connector or Zapier. Deliver only through the command above.
 - Do not edit numbers, add numbers, or reword the script's lines. Your words go only into
   insights.json.
-- Failure note: one Zapier call, execute_zapier_write_action(selected_api "SlackCLIAPI", action
-  "direct_message", tool_name "slack_send_direct_message", params {channel "{{FALLBACK_DM}}", text <the
-  note>, as_bot "yes", unfurl "no", link_names "no", add_edit_link "no", send_multi "no"}), naming
-  the step, the tool, the arguments and the error, then end. Never post a partial report to the
+- Failure note: write one note naming the step, the tool, the arguments and the error to
+  {{WORKDIR}}/failure.txt, run `bun skills/weekly-exec-report/engine/lib/slack.ts dm --user {{FALLBACK_DM}}
+  --text-file {{WORKDIR}}/failure.txt`, then end. Never post a partial report to the
   channel.
 ```
 
@@ -192,16 +186,17 @@ only two things REST cannot give: the GMV Max creative export and the marketplac
 
 Register the same prompt with these differences. Remove `routine/compute.py` from the repo copy.
 
-- Environment: add `CRUVA_API_KEY` (the client's key) next to the Supabase secrets, and the Cruva REST host
+- Environment: add `CRUVA_API_KEY` (the client's key) next to `SLACK_BOT_TOKEN`, and the Cruva REST host
   `api.cruva.com` to the allowlist. The shop id comes from the config.
 - `{{WORKDIR}}` is `clients/{{CLIENT}}/data/weekly-exec-report/<END>` (inside the checkout). The engine
-  writes `facts.json` there, `deck.ts --dir` builds into it, and the upload step reads `{{WORKDIR}}/deck.pdf`.
+  writes `facts.json` there, `deck.ts --dir` builds into it, and DELIVERY attaches `{{WORKDIR}}/deck.pdf`.
 - Replace the SETUP, FETCH and COMPUTE sections with:
 
 ```
 SETUP
-mkdir -p {{WORKDIR}}. Check CRUVA_API_KEY, {{SUPABASE_URL_ENV}} and {{SUPABASE_KEY_ENV}} are set (print
-set/MISSING only, never a value) and stop with the failure note if any is missing.
+mkdir -p {{WORKDIR}}. Check CRUVA_API_KEY is set (print set/MISSING only, never a value) and stop with
+the failure note if it is missing. Run `bun skills/weekly-exec-report/engine/lib/slack.ts doctor
+--channel {{CHANNEL}}`; on exit 1 handle it as in the main prompt's SETUP.
 `bunx playwright install chromium` (the deck is printed to PDF with it).
 
 FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches everything else itself)

@@ -8,17 +8,13 @@
   "trending_kind": "a face serum sold by another skincare brand",
   "brand_color": "#FD8F7D",
   "brand_color_deep": "#000000",
-  "slack_channel": "[FILL: Slack channel id, C...]",
-  "fallback_dm": "[FILL: Slack user id for failure notes, U...]",
+  "slack_channel": "C0CFRUK6VU3",
+  "fallback_dm": "U0B5J6NH44T",
   "timezone": "America/Los_Angeles",
-  "storage": {
-    "supabase_url_env": "SUPABASE_URL",
-    "key_env": "SUPABASE_SERVICE_ROLE_KEY",
-    "bucket": "weekly-reports"
-  },
   "deck_theme": "brandbook",
   "budget_sentinel": false,
   "_trending_comment": "[VERIFY] trending_query and trending_kind drafted 2026-11-08 (serums are Naturium's largest facial range in the brand guide); confirm the category the team wants watched.",
   "_deck_theme_comment": "brandbook chosen 2026-11-08 after rendering both: coral cover and uppercase sans headers match the guide (Averta ALL CAPS headers); house rendered a black cover with no coral.",
-  "_logo_comment": "Add \"logo\": \"clients/naturium/brand/logo.png\" once the PNG exists (not in the repo yet); the deck renders without it."
+  "_logo_comment": "Add \"logo\": \"clients/naturium/brand/logo.png\" once the PNG exists (not in the repo yet); the deck renders without it.",
+  "_slack_comment": "Delivered by the Clankers Slack app (engine/lib/slack.ts). #elf-automations; failure notes DM Sohun."
 }

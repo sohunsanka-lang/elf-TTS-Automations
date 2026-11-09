@@ -83,7 +83,7 @@ describe("weekly-exec deck adapter", () => {
     if (!findChrome()) return;
     const done = Bun.spawnSync(["bun", script, "--config", cfgFile(dir), "--dir", dir, "--final"], { stdout: "pipe", stderr: "pipe" });
     expect(done.exitCode).toBe(0);
-    expect(readFileSync(join(dir, "headline.txt"), "utf8")).toContain("Full deck attached.");
+    expect(readFileSync(join(dir, "headline.txt"), "utf8")).toContain("Full deck below.");
   });
 
   test("--final refuses a marker the agent typed into insights.json, not only the script's own slots", () => {

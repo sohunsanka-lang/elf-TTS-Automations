@@ -13,11 +13,17 @@ describe("client config", () => {
   });
 
   test("a missing required field stops the run and names the field", () => {
-    for (const k of ["brand", "cruva_shop_id", "tiktok_brand_id", "trending_query", "brand_color", "slack_channel", "storage"]) {
+    for (const k of ["brand", "cruva_shop_id", "tiktok_brand_id", "trending_query", "brand_color", "slack_channel"]) {
       const bad: Record<string, unknown> = { ...rc };
       delete bad[k];
       expect(() => parseReportConfig(bad)).toThrow(new RegExp(`"${k}"`));
     }
+  });
+
+  test("storage is optional (the PDF is attached, not hosted); a half-filled block is refused", () => {
+    const { storage: _s, ...noStorage } = rc as unknown as Record<string, unknown>;
+    expect(parseReportConfig(noStorage).storage).toBeUndefined();
+    expect(() => parseReportConfig({ ...rc, storage: { bucket: "x" } })).toThrow(/storage\./);
   });
 
   test("an unfilled [FILL] placeholder counts as missing", () => {
