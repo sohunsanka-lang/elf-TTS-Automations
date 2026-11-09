@@ -191,7 +191,8 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
   const settled = settledCohorts(cohorts, 3, 2);
 
   log("creatives (hooks from the video snapshot, names from products)");
-  const snap = await videosSnapshot(cfg, { cap: 2000 });
+  // Hooks only: every creative shown earned GMV in L30, so the L30 window covers them (3 pages, not 10).
+  const snap = await videosSnapshot(cfg, { range: L30, cap: 2000 });
   const hooks = new Map(snap.map((s) => [String(s.video_id), s]));
   const products = await productsInWindow(cfg, { from: shift(end, -364), to: end });
   const names = new Map(products.map((p) => [String(p.product_id), p.product_name]));

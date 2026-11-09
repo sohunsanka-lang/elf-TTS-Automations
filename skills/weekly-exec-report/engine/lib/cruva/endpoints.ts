@@ -9,12 +9,16 @@
  *  | POST /shop/stats          | YES (date_range)| n/a               | p2,p3 |
  *  | POST /timeseries/products | YES (search_params.date_range) | page_number | p6 |
  *  | POST /timeseries/affiliates | NO — same rows for any window | page_number, ≤1000 | p4 |
- *  | POST /timeseries/videos   | NO — same rows for any window | page_number | p5 |
+ *  | POST /timeseries/videos   | YES (search_params.date_range, per the 2026-11-09 spec) | page_number | 11/09 |
  *  | POST /affiliate/samples/list | filters      | page_number       | p7 |
  *  | POST /affiliate/samples/funnel | unbounded  | n/a               | p8 |
  *  | POST /ads/campaigns, /ads/creatives | 0 rows on this shop  | page | p9,p10 |
  *
- * The two window-blind endpoints are the trap. They return a fixed snapshot, so
+ * /timeseries/videos was listed here as window-blind until 2026-11-09: our body put the fields at
+ * the top level, which Cruva ignores. With the documented `search_params` body the window, the
+ * sort and the product filter are all honored (re-probed on Naturium, 2026-11-09).
+ *
+ * The window-blind endpoint is the trap. They return a fixed snapshot, so
  * "this window vs last window" per creator or per video CANNOT come from them.
  * Windowed totals come from /shop/stats (which returns percent_change vs the
  * prior equal window for free); windowed per-video sets are built by filtering
@@ -83,7 +87,7 @@ async function pageAll<T>(
   path: string,
   body: Record<string, unknown>,
   pick: (json: any) => T[],
-  opts: { pageSize?: number; cap?: number } = {},
+  opts: { pageSize?: number; cap?: number; until?: (batch: T[]) => boolean } = {},
 ): Promise<T[]> {
   const pageSize = opts.pageSize ?? 200;
   const cap = opts.cap ?? 20_000;
@@ -93,7 +97,7 @@ async function pageAll<T>(
     const batch = pick(json);
     if (!Array.isArray(batch)) throw new SchemaDriftError(`${path} page ${page}`, ["<rows array>"], Object.keys(json ?? {}));
     rows.push(...batch);
-    if (batch.length < pageSize || rows.length >= cap) break;
+    if (batch.length < pageSize || rows.length >= cap || opts.until?.(batch)) break;
     await throttle();
   }
   return rows.slice(0, cap);
@@ -134,7 +138,7 @@ export async function affiliatesSnapshot(cfg: CruvaConfig, opts: { cap?: number 
   return requireRowKeys(rows, ["handle", "gmv", "video_count", "views"], "/timeseries/affiliates row") as AffiliateRow[];
 }
 
-// ─── /timeseries/videos (WINDOW-BLIND) ────────────────────────────────────── //
+// ─── /timeseries/videos (window honored via search_params) ────────────────── //
 
 export interface VideoRow {
   video_id: string;
@@ -172,14 +176,27 @@ export function postDate(v: Pick<VideoRow, "post_time">): string {
 }
 
 /**
- * The shop's affiliate videos, sorted by GMV desc. Snapshot — ignores any date window.
- * The `product_id` filter is ALSO ignored: filter the returned rows client-side.
+ * The shop's affiliate videos, by GMV EARNED INSIDE `range`, desc. Body per the Cruva spec
+ * (2026-11-09): every filter lives in `search_params`; top-level fields are silently ignored.
+ * Paging stops at the first page that reaches a zero-GMV row, so the set is exactly the videos
+ * that earned in the window (each row's metrics are window totals, not lifetime).
  */
-export async function videosSnapshot(cfg: CruvaConfig, opts: { cap?: number; productId?: string; handle?: string } = {}): Promise<VideoRow[]> {
-  const body: Record<string, unknown> = { sort_by: "gmv", sort_direction: "desc" };
-  if (opts.productId) body.product_id = opts.productId;
-  if (opts.handle) body.handle = opts.handle;
-  const rows = await pageAll<VideoRow>(cfg, "/timeseries/videos", body, (j) => j.data, { pageSize: 200, cap: opts.cap ?? 2000 });
+export async function videosSnapshot(
+  cfg: CruvaConfig,
+  opts: { range: DateRange; cap?: number; productId?: string; handle?: string },
+): Promise<VideoRow[]> {
+  const search_params: Record<string, unknown> = {
+    date_range: { from: opts.range.from, to: opts.range.to },
+    sort_by: "gmv",
+    sort_direction: "DESC",
+  };
+  if (opts.productId) search_params.product_id = opts.productId;
+  if (opts.handle) search_params.handle = opts.handle;
+  const rows = await pageAll<VideoRow>(cfg, "/timeseries/videos", { search_params }, (j) => j.data, {
+    pageSize: 200,
+    cap: opts.cap ?? 2000,
+    until: (batch) => batch.some((r) => !(Number(r.gmv) > 0)),
+  });
   return requireRowKeys(rows, ["video_id", "handle", "gmv", "post_time", "views"], "/timeseries/videos row") as VideoRow[];
 }
 
