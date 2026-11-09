@@ -12,9 +12,10 @@ import { esc } from "../house-skin/index.ts";
 import type { HouseSkin } from "../house-skin/index.ts";
 import { chassisCss, type DocumentBrand } from "../report-chassis/index.ts";
 import { brandbookCss } from "./brandbook.ts";
+import { editorialCss } from "./editorial.ts";
 
-/** "house" is the original deck look; "brandbook" is the brand-book theme (./brandbook.ts). */
-export type DeckTheme = "house" | "brandbook";
+/** "house" is the original deck look; "brandbook" is the brand-book theme (./brandbook.ts); "editorial" the beauty-editorial theme (./editorial.ts). */
+export type DeckTheme = "house" | "brandbook" | "editorial";
 
 export const SLIDE_W = 1280;
 export const SLIDE_H = 720;
@@ -76,7 +77,7 @@ export function slideFrame(opts: { eyebrow: string; title: string; sub?: string;
   // the cover sits on the brand colour, where a navy mark would vanish: its logo goes on a paper chip and the footer uses the name
   const mark = opts.brand.logoSrc && !cover ? `<span class="mark"><img src="${opts.brand.logoSrc}" alt=""></span>` : `<b>${esc(opts.brand.name)}</b>`;
   const coverLogo = cover && opts.brand.logoSrc ? `<div class="cv-logo"><img src="${opts.brand.logoSrc}" alt="${esc(opts.brand.name)}"></div>` : "";
-  return `<section class="slide${opts.cls ? ` ${opts.cls}` : ""}" data-slide="${opts.n}">
+  return `<section class="slide${opts.cls ? ` ${opts.cls}` : ""}" data-slide="${opts.n}"${cover && !opts.brand.logoSrc ? ` data-mark="${esc(opts.brand.name.toUpperCase())}"` : ""}>
 ${opts.bare ? "" : `<div class="sl-head"><div data-slot="title"><div class="sl-eyebrow">${esc(opts.eyebrow)}</div><h2 class="sl-title">${esc(opts.title)}</h2></div>${opts.sub ? `<div class="sl-sub" data-slot="sub">${esc(opts.sub)}</div>` : ""}</div>`}
 <div class="sl-body" data-slot="body">${coverLogo}${opts.body}</div>
 <div class="sl-foot"><span>${mark} &nbsp;&middot;&nbsp; ${esc(opts.label)}</span><span>${opts.n} / ${opts.total}</span></div>
@@ -84,12 +85,13 @@ ${opts.bare ? "" : `<div class="sl-head"><div data-slot="title"><div class="sl-e
 }
 
 /** Wrap finished slide markup into one offline-safe document. */
-export function deckDocument(opts: { title: string; slides: string[]; skin: HouseSkin; brand: DocumentBrand; theme?: DeckTheme }): string {
+export function deckDocument(opts: { title: string; slides: string[]; skin: HouseSkin; brand: DocumentBrand; theme?: DeckTheme; accent?: string }): string {
   const bb = opts.theme === "brandbook";
+  const ed = opts.theme === "editorial";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=${SLIDE_W}">
 <title>${esc(opts.title)}</title>
-<style>${chassisCss(opts.skin, opts.brand.faces ?? [])}${deckCss()}${bb ? brandbookCss() : ""}</style></head><body>
-<main class="deck${bb ? " bb" : ""}">${opts.slides.join("\n")}</main>
+<style>${chassisCss(opts.skin, opts.brand.faces ?? [])}${deckCss()}${bb ? brandbookCss() : ""}${ed ? editorialCss(opts.accent ?? opts.skin.clay) : ""}</style></head><body>
+<main class="deck${bb ? " bb" : ""}${ed ? " ed" : ""}">${opts.slides.join("\n")}</main>
 </body></html>`;
 }

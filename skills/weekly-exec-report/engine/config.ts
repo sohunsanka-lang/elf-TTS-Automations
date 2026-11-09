@@ -36,8 +36,8 @@ export interface ReportConfig {
   timezone: string;
   /** Legacy (Supabase-hosted PDF link). Delivery now attaches the PDF through lib/slack.ts; optional. */
   storage?: { supabase_url_env: string; key_env: string; bucket: string };
-  /** Deck look: "house" (default, the original) or "brandbook" (giant caps, brand-colour cover, rounded cards). */
-  deck_theme?: "house" | "brandbook";
+  /** Deck look: "house" (default, the original), "brandbook" (giant caps, brand-colour cover, rounded cards) or "editorial" (serif sentence-case titles, stone ground, accent as fill only). */
+  deck_theme?: "house" | "brandbook" | "editorial";
   /** True when the shop's GMV Max budgets are placeholder sentinels: pacing and cap are then n/a. */
   budget_sentinel: boolean;
 }
@@ -68,7 +68,7 @@ export function parseReportConfig(raw: unknown, where = "weekly-exec-report.json
       if (typeof s?.[k] !== "string" || !s[k]) throw new Error(`${where}: storage.${k} is missing`);
     }
   }
-  if (c.deck_theme !== undefined && c.deck_theme !== "house" && c.deck_theme !== "brandbook") throw new Error(`${where}: "deck_theme" must be "house" or "brandbook", got ${JSON.stringify(c.deck_theme)}`);
+  if (c.deck_theme !== undefined && c.deck_theme !== "house" && c.deck_theme !== "brandbook" && c.deck_theme !== "editorial") throw new Error(`${where}: "deck_theme" must be "house", "brandbook" or "editorial", got ${JSON.stringify(c.deck_theme)}`);
   if (typeof c.budget_sentinel !== "boolean") throw new Error(`${where}: "budget_sentinel" must be true or false`);
   return c as unknown as ReportConfig;
 }
