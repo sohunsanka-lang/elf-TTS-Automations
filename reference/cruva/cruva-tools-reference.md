@@ -171,7 +171,7 @@ Four families this file previously omitted. All **STANDARD** tier, all verified 
 - **`get_community_campaign`** · `POST /community/campaigns/get` — full config incl. tiers and join requirements. · **MCP + API · READ · STANDARD**
 - **`get_community_balance`** · `POST /community/balance` — the payout wallet. **Read this alongside any budget**: a campaign can advertise a $5,000 budget while the wallet holds $0 with zero top-ups, in which case payouts are rejected and creators go unpaid. Budget is an intention; balance is the money. · **MCP + API · READ · STANDARD**
 - **`get_community_stats`** · `POST /community/stats` — day series of community GMV/views/videos/spend. · **MCP + API · READ · STANDARD**
-- **`list_campaign_participants`** — per-creator progress, paid state, and **`amount_owed`**. · **MCP-ONLY · READ · STANDARD**
+- **`list_campaign_participants`** — per-creator progress, paid state, and **`amount_owed`**. · **MCP + REST `/community/campaigns/participants` (2026-11-09) · READ · STANDARD**
 - Write surface (gated): `create_community_campaign`, `update_community_campaign`, `set_community_campaign_status`, `set_campaign_participant_status`, `authorize_campaign_payout`, `record_manual_payout`. · **ACTION · STANDARD**
 
 ---
@@ -194,9 +194,10 @@ are `list_marketplace_creator_videos` / `list_marketplace_brand_videos` /
 
 # Summary of MCP-only gaps (no REST equivalent — verified 404)
 
+**Removed from this table 2026-11-09: campaign participants.** `POST /community/campaigns/participants` (body `{campaign_id}`) is a REST twin of `list_campaign_participants`, `amount_owed` included. See `cruva-api-endpoints.md`.
+
 | Job | MCP tool | Why it matters |
 |---|---|---|
-| What a creator is currently **owed** on a contest/retainer | `list_campaign_participants` | The only view of unpaid creator obligations |
 | Videos/lives posted under a community campaign | `list_campaign_videos`, `list_campaign_lives` | — |
 
 A REST-only client cannot answer these two. Route them through MCP.

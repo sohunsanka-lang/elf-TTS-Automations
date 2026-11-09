@@ -17,7 +17,7 @@ lib/report-kit/           GENERATED: the house presentation kit (tokens, chassis
                           vendored from clankers-report-kit; never edit here, re-sync
 lib/house-skin, lib/report-chassis   the same canon the engines vendor today (legacy path)
 scripts/                  the gate (check-*), scaffold-client, cruva-probe, renderers
-reference/cruva/          API reference, probe history, CHANGELOG
+reference/cruva/          API reference, probe history, CHANGELOG; cruva-api-endpoints.md = all 117 REST routes
 ```
 
 ## Accounts and keys
@@ -59,6 +59,11 @@ reference/cruva/          API reference, probe history, CHANGELOG
   house-locked.
 - **Copy:** number-led titles, no em-dashes, no "X, not Y" headlines, no vendor names in anything
   client-facing, no invented numbers (an empty slot says so).
+- **Cruva write endpoints (2026-11-09 spec).** The REST API now writes far more than samples and DMs:
+  GMV Max boost/stop/exclude/restore (spends ad money), community payouts authorize/manual, email
+  campaign start/stop, workflow and automation create/toggle/delete, lists, tags, briefs. Every row
+  marked **WRITE** in the endpoint index needs the user's explicit go for that specific call. Exploring
+  new endpoints means the read rows only.
 - **Read-only by default.** No skill here sends a DM, toggles an automation or writes to Cruva, except
   `/sample-approval` (`apply: true` and `--apply`, after a reviewed dry run) and `/contest-launch` /
   `/applicant-review` (each run on the user's confirmation). Never touch the client's Discord without

@@ -28,6 +28,8 @@ editing it here would only make the next re-sync a merge.
 
 ## cruva/ — the canonical Cruva set
 
+Start with [`cruva/cruva-api-endpoints.md`](cruva/cruva-api-endpoints.md): every REST route in the 2026-11-09 official spec, read/WRITE flagged, generated from [`cruva/cruva-api-spec.json`](cruva/cruva-api-spec.json).
+
 | File | What it is |
 |---|---|
 | `cruva-api-reference.md` | The Cruva REST API — base URL, `x-api-key` + `x-shop-id` auth, endpoints across account/shop/timeseries/affiliates/samples/messaging/automations/intelligence, and the tier split. NOTE: tier is the vendor's own label and does NOT predict access — `/intelligence/*` is gated per API key. |

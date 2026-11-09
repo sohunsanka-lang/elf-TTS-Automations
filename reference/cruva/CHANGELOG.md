@@ -9,6 +9,32 @@ out to be an API change. Format: what changed · evidence · docs updated · ski
 
 ---
 
+## 2026-11-09 — new official spec: 117 endpoints; participants, videos, funnel are on REST
+
+**What changed:** Cruva shipped a new spec (`cruva-api (4).json`, 117 endpoints). Against the prior
+vendored copy this adds whole families (GMV Max boost/exclude writes, Community campaigns CRUD +
+participants + payouts + Discord members, Creator Briefs, Dashboards, Email Campaigns + senders, Halo
+Effect, Lists, Tags, Meta Ads, Workflows create/get/holds, Affiliate Orders, refundable samples, SKU
+stats/timeseries, Idempotency). Slideshows were renamed carousels (`/affiliate/carousels/list`,
+`/timeseries/carousels`).
+
+**Evidence (live probe 2026-11-09, read-only):** bare base and `/v1` both 200. On CAKES,
+`POST /community/campaigns/participants` with a real `campaign_id` returned 200 with
+`amount_owed_total` and per-creator rows; `/community/campaigns/videos` and `/lives` 200. The `/list`
+variants still 404, which is what the old "MCP-only" verdicts had probed. `/email/campaigns/list` 404
+vs `/emails/campaigns/list` 200. `/affiliate/slideshows/list` still answers as an alias. On elf:
+carousels, orders, dashboards, briefs, emails, lists, tags, workflows, meta/programs, ads/boosted-creatives
+all 200.
+
+**Docs updated:** `reference/cruva/cruva-api-spec.json` replaced with the official spec; new generated
+`reference/cruva/cruva-api-endpoints.md` (all 117, read/WRITE flagged); MCP-only claims for participants corrected;
+CLAUDE.md write guardrail.
+
+**Skills affected:** none changed. Any skill that says participants or the sample funnel are MCP-only
+can now use REST.
+
+---
+
 ## 2026-09-09 — nine more `/shop/stats` keys are valid, including the creator counts
 
 **What changed / what was wrong:** §"the 18 valid stat keys" was treated as exhaustive, and its
