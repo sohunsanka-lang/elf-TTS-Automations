@@ -14,7 +14,7 @@ Clankers Slack app through `skills/weekly-exec-report/engine/lib/slack.ts`; see 
 | Model | `claude-sonnet-5-5`, Bash + Read |
 | Connectors | Cruva (`77431e91-5231-418d-a329-a45d2f3508ab`, mcp.cruva.com). Nothing else |
 | Repo | this one, branch `main` |
-| Environment | `Naturium` `env_01SyJV2ZZD7JztCRhf8TZunb`: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org`, `bun.sh` + `github.com` (bun install) |
+| Environment | `Naturium` `env_01SyJV2ZZD7JztCRhf8TZunb`: `Cruva_API_Key` (Naturium's key) and `Slack_Token` (Clankers); the prompt maps them to `CRUVA_API_KEY` / `SLACK_BOT_TOKEN` in a run-local `.env`, allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org`, `bun.sh` + `github.com` (bun install) |
 | Delivery | `#elf-automations` `C0CFRUK6VU3` (Clankers is a member); failure notes DM Sohun `U0B5J6NH44T` |
 | Variant | B (REST engine; this repo is Bun-only). The two connector pulls are the GMV Max creative export and the marketplace trending pull |
 
@@ -51,8 +51,10 @@ before W. L30 = END-29..END. WEEKS = the 8 Monday-to-Sunday weeks, oldest first,
 the Sunday on or before END.
 
 SETUP
-mkdir -p clients/naturium/data/weekly-exec-report/<END>. Check CRUVA_API_KEY is set (print set/MISSING only, never a value) and stop with
-the failure note if it is missing. Run `export PATH="$HOME/.bun/bin:$PATH"; command -v bun >/dev/null || (curl -fsSL https://bun.sh/install | bash); bun --version`,
+mkdir -p clients/naturium/data/weekly-exec-report/<END>. The environment stores the Cruva key as Cruva_API_Key and the Slack token
+as Slack_Token. Map them once, without printing values: `printf 'CRUVA_API_KEY=%s\nSLACK_BOT_TOKEN=%s\n'
+"${CRUVA_API_KEY:-$Cruva_API_Key}" "${SLACK_BOT_TOKEN:-$Slack_Token}" > .env` (Bun loads .env for every command; never commit it).
+Then check with `grep -q '^CRUVA_API_KEY=.' .env && echo set || echo MISSING` and stop with the failure note if it is missing. Run `export PATH="$HOME/.bun/bin:$PATH"; command -v bun >/dev/null || (curl -fsSL https://bun.sh/install | bash); bun --version`,
 then `bunx playwright install chromium` (the deck is printed to PDF with it). If either fails, send the
 failure note naming the command and the blocked host if the error names one.
 Run `bun skills/weekly-exec-report/engine/lib/slack.ts doctor
