@@ -34,7 +34,8 @@ export interface ReportConfig {
   /** Slack user id that gets failure notes, never the channel. */
   fallback_dm: string;
   timezone: string;
-  storage: { supabase_url_env: string; key_env: string; bucket: string };
+  /** Legacy (Supabase-hosted PDF link). Delivery now attaches the PDF through lib/slack.ts; optional. */
+  storage?: { supabase_url_env: string; key_env: string; bucket: string };
   /** Deck look: "house" (default, the original) or "brandbook" (giant caps, brand-colour cover, rounded cards). */
   deck_theme?: "house" | "brandbook";
   /** True when the shop's GMV Max budgets are placeholder sentinels: pacing and cap are then n/a. */
@@ -43,7 +44,7 @@ export interface ReportConfig {
 
 const REQUIRED = [
   "brand", "brand_short", "cruva_shop_id", "tiktok_brand_id", "trending_query", "trending_kind",
-  "brand_color", "slack_channel", "fallback_dm", "timezone", "storage", "budget_sentinel",
+  "brand_color", "slack_channel", "fallback_dm", "timezone", "budget_sentinel",
 ] as const;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -61,9 +62,11 @@ export function parseReportConfig(raw: unknown, where = "weekly-exec-report.json
     const v = c[k];
     if (v !== undefined && !(typeof v === "string" && HEX.test(v))) throw new Error(`${where}: "${k}" must be #RRGGBB, got ${JSON.stringify(v)}`);
   }
-  const s = c.storage as Record<string, unknown>;
-  for (const k of ["supabase_url_env", "key_env", "bucket"]) {
-    if (typeof s?.[k] !== "string" || !s[k]) throw new Error(`${where}: storage.${k} is missing`);
+  if (c.storage !== undefined) {
+    const s = c.storage as Record<string, unknown>;
+    for (const k of ["supabase_url_env", "key_env", "bucket"]) {
+      if (typeof s?.[k] !== "string" || !s[k]) throw new Error(`${where}: storage.${k} is missing`);
+    }
   }
   if (c.deck_theme !== undefined && c.deck_theme !== "house" && c.deck_theme !== "brandbook") throw new Error(`${where}: "deck_theme" must be "house" or "brandbook", got ${JSON.stringify(c.deck_theme)}`);
   if (typeof c.budget_sentinel !== "boolean") throw new Error(`${where}: "budget_sentinel" must be true or false`);

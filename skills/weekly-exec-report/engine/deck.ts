@@ -192,7 +192,7 @@ export function headlineText(f: Facts, data: WeeklyExecData, rc: ReportConfig): 
     `- Shop GMV ${usd(s.total_gmv.total_count)} (${signed(s.total_gmv.percent_change)})`,
     `- Active creators ${int(s.distinct_creators.total_count)} (${signed(s.distinct_creators.percent_change)})`,
     ...(f.ads.detail ? [`- Ad ROAS ${f.ads.detail.totalsW.ad_roi == null ? "n/a" : f.ads.detail.totalsW.ad_roi.toFixed(2) + "x"}`] : []),
-    `Full deck attached.`,
+    `Full deck below.`,
   ];
   return lines.join("\n");
 }
