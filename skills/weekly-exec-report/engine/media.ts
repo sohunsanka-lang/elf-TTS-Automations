@@ -11,6 +11,9 @@
  *       the tool returned a link: download the MP4, check it is a video, cut two frames, delete the MP4.
  *   bun skills/weekly-exec-report/engine/media.ts mark  --dir <data dir> --id <video_id> --status unavailable|error --note '<the tool's text>'
  *       the tool said "No download URL found" (unavailable), or failed twice some other way (error).
+ *   bun skills/weekly-exec-report/engine/media.ts close --dir <data dir>
+ *       the call limit is reached with videos still unchecked: settle with what is confirmed. Those
+ *       slots stay empty (the deck shows fewer videos) instead of the report failing over frames.
  *
  * Writes <data dir>/media.json (the ledger) and <data dir>/frames/<id>-a.jpg, -b.jpg.
  * Never calls TikTok or Cruva itself; the only network call is downloading the link it is given.
@@ -99,7 +102,7 @@ if (import.meta.main) {
   const arg = (k: string) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1] : undefined);
   const dirArg = arg("dir");
   if (!cmd || !dirArg) {
-    console.error("usage: media.ts next|fetch|mark --dir <data dir> [--id <video_id>] [--url '<link>'] [--status unavailable|error] [--note '<text>']");
+    console.error("usage: media.ts next|fetch|mark|close --dir <data dir> [--id <video_id>] [--url '<link>'] [--status unavailable|error] [--note '<text>']");
     process.exit(2);
   }
   const dir = resolve(dirArg);
@@ -132,6 +135,10 @@ if (import.meta.main) {
     ledger[id] = entry;
     writeLedger(dir, ledger);
     console.log(`${id} ${status}`);
+  } else if (cmd === "close") {
+    const left = nextToCheck(facts.videoBuckets ?? {}, ledger).length;
+    writeFileSync(join(dir, "media-closed.json"), JSON.stringify({ closedAt: new Date().toISOString(), unchecked: left }, null, 1));
+    console.log(`closed with ${left} video(s) unchecked: those slots stay empty. Now run weekly-exec-report.ts --render-only.`);
   } else {
     console.error(`unknown command ${cmd}`);
     process.exit(2);

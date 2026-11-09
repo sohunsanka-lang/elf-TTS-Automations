@@ -167,12 +167,13 @@ means it is not. TikTok's oEmbed, Embed Player and video pages are not used; the
 bun skills/weekly-exec-report/engine/media.ts next  --dir <data dir>     # the calls still to make; remaining=0 when done
 bun skills/weekly-exec-report/engine/media.ts fetch --dir <data dir> --id <video_id> --url '<the tool's link>'
 bun skills/weekly-exec-report/engine/media.ts mark  --dir <data dir> --id <video_id> --status unavailable|error --note '<the tool's text>'
+bun skills/weekly-exec-report/engine/media.ts close --dir <data dir>     # call budget (30) spent: settle short, empty slots
 bun skills/weekly-exec-report/engine/weekly-exec-report.ts --client <client> --end <W end> --render-only
 ```
 
 `fetch` downloads the MP4, checks it is a video, cuts an opening frame and a mid-video frame (540px
 JPEG, `frames/<id>-a.jpg`, `-b.jpg`) with ffmpeg, and deletes the MP4. `mark --status unavailable`
-refuses unless the note carries the tool's own words. The ledger is `media.json`; `--render-only`
+refuses unless the note carries the tool's own words. A creator whose first 2 checks fail is skipped (a private account fails on every video). After 30 calls, `close` settles with what is confirmed, so the report never fails over videos. The ledger is `media.json`; `--render-only`
 settles the picks onto `facts.json` so `messages.md` and the deck agree. `deck.ts --final` refuses while
 a needed video is unchecked. Without ffmpeg (`apt-get install -y ffmpeg`, or a static build in
 `$HOME/bin`) availability is still checked and the cards show no frame.

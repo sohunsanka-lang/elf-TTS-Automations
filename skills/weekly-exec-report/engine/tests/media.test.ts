@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { NEED, nextToCheck, resolveBuckets, walkBucket, type Group, type MediaLedger, type VideoRef } from "../lib/media/buckets.ts";
+import { MAX_FAILS, NEED, nextToCheck, resolveBuckets, walkBucket, type Group, type MediaLedger, type VideoRef } from "../lib/media/buckets.ts";
 import { canonicalUrl, videoIdOf } from "../lib/media/tiktok.ts";
 import { ffmpegPath, ffprobePath } from "../lib/media/frames.ts";
 import { fetchVideo, markEntry } from "../media.ts";
@@ -40,9 +40,19 @@ describe("buckets: top N available", () => {
     const w = walkBucket([g("creatorA", "20000001", "20000002"), g("creatorB", "20000003")], 2, { "20000001": gone(), "20000002": ok(), "20000003": ok() });
     expect(w.picks.map((p) => [p.group.key, p.video.id])).toEqual([["creatorA", "20000002"], ["creatorB", "20000003"]]);
   });
-  test("a group that fails twice is skipped, so a private account cannot eat the round", () => {
-    const w = walkBucket([g("private", "21000001", "21000002", "21000003"), g("next", "21000004")], 1, { "21000001": gone(), "21000002": gone() });
+  test("creators: a group that fails twice is skipped, so a private account cannot eat the round", () => {
+    const w = walkBucket([g("private", "21000001", "21000002", "21000003"), g("next", "21000004")], 1, { "21000001": gone(), "21000002": gone() }, MAX_FAILS.creators);
     expect(w.needed.map((x) => x.id)).toEqual(["21000004"]);
+  });
+  test("past the cap a video already checked available is still used", () => {
+    const w = walkBucket([g("c", "22000001", "22000002", "22000003")], 1, { "22000001": gone(), "22000002": gone(), "22000003": ok() }, 2);
+    expect(w.picks.map((p) => p.video.id)).toEqual(["22000003"]);
+  });
+  test("products have no cap: two dead videos do not drop a top product", () => {
+    expect(MAX_FAILS.products).toBeUndefined();
+    const b = { products: [g("topProduct", "23000001", "23000002", "23000003")] };
+    expect(nextToCheck(b, { "23000001": gone(), "23000002": gone() }).map((x) => x.id)).toEqual(["23000003"]);
+    expect(nextToCheck({ creators: b.products }, { "23000001": gone(), "23000002": gone() })).toEqual([]);
   });
   test("a video in two buckets is asked for once", () => {
     const todo = nextToCheck({ newW: [g("a", "30000001")], l30: [g("a", "30000001"), g("b", "30000002")] }, {});
@@ -122,6 +132,15 @@ describe("applyMedia: picks persisted onto facts", () => {
   });
   test("unchecked videos are counted, so --final can refuse", () => {
     expect(applyMedia(base, {}, true).media!.unresolved).toBeGreaterThan(0);
+  });
+  test("closed at the call limit: nothing blocks --final, the empty slots are counted, unchecked videos are not shown", () => {
+    const m = applyMedia(base, { "60000001": gone() }, true, true);
+    expect(m.media!.unresolved).toBe(0);
+    expect(m.media!.unfilled).toBeGreaterThan(0);
+    expect(m.spotlights).toEqual([]);
+  });
+  test("confirmed-unavailable ids are listed for every later list to drop", () => {
+    expect(applyMedia(base, { "60000001": gone(), "60000002": ok() }, true).media!.excluded).toEqual(["60000001"]);
   });
 });
 

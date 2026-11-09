@@ -14,7 +14,7 @@ Clankers Slack app through `skills/weekly-exec-report/engine/lib/slack.ts`; see 
 | Model | `claude-sonnet-5`, Bash only |
 | Connectors | Cruva (`mcp.cruva.com`, lists "Naturium US"). Nothing else |
 | Repo | this one, branch `main` |
-| Environment | elf environment: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org` |
+| Environment | elf environment: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org`; the media step adds `uptikdownloads.s3.amazonaws.com` and an ffmpeg source (apt mirrors, or `johnvansickle.com`). Not yet added to the live environment |
 | Delivery | `#elf-automations` `C0CFRUK6VU3` (Clankers is a member); failure notes DM Sohun `U0B5J6NH44T` |
 | Variant | B (REST engine; this repo is Bun-only). The two connector pulls are the GMV Max creative export and the marketplace trending pull |
 
@@ -84,7 +84,7 @@ active handles and the "Creators With Posts" stat differ by more than 3 percent,
 failure note.
 
 MEDIA (which videos the deck may show; only the top few per section are checked, never every video)
-Let D = clients/naturium/data/weekly-exec-report/<END>. Loop, at most 4 rounds:
+Let D = clients/naturium/data/weekly-exec-report/<END>. Budget: 30 get_video_download_url calls in total (a normal week needs 12 to 16). Loop:
 1. `bun skills/weekly-exec-report/engine/media.ts next --dir D`. Each line it prints is one call to make,
    with its exact arguments. It ends with remaining=N; at remaining=0 the loop is done.
 2. For each printed line, one at a time: get_video_download_url(shop_id, video_id, handle) on the Cruva connector.
@@ -95,6 +95,8 @@ Let D = clients/naturium/data/weekly-exec-report/<END>. Loop, at most 4 rounds:
      That video is private, deleted or region-blocked and is left out of the deck; the next one in line takes its place.
    - Any other failure, twice: `... media.ts mark --dir D --id <video_id> --status error --note '<the error>'`.
    Never mark a video unavailable from your own judgement: only the tool's words count (mark refuses otherwise).
+3. If the budget is spent and remaining is still above 0: `bun skills/weekly-exec-report/engine/media.ts close --dir D`.
+   The unchecked slots stay empty and the deck shows fewer videos. Never fail or delay the report over videos.
 Then run `bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config clients/naturium/configs/weekly-exec-report.json --client naturium --end <END> --render-only`.
 It prints a "videos:" line with the counts. Read clients/naturium/deliverables/weekly-exec-report-<END>/messages.md
 for the numbers and the open [[AGENT: ...]] slots.

@@ -121,6 +121,8 @@ export interface MediaSummary {
   frames: Record<string, string[]>;
   /** Ids the tool said are unavailable, or that failed: dropped from every video list, text included. */
   excluded?: string[];
+  /** Set when the run closed the media step at its call limit (media.ts close): slots left empty. */
+  unfilled?: number;
 }
 
 interface CampaignLine {
@@ -415,7 +417,7 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
  * why a video works, which needs Cruva's analysis), else the first available; spotlight 2 is the
  * first available L30 video that is not spotlight 1.
  */
-export function applyMedia(f: Facts, ledger: MediaLedger, checkAvailability: boolean): Facts {
+export function applyMedia(f: Facts, ledger: MediaLedger, checkAvailability: boolean, closed = false): Facts {
   if (!f.videoBuckets) return f;
   const r = resolveBuckets(f.videoBuckets, ledger, checkAvailability);
   const p = r.picks;
@@ -440,7 +442,9 @@ export function applyMedia(f: Facts, ledger: MediaLedger, checkAvailability: boo
     checked: vals.length,
     unavailable: vals.filter((e) => e.status === "unavailable").length,
     errors: vals.filter((e) => e.status === "error").length,
-    unresolved: r.unresolved,
+    // closed: the step stopped at its call limit; still-unchecked slots stay empty instead of blocking --final
+    unresolved: closed ? 0 : r.unresolved,
+    ...(closed && r.unresolved ? { unfilled: r.unresolved } : {}),
     frames,
     excluded: Object.entries(ledger).filter(([, e]) => e.status !== "available").map(([id]) => id),
   };
@@ -634,7 +638,7 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
       ...(f.creativePicks?.length ? [``, `The creatives slide shows: ${f.creativePicks.map((c) => `@${c.video.handle}`).join(", ")} (checked available, in this order).`] : []),
       ``,
       ins?.hookClusters ?? slot(f.creativePicks?.length
-        ? `hook clusters across the ${f.creativePicks.length} creatives the slide shows (named above), from their hooks above only; say how many have no Cruva hook`
+        ? `hook clusters across the ${f.creativePicks.length} creatives the slide shows (named above), from their hooks above only; say how many have no hook analysis yet. Client-facing: never name a tool or vendor`
         : "hook clusters and recurring selling points across these 7 creatives, from the hooks shown above only; say how many have no Cruva hook"),
     ].join("\n"));
   } else {
@@ -741,7 +745,7 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
       ``,
       ...(f.media
         ? [f.media.checkedAvailability
-            ? `:lock: ${int(f.media.checked)} videos checked with Cruva's download tool: ${int(f.media.unavailable)} private, deleted or region-blocked and ${int(f.media.errors)} failed checks, all left out of the video slides.${f.media.unresolved ? ` ${int(f.media.unresolved)} still unchecked: run media.ts next.` : ""}`
+            ? `:lock: ${int(f.media.checked)} videos checked with Cruva's download tool: ${int(f.media.unavailable)} private, deleted or region-blocked and ${int(f.media.errors)} failed checks, all left out of the video slides.${f.media.unresolved ? ` ${int(f.media.unresolved)} still unchecked: run media.ts next.` : ""}${f.media.unfilled ? ` The check stopped at its call limit, so ${int(f.media.unfilled)} video slot(s) are left empty.` : ""}`
             : `:lock: Video availability not checked (video_media is off): videos are shown as ranked.`, ``]
         : []),
       ...sp,
@@ -801,9 +805,9 @@ if (import.meta.main) {
   // Settle the video picks against the media ledger (empty before the media step) and persist them.
   const ledgerPath = resolve(dataDir, "media.json");
   const ledger: MediaLedger = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, "utf8")) : {};
-  facts = applyMedia(facts, ledger, rc.video_media !== false);
+  facts = applyMedia(facts, ledger, rc.video_media !== false, existsSync(resolve(dataDir, "media-closed.json")));
   writeFileSync(factsPath, JSON.stringify(facts, null, 1));
-  if (facts.media) console.log(`videos: checked ${facts.media.checked}, ${facts.media.unavailable} unavailable, ${facts.media.errors} errors, ${facts.media.unresolved} still to check${facts.media.unresolved ? " (run media.ts next)" : ""}`);
+  if (facts.media) console.log(`videos: checked ${facts.media.checked}, ${facts.media.unavailable} unavailable, ${facts.media.errors} errors, ${facts.media.unresolved} still to check${facts.media.unresolved ? " (run media.ts next)" : ""}${facts.media.unfilled ? `, ${facts.media.unfilled} slot(s) left empty (closed at the call limit)` : ""}`);
 
   buildTrending(dataDir, end, rc); // from trending-products.csv, when the marketplace pull has been saved
   const read = <T>(f: string): T | null => (existsSync(resolve(dataDir, f)) ? JSON.parse(readFileSync(resolve(dataDir, f), "utf8")) : null);

@@ -7,7 +7,7 @@
  * private, deleted or region-blocked. Evidence for that choice: reference/tiktok/video-media-notes.md.
  *
  * Each bucket shows its top N AVAILABLE groups: walk the ranked groups, take each group's first
- * available video, skip a group whose videos are all unavailable (or that failed MAX_FAILS_PER_GROUP times). Nothing here calls the network.
+ * available video, skip a group whose videos are all unavailable (creators: after MAX_FAILS failed checks). Nothing here calls the network.
  */
 
 export interface VideoRef {
@@ -37,11 +37,13 @@ export type BucketKey = "newW" | "l30" | "creators" | "products" | "ads" | "comp
 export type Buckets = Partial<Record<BucketKey, Group[]>>;
 
 /**
- * Failed checks (unavailable or error) a group may use before the bucket moves to the next group.
- * A creator whose account went private fails on every video; without a cap one creator would eat the
- * whole round (seen 2026-11-09: @rileyknowsdeals, 3 of 3 videos "No download URL found").
+ * Failed checks (unavailable or error) a group may use before no more of its videos are requested.
+ * Creators only: a creator whose account went private fails on every video, so without a cap one
+ * creator eats the round (seen 2026-11-09: @rileyknowsdeals, 3 of 3 "No download URL found"). A
+ * product's videos come from different creators, so one dead video says nothing about the next.
+ * Past the cap a video the ledger already marks available is still used.
  */
-export const MAX_FAILS_PER_GROUP = 2;
+export const MAX_FAILS: Partial<Record<BucketKey, number>> = { creators: 2 };
 
 /** How many available groups each bucket shows. */
 export const NEED: Record<BucketKey, number> = { newW: 3, l30: 3, creators: 3, products: 3, ads: 3, competitors: 2 };
@@ -69,7 +71,7 @@ export interface Pick {
  * videos that must be checked before the bucket is settled (each counted optimistically, so a round
  * asks for no more than it could use). An `error` counts as not available: never guessed either way.
  */
-export function walkBucket(groups: Group[], need: number, ledger: MediaLedger): { picks: Pick[]; needed: VideoRef[] } {
+export function walkBucket(groups: Group[], need: number, ledger: MediaLedger, maxFails = Infinity): { picks: Pick[]; needed: VideoRef[] } {
   const picks: Pick[] = [];
   const needed: VideoRef[] = [];
   for (const [i, g] of groups.entries()) {
@@ -77,13 +79,10 @@ export function walkBucket(groups: Group[], need: number, ledger: MediaLedger): 
     let fails = 0;
     for (const v of g.videos) {
       const st = ledger[v.id]?.status;
-      if (st === "unavailable" || st === "error") {
-        if (++fails >= MAX_FAILS_PER_GROUP) break;
-        continue;
-      }
-      if (st === "available") picks.push({ group: g, video: v, rank: i + 1 });
-      else needed.push(v);
-      break;
+      if (st === "unavailable" || st === "error") { fails++; continue; }
+      if (st === "available") { picks.push({ group: g, video: v, rank: i + 1 }); break; }
+      if (fails < maxFails) { needed.push(v); break; }
+      // past the cap: request nothing more for this group, but keep looking for a checked one
     }
   }
   return { picks, needed };
@@ -93,7 +92,7 @@ export function walkBucket(groups: Group[], need: number, ledger: MediaLedger): 
 export function nextToCheck(buckets: Buckets, ledger: MediaLedger): Array<VideoRef & { buckets: BucketKey[] }> {
   const out = new Map<string, VideoRef & { buckets: BucketKey[] }>();
   for (const k of Object.keys(NEED) as BucketKey[]) {
-    for (const v of walkBucket(buckets[k] ?? [], NEED[k], ledger).needed) {
+    for (const v of walkBucket(buckets[k] ?? [], NEED[k], ledger, MAX_FAILS[k]).needed) {
       const have = out.get(v.id);
       if (have) have.buckets.push(k);
       else out.set(v.id, { ...v, buckets: [k] });
@@ -121,7 +120,7 @@ export function resolveBuckets(buckets: Buckets, ledger: MediaLedger, checkAvail
       picks[k] = groups.slice(0, NEED[k]).filter((g) => g.videos.length).map((g, i) => ({ group: g, video: g.videos[0]!, rank: i + 1 }));
       continue;
     }
-    const w = walkBucket(groups, NEED[k], ledger);
+    const w = walkBucket(groups, NEED[k], ledger, MAX_FAILS[k]);
     picks[k] = w.picks;
     unresolved += w.needed.length;
   }

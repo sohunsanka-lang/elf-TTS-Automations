@@ -41,6 +41,9 @@ from `clients/<client>/configs/weekly-exec-report.json`, and record the trigger 
   (`cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`) and the npm
   registry, since `bunx playwright install chromium` fetches the package first. A blocked host answers
   403 "request blocked: no rule or allowlist entry allows host"; add the host named in the error.
+- The media step also needs `uptikdownloads.s3.amazonaws.com` (the MP4 links the Cruva download tool
+  returns; blocked, every fetch errors and no frames are cut) and an ffmpeg source: the distro's apt
+  mirrors, or `johnvansickle.com` for the static build.
 - The engine has no runtime dependencies, so the routine runs no `bun install`.
 
 ## What has been settled
@@ -225,7 +228,7 @@ active handles and the "Creators With Posts" stat differ by more than 3 percent,
 failure note.
 
 MEDIA (which videos the deck may show; only the top few per section are checked, never every video)
-Loop, at most 4 rounds:
+Budget: 30 get_video_download_url calls in total (a normal week needs 12 to 16). Loop:
 1. `bun skills/weekly-exec-report/engine/media.ts next --dir {{WORKDIR}}`. Each line it prints is one call to
    make, with its exact arguments. It ends with remaining=N; at remaining=0 the loop is done.
 2. For each printed line, one at a time: get_video_download_url(shop_id, video_id, handle) on the Cruva connector.
@@ -236,6 +239,8 @@ Loop, at most 4 rounds:
      That video is private, deleted or region-blocked and is left out of the deck; the next one in line takes its place.
    - Any other failure, twice: `... media.ts mark --dir {{WORKDIR}} --id <video_id> --status error --note '<the error>'`.
    Never mark a video unavailable from your own judgement: only the tool's words count (mark refuses otherwise).
+3. If the budget is spent and remaining is still above 0: `bun skills/weekly-exec-report/engine/media.ts close --dir {{WORKDIR}}`.
+   The unchecked slots stay empty and the deck shows fewer videos. Never fail or delay the report over videos.
 Then run the COMPUTE command again with `--render-only`. It prints a "videos:" line with the counts. Read
 clients/{{CLIENT}}/deliverables/weekly-exec-report-<END>/messages.md for the numbers and the open [[AGENT: ...]] slots.
 ```

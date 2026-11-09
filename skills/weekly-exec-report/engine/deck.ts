@@ -223,8 +223,8 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     workingAffiliates: working(f.working.affiliates, ins?.workingAffiliates, "affiliate videos"),
     takeaways: takeaways.length ? takeaways : [slot("3-4 takeaways: what moved most, one budget increase, one cut or review, one retention fact")],
     spotlights: spotlights.length ? { items: spotlights } : null,
-    creatorCards: creatorCards.length ? { sub: `Posts from ${span(f.W)}, GMV to date. Cover = each creator's best video`, items: creatorCards } : null,
-    products: products.length ? { sub: "Top products by GMV this week. Cover = the product's best video, last 30 days", takeaway: ins?.productTakeaway ?? slot("productTakeaway"), items: products } : null,
+    creatorCards: creatorCards.length ? { sub: `Posts from ${span(f.W)}, GMV to date. Available videos only`, items: creatorCards } : null,
+    products: products.length ? { sub: "By GMV this week. Cover = best available video, last 30 days", takeaway: ins?.productTakeaway ?? slot("productTakeaway"), items: products } : null,
     levels,
     trendingVideos,
   };
