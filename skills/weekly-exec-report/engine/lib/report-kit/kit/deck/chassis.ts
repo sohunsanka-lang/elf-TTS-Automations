@@ -73,7 +73,10 @@ body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust
 .slide .vc-cap{font-size:12px;line-height:1.3;color:var(--ink);margin-top:3px}
 .slide .sp{display:grid;grid-template-columns:auto 1fr;gap:48px;flex:1;min-height:0}
 .slide .sp-left{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.slide .sp-phones{display:flex;gap:12px}
 .slide .sp-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:224px}
+.slide .sp-phones.two + .sp-chips{width:100%}
+.slide .sp-phones.two .vc-phone.lg{height:330px}
 .slide .sp-chip{background:var(--card);padding:8px 10px;display:flex;flex-direction:column}
 .slide .sp-chip b{font-size:24px;line-height:1.1}
 .slide .sp-chip span{font-size:10px;text-transform:uppercase;letter-spacing:.08em}

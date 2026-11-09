@@ -57,6 +57,9 @@ the failure note if it is missing. Run `bun skills/weekly-exec-report/engine/lib
 failed), send the failure note with doctor's FAIL line, then end; when the token line itself failed,
 end (no message can be sent).
 `bunx playwright install chromium` (the deck is printed to PDF with it).
+ffmpeg cuts the video frames: `command -v ffmpeg && command -v ffprobe || (apt-get install -y -qq ffmpeg || sudo -n apt-get install -y -qq ffmpeg)`.
+If that fails: `mkdir -p $HOME/bin && curl -sfL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar -xJ -C /tmp && cp /tmp/ffmpeg-*-static/ffmpeg /tmp/ffmpeg-*-static/ffprobe $HOME/bin/`.
+If both fail, carry on: the media step still checks availability and the deck shows linked cards without frames.
 
 FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches everything else itself)
 1. list_gmv_max_creatives(shop_id 6adba19eb9636dd660d577b0, performance_from/performance_to = L30, as_csv:true). The
@@ -78,8 +81,23 @@ COMPUTE
 bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config clients/naturium/configs/weekly-exec-report.json --client naturium --end <END>.
 It gathers every number over REST, builds trending.json from the CSV, and prints the cross-check line. If
 active handles and the "Creators With Posts" stat differ by more than 3 percent, stop and send the
-failure note. Read clients/naturium/deliverables/weekly-exec-report-<END>/messages.md for the numbers and
-the open [[AGENT: ...]] slots.
+failure note.
+
+MEDIA (which videos the deck may show; only the top few per section are checked, never every video)
+Let D = clients/naturium/data/weekly-exec-report/<END>. Loop, at most 4 rounds:
+1. `bun skills/weekly-exec-report/engine/media.ts next --dir D`. Each line it prints is one call to make,
+   with its exact arguments. It ends with remaining=N; at remaining=0 the loop is done.
+2. For each printed line, one at a time: get_video_download_url(shop_id, video_id, handle) on the Cruva connector.
+   - It returns an https link: at once run `bun skills/weekly-exec-report/engine/media.ts fetch --dir D --id <video_id> --url '<link>'`
+     (it downloads the MP4, cuts two frames and deletes the MP4; the link expires in an hour).
+     If fetch prints "error", ask the tool once more for a fresh link and fetch again.
+   - It answers with text containing "No download URL found": `bun skills/weekly-exec-report/engine/media.ts mark --dir D --id <video_id> --status unavailable --note '<the tool's text, verbatim>'`.
+     That video is private, deleted or region-blocked and is left out of the deck; the next one in line takes its place.
+   - Any other failure, twice: `... media.ts mark --dir D --id <video_id> --status error --note '<the error>'`.
+   Never mark a video unavailable from your own judgement: only the tool's words count (mark refuses otherwise).
+Then run `bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config clients/naturium/configs/weekly-exec-report.json --client naturium --end <END> --render-only`.
+It prints a "videos:" line with the counts. Read clients/naturium/deliverables/weekly-exec-report-<END>/messages.md
+for the numbers and the open [[AGENT: ...]] slots.
 
 INSIGHTS
 Write clients/naturium/data/weekly-exec-report/<END>/insights.json:
@@ -87,8 +105,8 @@ Write clients/naturium/data/weekly-exec-report/<END>/insights.json:
  "spotlights": [{"why": [{"title": "...", "body": "..."}, {"title": "...", "body": "..."}]}, ...],
  "productTakeaway": "..."}
 Slide space is fixed, so length is enforced: a passage over its cap fails the build. Write short.
-- hookClusters: up to 3 sentences, each under 140 characters, on the hooks and selling points in
-  message 6. Quote only hooks printed there.
+- hookClusters: up to 3 sentences, each under 140 characters, on the hooks of the creatives the slide
+  shows (named in message 6 under "The creatives slide shows"). Quote only hooks printed there.
 - workingAds / workingAffiliates: two sentences, under 250 characters in total, the same shape on
   both slides. First, the three winning traits printed in that block, each with its percentage.
   Second, what to brief creators on next, naming one hook or selling point printed there. This is an

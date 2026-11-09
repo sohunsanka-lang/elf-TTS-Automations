@@ -30,8 +30,8 @@ describe("weekly-exec deck adapter", () => {
     const data = toDeckData({ config: rc, facts: facts(), trending, insights }, slots);
     expect(slots).toEqual([]);
     const { html, slides } = renderDeck(deck, data, { brand, logo: { dataUri: LOGO }, brandName: rc.brand });
-    // cover, program, creators, retention x2, ads, creatives, momentum, working ads, takeaways (affiliates not enough)
-    expect(slides).toBe(10);
+    // cover, program, creators, retention (one slide since kit f228269), ads, creatives, momentum, working ads, takeaways
+    expect(slides).toBe(9);
     expect(html).toContain("Example Brand");
   });
 
@@ -46,7 +46,7 @@ describe("weekly-exec deck adapter", () => {
     f.ads.detail = null;
     const data = toDeckData({ config: rc, facts: f, trending, insights });
     expect(data.ads).toBeNull();
-    expect(renderDeck(deck, data, { brand }).slides).toBe(9);
+    expect(renderDeck(deck, data, { brand }).slides).toBe(8);
   });
 
   test("missing insights leave visible agent slots", () => {

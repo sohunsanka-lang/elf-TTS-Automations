@@ -112,6 +112,8 @@ export interface VideoCard {
   url: string;
   /** The cover as an inline `data:image/...` URI (decks are self-contained). Absent = a styled placeholder that still links. */
   cover?: string;
+  /** A second frame (e.g. mid-video). Only the spotlight shows it, as a second phone. */
+  cover2?: string;
   stats: VideoStat[];
   /** One short line under the stats: the hook, or a best-video note. */
   caption?: string;
@@ -155,7 +157,7 @@ export function spotlightBody(s: Spotlight, where = "spotlight"): string {
   const stats = capList(`${where}.stats`, s.video.stats, 2);
   capList(`${where}.why`, s.why, 2);
   return `<div class="sp">
-<div class="sp-left">${phone(s.video, "lg")}<div class="sp-chips">${stats.map((x, i) => `<div class="sp-chip${i ? " alt" : ""}"><b>${esc(capText(`${where}.stat`, x.value, 10))}</b><span>${esc(capText(`${where}.stat`, x.label, 26))}</span></div>`).join("")}</div></div>
+<div class="sp-left"><div class="sp-phones${safeCover(s.video.cover2) ? " two" : ""}">${phone(s.video, "lg")}${safeCover(s.video.cover2) ? phone({ ...s.video, cover: s.video.cover2 }, "lg") : ""}</div><div class="sp-chips">${stats.map((x, i) => `<div class="sp-chip${i ? " alt" : ""}"><b>${esc(capText(`${where}.stat`, x.value, 10))}</b><span>${esc(capText(`${where}.stat`, x.label, 26))}</span></div>`).join("")}</div></div>
 <div class="sp-right"><div class="sp-tag">${esc(capText(`${where}.tag`, s.tag, 40))} &middot; ${esc(capText(`${where}.handle`, s.video.handle, 30))}</div>
 <div class="sl-h3">Overview</div><p class="sp-ov" data-slot="${where}.overview">${esc(capText(`${where}.overview`, s.overview, 330))}</p>
 <div class="sl-h3">Why this works</div><div class="sp-why">${s.why.map((w) => `<div class="sp-card"><b>${esc(capText(`${where}.why.title`, w.title, 40))}</b><p>${esc(capText(`${where}.why.body`, w.body, 170))}</p></div>`).join("")}</div>

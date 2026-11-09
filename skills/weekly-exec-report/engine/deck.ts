@@ -13,6 +13,7 @@
  * exists the deck carries a visible [[AGENT: ...]] slot and --final refuses to finish.
  * Numbers are never invented here: every figure comes from facts.json.
  */
+import { videoIdOf } from "./lib/media/tiktok.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { configPathFromArgs, loadReportConfig, type ReportConfig } from "./config.ts";
@@ -22,7 +23,6 @@ import { assertDeckFits } from "./lib/report-kit/kit/render-probe.ts";
 import deck, { type WeeklyExecData } from "./lib/report-kit/decks/weekly-exec-deck.ts";
 import { int, md, monthName, pct, retentionRead, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
 import type { Facts, VideoRef } from "./weekly-exec-report.ts";
-import { videoIdOf } from "./lib/media/tiktok.ts";
 import type { PatternBlock } from "./lib/cruva/patterns.ts";
 
 const ROOT = resolve(import.meta.dir, "../../..");
@@ -53,8 +53,8 @@ export interface DeckInputs {
   facts: Facts;
   trending: Trending | null;
   insights: Insights | null;
-  /** Inline cover (data URI) for a video id, when one was saved this run. */
-  coverOf?: (id: string | undefined) => string | undefined;
+  /** Inline frame (data URI) for a video id: 0 = opening frame, 1 = mid-video frame. Undefined when none was cut. */
+  coverOf?: (id: string | undefined, which?: 0 | 1) => string | undefined;
 }
 
 /** Map the engine's model onto the kit's weekly-exec-deck shape. `slots` collects open agent placeholders. */
@@ -106,9 +106,20 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
 
   const fromAds = d?.topBySpend ? [...d.topBySpend, ...(d.topByRoi ?? [])] : null;
   // both paths are the last 30 days (the creatives export window), never "this week"
-  const creativesTitle = fromAds ? "Top ad creatives, last 30 days" : "Top creatives by GMV, last 30 days";
-  const creativesSub = fromAds ? "Ranked by ad spend and ROI" : "Videos posted in the last 30 days, ranked by GMV to date (no ad export this run)";
-  const creatives: WeeklyExecData["creatives"] = fromAds
+  const picks = f.creativePicks;
+  const adsPicked = picks ? picks[0]?.kind === "ads" : !!fromAds;
+  const creativesTitle = adsPicked ? "Top ad creatives, last 30 days" : "Top creatives by GMV, last 30 days";
+  const creativesSub = adsPicked ? "Ranked by ad spend, available videos only" : "Videos posted in the last 30 days, ranked by GMV to date, available videos only";
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  const creatives: WeeklyExecData["creatives"] = picks
+    ? picks.map(({ kind, video: v, meta }) => ({
+        handle: clip(at(v.handle), 28),
+        figs: clip(kind === "ads" ? `${moneyShort(num(meta.spend) ?? 0)} spend · ${roas(num(meta.roi))} ROI · ${int(num(meta.orders) ?? 0)} orders` : `${moneyShort(v.gmv)} GMV · ${countShort(v.views)} views`, 70),
+        hook: clip(v.hook ?? v.product, 110),
+        url: v.url,
+        ...(coverOf(v.id) ? { cover: coverOf(v.id) } : {}),
+      }))
+    : fromAds
     ? fromAds.slice(0, 6).map((c) => ({ handle: clip(at(c.handle), 28), figs: clip(`${moneyShort(c.spend)} spend · ${roas(c.roi)} ROI · ${int(c.orders)} orders`, 70), hook: clip(c.hook ?? c.product, 110), url: c.url || null, ...(coverOf(c.id) ? { cover: coverOf(c.id) } : {}) }))
     : [...f.topCreativesL30, ...f.topEfficientL30].slice(0, 6).map((c) => ({ handle: clip(at(c.handle), 28), figs: clip(`${moneyShort(c.gmv)} GMV · ${countShort(c.views)} views`, 70), hook: clip(c.hook ?? c.product, 110), url: c.url || null, ...(coverOf(c.id) ? { cover: coverOf(c.id) } : {}) }));
 
@@ -137,11 +148,12 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   };
 
   // ─── video-led sections (absent in facts written before 2026-11-09) ─── //
-  const card = (v: VideoRef, stats: { value: string; label: string }[], extra: { title?: string; caption?: string } = {}) => ({
+  const card = (v: VideoRef, stats: { value: string; label: string }[], extra: { title?: string; caption?: string; second?: boolean } = {}) => ({
     ...(extra.title ? { title: clip(extra.title, 48) } : {}),
     handle: clip(at(v.handle), 30),
     url: v.url,
     ...(coverOf(v.id) ? { cover: coverOf(v.id) } : {}),
+    ...(extra.second && coverOf(v.id, 1) ? { cover2: coverOf(v.id, 1) } : {}),
     stats,
     ...(extra.caption ? { caption: clip(extra.caption, 110) } : {}),
   });
@@ -150,7 +162,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     return {
       tag: v.tag,
       title: clip(v.hook ? `"${v.hook}"` : shortName(v.product), 90),
-      video: card(v, [{ value: moneyShort(v.gmv), label: "GMV to date" }, { value: countShort(v.views), label: "Views" }]),
+      video: card(v, [{ value: moneyShort(v.gmv), label: "GMV to date" }, { value: countShort(v.views), label: "Views" }], { second: true }),
       overview: clip(v.overview ?? `No content overview from Cruva for this video. Product: ${shortName(v.product)}.`, 330),
       why: why?.length === 2 ? why : [{ title: "Why it works", body: slot(`spotlights[${i}].why[0]`) }, { title: "Why it works", body: slot(`spotlights[${i}].why[1]`) }],
     };
@@ -167,9 +179,10 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const levels = f.levels?.length
     ? { note: "Creators who posted in the last 30 days, ranked by GMV from those posts.", rows: f.levels.map((r) => ({ level: r.level, creators: r.creators, gmvShare: r.gmvShare, gmv: r.gmv, medianVideos: r.medianVideos, activeThisWeek: pct(r.postedInW) })) }
     : null;
-  const compVideos = (trending?.competitorVideos ?? []).slice(0, 2).filter((v) => v.url && coverOf(videoIdOf(v.url) ?? undefined));
+  // competitor videos: only the ones the download tool confirmed, and only with a frame (a blank card adds nothing here)
+  const compVideos = (f.competitorPicks ?? []).filter((x) => coverOf(x.video.id)).slice(0, 2);
   const trendingVideos = compVideos.length
-    ? { items: compVideos.map((v) => ({ title: clip(v.brand, 48), handle: clip(at(v.handle), 30), url: v.url, cover: coverOf(videoIdOf(v.url) ?? undefined), stats: v.views != null ? [{ value: countShort(v.views), label: "views" }] : [] })) }
+    ? { items: compVideos.map(({ video: v, meta }) => ({ title: clip(String(meta.brand ?? "Competitor"), 48), handle: clip(at(v.handle), 30), url: v.url, cover: coverOf(v.id), stats: num(meta.views) != null ? [{ value: countShort(num(meta.views)!), label: "views" }] : [] })) }
     : null;
 
   // no .slice here: a passage over the slide cap must fail the build, not lose a conclusion quietly
@@ -204,7 +217,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     creativesSub,
     creatives,
     hookClusters: hookClusters.length ? hookClusters : [slot("hook clusters across the creatives shown")],
-    newIn: f.newInW.slice(0, 6).map((c) => ({ handle: clip(at(c.handle), 40), gmv: c.gmv })),
+    newIn: f.newInW.filter((c) => !(f.media?.excluded ?? []).includes(c.id ?? videoIdOf(c.url) ?? "")).slice(0, 5).map((c) => ({ handle: clip(at(c.handle), 40), gmv: c.gmv })),
     trending: trendingLines.slice(0, 5),
     workingAds: working(f.working.ads, ins?.workingAds, "ad creatives"),
     workingAffiliates: working(f.working.affiliates, ins?.workingAffiliates, "affiliate videos"),
@@ -259,9 +272,9 @@ if (import.meta.main) {
 
   const slots: string[] = [];
   const coverMime: Record<string, string> = { ".jpg": "image/jpeg", ".webp": "image/webp", ".png": "image/png" };
-  const coverOf = (id: string | undefined) => {
-    const file = id ? facts.media?.covers[id] : undefined;
-    const path = file ? resolve(dataDir, "covers", file) : null;
+  const coverOf = (id: string | undefined, which: 0 | 1 = 0) => {
+    const file = id ? facts.media?.frames?.[id]?.[which] : undefined;
+    const path = file ? resolve(dataDir, file) : null;
     return path && existsSync(path) ? `data:${coverMime[extname(path)] ?? "image/jpeg"};base64,${readFileSync(path).toString("base64")}` : undefined;
   };
   const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json"), coverOf }, slots);
@@ -279,6 +292,10 @@ if (import.meta.main) {
   const markers = (html.match(/\[\[AGENT/g) ?? []).length;
   const open = Math.max(slots.length, markers);
   if (argv.includes("--final")) {
+    if (facts.media?.checkedAvailability && facts.media.unresolved > 0) {
+      console.error(`--final: ${facts.media.unresolved} video(s) the slides need were never checked. Run media.ts next, check them with get_video_download_url, then weekly-exec-report.ts --render-only.`);
+      process.exit(1);
+    }
     if (open) {
       console.error(`--final: ${open} [[AGENT: …]] marker(s) still open. Fill trending.json / insights.json first.`);
       process.exit(1);

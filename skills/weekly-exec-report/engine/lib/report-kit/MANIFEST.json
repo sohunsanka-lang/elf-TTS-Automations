@@ -1,6 +1,6 @@
 {
   "source": "clankers-report-kit",
-  "commit": "c5aa5d4",
+  "commit": "f228269",
   "synced": "2026-11-09",
   "files": {
     "kit/report-chassis/components.ts": "dc21c7e1120c8ff3",
@@ -18,10 +18,10 @@
     "kit/fill.ts": "2226be793459518f",
     "kit/deck.ts": "80ef6e9f730a16c1",
     "kit/render-probe.ts": "2e8481b0adb8b185",
-    "kit/deck/chassis.ts": "186041022860b17f",
-    "kit/deck/slides.ts": "39e51a2e90bc93bd",
+    "kit/deck/chassis.ts": "eb397bc6704d4ce3",
+    "kit/deck/slides.ts": "a1382cf822aff745",
     "kit/deck/editorial.ts": "5418b61ce2f5e330",
-    "kit/deck/brandbook.ts": "4e8f743d1989308f",
+    "kit/deck/brandbook.ts": "47af4fd2f254b431",
     "pages/dark-horse-outreach.ts": "1e92bba9ba867d4f",
     "pages/weekly-client-report.ts": "6a09e2974b06453c",
     "pages/affiliate-health-score.ts": "173caa6b33acf064",
@@ -31,7 +31,7 @@
     "pages/index.ts": "60a489c6f8d45069",
     "pages/forecast.ts": "9f0ef3cdcc7a866a",
     "pages/creative-brief.ts": "4c08da5fc49f1dba",
-    "decks/weekly-exec-deck.ts": "a003c2beef9d0b84",
+    "decks/weekly-exec-deck.ts": "d3800ad5dc08aded",
     "decks/index.ts": "7bd04e56de967326",
     "kit.ts": "04abe5337672ff05"
   }

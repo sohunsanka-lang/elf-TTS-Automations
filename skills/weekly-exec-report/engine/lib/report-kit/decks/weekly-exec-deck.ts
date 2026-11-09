@@ -11,7 +11,7 @@ import { bulletList, capText, columns, creativeCards, heading, kpiGrid, ranked, 
 import { esc } from "../kit/house-skin/index.ts";
 
 const KPI = { label: "string", value: "string", delta: "number?", note: "string?", goodWhen: "string?" };
-const VIDEO = { title: "string?", handle: "string", url: "string", cover: "string?", stats: [{ value: "string", label: "string" }], caption: "string?" };
+const VIDEO = { title: "string?", handle: "string", url: "string", cover: "string?", cover2: "string?", stats: [{ value: "string", label: "string" }], caption: "string?" };
 const WORKING = {
   "?": "optional",
   coverage: "string",
@@ -252,21 +252,19 @@ const deck: Deck<WeeklyExecData> = {
         ) + `<p class="legend">${esc(capText("levels.note", d.levels.note, 160))}</p>`,
       });
     }
+    // one retention slide: the 8-week trend and this week's groups, then whether new cohorts stick
     out.push({
       eyebrow: "Retention",
       title: capText("retention.label", d.retention.label, 80),
-      sub: "Active creators and GMV, last 8 weeks",
-      body: columns(
-        "wide-left",
-        trend(d.retention.weeks.map((w) => ({ label: w.week, bar: w.active, line: w.gmv })), { barLabel: "Active creators", lineLabel: "Affiliate GMV", fmtLine: (n) => "$" + compact(n) }),
-        heading("This week") + simpleTable(["Group", "Creators"], d.retention.window.map((w) => [w.label, w.value]), { maxRows: 6, where: "retention.window" }),
-      ),
-    });
-    out.push({
-      eyebrow: "Retention",
-      title: "Do new creators keep posting and earning?",
-      sub: "Share posting again and earning again. Earned = sales to date on that month's posts",
-      body: simpleTable(["Cohort", "Creators", "Posted again (m1 / m2)", "Earned again (m1 / m2)"], d.cohorts.map((c) => [c.cohort, compact(c.size), c.posted, c.earned]), { maxRows: 8, where: "cohorts" }) + (d.bottleneck ? `<p class="legend">${esc(capText("bottleneck", d.bottleneck, 160))}</p>` : ""),
+      sub: "Active creators and GMV, last 8 weeks. Cohorts: share posting and earning again in months 1 and 2",
+      body:
+        columns(
+          "wide-left",
+          trend(d.retention.weeks.map((w) => ({ label: w.week, bar: w.active, line: w.gmv })), { barLabel: "Active creators", lineLabel: "Affiliate GMV", fmtLine: (n) => "$" + compact(n) }),
+          simpleTable(["This week", "Creators"], d.retention.window.map((w) => [w.label, w.value]), { maxRows: 6, where: "retention.window" }),
+        ) +
+        simpleTable(["Cohort", "Creators", "Posted again (m1 / m2)", "Earned again (m1 / m2)"], d.cohorts.slice(-3).map((c) => [c.cohort, compact(c.size), c.posted, c.earned]), { maxRows: 3, where: "cohorts" }) +
+        (d.bottleneck ? `<p class="legend">${esc(capText("bottleneck", d.bottleneck, 160))}</p>` : ""),
     });
     if (d.ads) {
       out.push({
@@ -300,6 +298,8 @@ const deck: Deck<WeeklyExecData> = {
 const nth = <A>(n: number, f: (i: number) => A): A[] => Array.from({ length: n }, (_, i) => f(i));
 const near = (n: number): string => ("A passage that uses most of the room it is given on its slide, " as string).repeat(4).slice(0, n - 1).trimEnd() + ".";
 const ex = deck.example;
+/** A 1x1 placeholder so the stress render measures the two-frame spotlight (no real imagery in the kit). */
+const PX = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 deck.stress = {
   ...ex,
   kpis: nth(8, (i) => ({ label: `Metric number ${i + 1}`, value: "$1,234K", delta: i % 2 ? -3.5 : 4.2, note: "a note near its cap of chars" })),
@@ -315,7 +315,7 @@ deck.stress = {
   workingAds: { coverage: near(140), lead: near(260), traits: nth(6, (i) => ({ label: `Trait label ${i + 1}`, value: "A value near forty chars wide ok" })), hooks: nth(3, () => near(150)), points: nth(3, () => near(150)) },
   workingAffiliates: { coverage: near(140), lead: near(260), traits: nth(6, (i) => ({ label: `Trait label ${i + 1}`, value: "A value near forty chars wide ok" })), hooks: nth(3, () => near(150)), points: nth(3, () => near(150)) },
   takeaways: nth(5, () => near(200)),
-  spotlights: { items: nth(2, (i) => ({ tag: "#1 video this week, a tag", title: near(90), video: { handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "$12,345", label: "GMV to date, near cap" }, { value: "1.2M", label: "Views" }] }, overview: near(330), why: nth(2, () => ({ title: "A why-card title near forty chars", body: near(170) })) })) },
+  spotlights: { items: nth(2, (i) => ({ tag: "#1 video this week, a tag", title: near(90), video: { handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", cover: PX, cover2: PX, stats: [{ value: "$12,345", label: "GMV to date, near cap" }, { value: "1.2M", label: "Views" }] }, overview: near(330), why: nth(2, () => ({ title: "A why-card title near forty chars", body: near(170) })) })) },
   creatorCards: { sub: near(90), items: nth(4, (i) => ({ handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "$12,345", label: "GMV" }, { value: "17", label: "videos, 6 earning" }], caption: near(110) })) },
   products: { sub: near(90), takeaway: near(200), items: nth(3, (i) => ({ title: "A product name that runs to the cap of 48", handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "$12,345", label: "GMV, +123% vs prior" }, { value: "100%", label: "from affiliates" }], caption: near(110) })) },
   levels: { note: near(160), rows: ex.levels!.rows },

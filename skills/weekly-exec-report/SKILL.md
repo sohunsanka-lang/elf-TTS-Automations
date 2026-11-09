@@ -65,7 +65,7 @@ Check the two stamps named above. Stale → `/cruva-probe` Step 1a first.
 - `trending_query`, `trending_kind`: the category text search, and what a real competitor product is.
 - `recipient` (optional): prints a "For …" line on the thread.
 - `brand_color`, `brand_color_deep` (optional), `logo` (optional, repo path): the deck's look.
-- `deck_theme` (optional, `house` or `brandbook`, default `house`): `brandbook` renders giant uppercase titles, a brand-colour cover with the deep-tone headline and the logo in white, pill labels and rounded tint cards. Same 10 or 11 slides and the same numbers; only the look changes.
+- `deck_theme` (optional, `house` or `brandbook`, default `house`): `brandbook` renders giant uppercase titles, a brand-colour cover with the deep-tone headline and the logo in white, pill labels and rounded tint cards. Same slides and the same numbers; only the look changes.
 - `slack_channel`, `fallback_dm`: where the deck goes, and who gets failure notes (never the channel).
 - `timezone`: the day boundary for "yesterday".
 - `storage` (optional, legacy): no longer read; the PDF is attached to the Slack message.
@@ -135,8 +135,8 @@ Write `insights.json` next to `facts.json`:
 
 Slide space is fixed, so length is enforced: a passage over its cap fails the build and names the field.
 
-- `hookClusters`: up to 3 sentences, each under 140 characters, on the hooks and selling points in the
-  top-creatives part of `messages.md`. Quote only hooks printed there.
+- `hookClusters`: up to 3 sentences, each under 140 characters, on the hooks of the creatives the slide
+  shows (named in `messages.md` under "The creatives slide shows"). Quote only hooks printed there.
 - `workingAds` / `workingAffiliates`: two sentences, under 250 characters in total, the same shape on
   both slides. First, the three winning traits printed in that block, each with its percentage. Second,
   what to brief creators on next, naming one hook or selling point printed there. Exec framing: no
@@ -150,15 +150,35 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
 - `productTakeaway`: one sentence under 200 characters on the top products and their best videos.
 - No em-dashes. Client-facing copy: tight, plain, number-led.
 
-### Video media (automatic)
+### Video media (between Step 2 and Step 5)
 
-The engine reads each shown video's public TikTok page (`www.tiktok.com/@h/video/<id>`) for its status
-and cover. Private or removed videos are left out of every video-level section (spotlights, creatives,
-best-video picks, what's-working cohorts); shop GMV totals are untouched. Covers are saved to
-`covers/` next to `facts.json` and inlined into the deck, each phone frame linking to the video. If
-TikTok is unreachable the videos are kept and the slides show placeholder frames that still link.
-Turn it off per client with `"video_media": false`; set the creator-level cuts with
-`"creator_levels": [10, 50]`.
+Every video slide (spotlights, top creators, top products, creatives, competitor videos) shows only
+videos that are still public. Shop GMV totals are untouched. Only the videos a slide would show are
+checked: the top 3 per section (2 competitor videos), walking down the ranked list when one is gone.
+That is about 12 to 16 checks a week, never the whole history.
+
+The one source is the Cruva connector tool `get_video_download_url(shop_id, video_id, handle)`:
+an https link back means the video is available (the MP4 also gives the frames), and the text
+"No download URL found for this video. It may be private, deleted, or unavailable in this region."
+means it is not. TikTok's oEmbed, Embed Player and video pages are not used; the tested reasons are in
+[`reference/tiktok/video-media-notes.md`](../../reference/tiktok/video-media-notes.md).
+
+```bash
+bun skills/weekly-exec-report/engine/media.ts next  --dir <data dir>     # the calls still to make; remaining=0 when done
+bun skills/weekly-exec-report/engine/media.ts fetch --dir <data dir> --id <video_id> --url '<the tool's link>'
+bun skills/weekly-exec-report/engine/media.ts mark  --dir <data dir> --id <video_id> --status unavailable|error --note '<the tool's text>'
+bun skills/weekly-exec-report/engine/weekly-exec-report.ts --client <client> --end <W end> --render-only
+```
+
+`fetch` downloads the MP4, checks it is a video, cuts an opening frame and a mid-video frame (540px
+JPEG, `frames/<id>-a.jpg`, `-b.jpg`) with ffmpeg, and deletes the MP4. `mark --status unavailable`
+refuses unless the note carries the tool's own words. The ledger is `media.json`; `--render-only`
+settles the picks onto `facts.json` so `messages.md` and the deck agree. `deck.ts --final` refuses while
+a needed video is unchecked. Without ffmpeg (`apt-get install -y ffmpeg`, or a static build in
+`$HOME/bin`) availability is still checked and the cards show no frame.
+
+Turn the step off per client with `"video_media": false` (videos are then shown as ranked, unchecked,
+and messages.md says so); set the creator-level cuts with `"creator_levels": [10, 50]`.
 
 ## Step 6 — build the deck
 
@@ -195,17 +215,22 @@ The slides are the kit's `weekly-exec-deck` (`engine/lib/report-kit`, vendored f
 `scripts/check-kit.ts` fails on any local edit). 1280×720, one slide per PDF page, cover on the brand
 colour with the logo on a paper chip, fonts embedded, no external requests. In order:
 
-1. **Cover** — brand, period, one number-led verdict sentence.
-2. **Program performance** — W vs P tiles; the shop-health score is a tile.
-3. **Top creators** — ranked on GMV to date.
-4. **Retention** — 8-week active-creator and GMV trend, and this week's new / returning / retained / reactivated / churned.
-5. **Settled cohorts** — share posting again and earning again, and the sample pipeline's biggest drop-off.
-6. **GMV Max** — spend, revenue, ROI tiles and the campaign table. Omitted when the shop has no campaigns.
-7. **Top creatives** — cards with TikTok links, ad figures and hooks, labelled with their real window.
-8. **New and trending** — new creators earning, and the marketplace sample.
-9. **What's working: ads** — exactly three winning traits (those the top half leads on first, then the most common among top performers). Omitted when too few creatives are analysed.
-10. **What's working: affiliates** — same, for affiliate videos.
-11. **Takeaways** — what to do next week.
+1. **Cover**: brand, period, one number-led verdict sentence.
+2. **Program performance**: W vs P tiles; the shop-health score is a line under them.
+3. **Spotlight 1**: the first available new video of W that has a Cruva hook. Two phone frames (opening and mid-video), GMV and views chips, Cruva's overview and two "why this works" cards.
+4. **Spotlight 2**: the first available video of L30 by GMV, same layout.
+5. **Top creators**: the top 3 creators of W with an available video, each with a frame of their best one.
+6. **Products**: the top 3 products by W GMV, each with its best available video, and the product takeaway.
+7. **Creator levels**: GMV share by rank band (`creator_levels`), creators, median videos, share posting in W.
+8. **Retention**: 8-week trend, this week's new / returning / retained / reactivated / churned, the last 3 settled cohorts and the sample pipeline's biggest drop-off.
+9. **GMV Max**: spend, revenue, ROAS tiles and the campaign table. Omitted when the shop has no campaigns.
+10. **Top creatives**: the top 3 available ad creatives by L30 spend (L30 GMV without the export), with frames, figures and hooks.
+11. **New and trending**: top new videos of W (unavailable ones left out), the marketplace sample and 2 competitor videos.
+12. **What's working: ads**: exactly three winning traits. Omitted when too few creatives are analysed.
+13. **What's working: affiliates**: same, for affiliate videos.
+14. **Takeaways**: what to do next week.
+
+Every video frame links to its TikTok video. A slide with no available video drops it.
 
 Copy rules: number-led titles, no metaphors, no em-dashes. The retention title says what it measures
 ("Newer creator cohorts are posting again more/less", "Cohort retention is mixed"); it never says
