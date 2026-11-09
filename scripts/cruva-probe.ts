@@ -79,7 +79,7 @@ function documentedRoutes(): Probe[] {
     { path: "/shop/products", method: "POST", documented: "standard", body: { page_size: 5 } },
     { path: "/shop/sps", method: "GET", documented: "standard" },
     { path: "/timeseries/affiliates", method: "POST", documented: "standard", body: { ...range, page_size: 5 } },
-    { path: "/timeseries/videos", method: "POST", documented: "standard", body: { ...range, page_size: 5 } },
+    { path: "/timeseries/videos", method: "POST", documented: "standard", body: { search_params: { ...range, sort_by: "gmv", sort_direction: "DESC" }, page_size: 5 } },
     { path: "/timeseries/products", method: "POST", documented: "standard", body: { ...range, page_size: 5 } },
     { path: "/affiliate/crm/list", method: "POST", documented: "standard", body: { page_size: 5 } },
     { path: "/affiliate/videos/list", method: "POST", documented: "standard", body: { page_size: 5 } },

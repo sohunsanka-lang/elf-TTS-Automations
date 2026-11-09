@@ -7,10 +7,9 @@
  *   - Includes BOTH performance metrics (gmv, views, ctr, conversion_rate, …)
  *     AND Cruva's AI content analysis (content_overview, transcript, hooks[],
  *     title).
- *   - Per the API docs, the endpoint is filterable by handle and product.
- *     We pass a `product_ids` filter when available; if Cruva returns rows
- *     without honoring it, the orchestrator falls back to client-side
- *     filtering on the row's `productIds`.
+ *   - Body per the 2026-11-09 spec: date_range, sort and product_id go inside
+ *     `search_params` (top-level fields are ignored). Client-side product
+ *     filtering stays as a guard.
  *
  * Auth pattern:
  *   - x-api-key header  (the shop.s Cruva API key; CRUVA_API_KEY or --api-key-env)
@@ -26,7 +25,7 @@ import { SchemaDriftError, UnrecognizedEnvelopeError } from "./api-guard.ts";
 
 export const CRUVA_BASE_URL = "https://api.cruva.com/v1";
 export const CRUVA_VIDEOS_PATH = "/timeseries/videos";
-export const CRUVA_TIMEOUT_MS = 30_000;
+export const CRUVA_TIMEOUT_MS = 75_000; // past Cruva's 60 s query ceiling
 
 export type Fetcher = typeof fetch;
 
@@ -93,14 +92,16 @@ export interface TopVideosArgs {
   fetcher?: Fetcher;
 }
 
+/** Body per the Cruva spec (2026-11-09): every filter lives in `search_params`; top-level filters are ignored. */
 interface CruvaListBody {
-  date_from: string;
-  date_to: string;
   page_size: number;
   page_number: number;
-  sort_by: string;
-  sort_direction: "desc" | "asc";
-  product_ids?: string[];
+  search_params: {
+    date_range: { from: string; to: string };
+    sort_by: string;
+    sort_direction: "DESC" | "ASC";
+    product_id?: string;
+  };
 }
 
 // --------------------------------------------------------------------------- //
@@ -118,18 +119,18 @@ export function buildListBody(args: {
   const end = args.now;
   const start = new Date(end.getTime() - args.windowDays * 24 * 60 * 60 * 1000);
   const body: CruvaListBody = {
-    date_from: start.toISOString().slice(0, 10),
-    date_to: end.toISOString().slice(0, 10),
     page_size: args.limit,
     page_number: args.page ?? 1,
-    sort_by: args.metric,
-    sort_direction: "desc",
+    search_params: {
+      date_range: { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) },
+      sort_by: args.metric,
+      sort_direction: "DESC",
+    },
   };
-  // Sent for forward-compatibility only — Cruva currently IGNORES this filter and
-  // returns the shop's videos across every SKU. Never rely on it; callers that need
-  // one product must filter client-side (see fetchVideosForProduct).
-  if (args.productIds && args.productIds.length > 0) {
-    body.product_ids = args.productIds;
+  // The documented filter is a single `product_id` inside search_params, and it is honored
+  // (re-probed 2026-11-09). With several ids we send none and filter client-side.
+  if (args.productIds && args.productIds.length === 1) {
+    body.search_params.product_id = args.productIds[0];
   }
   return body;
 }
@@ -195,7 +196,8 @@ export async function fetchTopVideos(args: TopVideosArgs): Promise<CruvaVideo[]>
   if (rows[0]) requireVideoRowShape(rows[0]);
   let videos = rows.map(normalizeVideo);
 
-  // Cruva IGNORES product_ids, so filter client-side. Critically: an empty match
+  // Server filters a single product_id; we still filter client-side (several ids, and a
+  // guard if the server ever stops honoring it). Critically: an empty match
   // stays empty. The previous version fell back to the unfiltered rows when nothing
   // matched, which silently returned OTHER products' videos into a per-SKU teardown.
   if (args.productIds && args.productIds.length > 0) {
@@ -501,10 +503,9 @@ export interface ProductVideosResult {
 /**
  * Fetch up to `want` videos FOR ONE PRODUCT.
  *
- * Cruva's `product_ids` filter is ignored server-side, so a single page of `want`
- * rows yields only the fraction that happen to belong to this SKU. This pages
- * through the shop's videos (largest GMV first) and filters client-side until it
- * has `want` matches or runs out.
+ * Sends the documented `search_params.product_id` filter (honored server-side since the
+ * body moved to the spec shape, 2026-11-09), and still filters client-side as a guard,
+ * paging until it has `want` matches or runs out.
  *
  * Returns `short: true` when it could not reach `want` — the caller must surface
  * that rather than pass a thin pull off as a full one.
