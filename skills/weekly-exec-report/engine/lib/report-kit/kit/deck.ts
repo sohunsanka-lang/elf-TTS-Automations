@@ -46,5 +46,11 @@ export function renderDeck<T>(deck: Deck<T>, data: T, opts: RenderOpts & { theme
   const frames = specs.map((s, i) =>
     slideFrame({ eyebrow: s.eyebrow, title: s.title, sub: s.sub, body: s.body, cls: s.cls, bare: s.cls === "cover", n: i + 1, total: specs.length, brand, label }),
   );
-  return { html: deckDocument({ title: `${name} ${deck.label(data)}`, slides: frames, skin, brand, theme: opts.theme }), slides: specs.length };
+  return { html: deckDocument({ title: `${name} ${deck.label(data)}`, slides: frames, skin, brand, theme: opts.theme, accent: rawAccent(opts.brand) ?? skin.clay }), slides: specs.length };
+}
+
+/** The brand accent as the client gave it, before the house contrast guard darkens it for white type. */
+function rawAccent(brand: unknown): string | undefined {
+  const a = (brand as { accent?: unknown } | null | undefined)?.accent;
+  return typeof a === "string" && /^#[0-9a-fA-F]{6}$/.test(a) ? a.toUpperCase() : undefined;
 }

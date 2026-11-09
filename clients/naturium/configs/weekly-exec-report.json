@@ -11,10 +11,10 @@
   "slack_channel": "C0CFRUK6VU3",
   "fallback_dm": "U0B5J6NH44T",
   "timezone": "America/Los_Angeles",
-  "deck_theme": "brandbook",
+  "deck_theme": "editorial",
   "budget_sentinel": false,
   "_trending_comment": "[VERIFY] trending_query and trending_kind drafted 2026-11-08 (serums are Naturium's largest facial range in the brand guide); confirm the category the team wants watched.",
-  "_deck_theme_comment": "brandbook chosen 2026-11-08 after rendering both: coral cover and uppercase sans headers match the guide (Averta ALL CAPS headers); house rendered a black cover with no coral.",
+  "_deck_theme_comment": "editorial since 2026-11-09 (user: the brandbook look had none of Naturium's design and read like CAKES): stone ground, Canela-style serif sentence-case titles, mono pill eyebrows, true Brand Coral #FD8F7D as fill only with black type, per the Naturium Brand Guide 2026.",
   "_logo_comment": "Add \"logo\": \"clients/naturium/brand/logo.png\" once the PNG exists (not in the repo yet); the deck renders without it.",
   "_slack_comment": "Delivered by the Clankers Slack app (engine/lib/slack.ts). #elf-automations; failure notes DM Sohun."
 }
