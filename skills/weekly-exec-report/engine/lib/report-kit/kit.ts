@@ -84,7 +84,7 @@ try {
       const brandPath = opt("brand");
       const logoPath = opt("logo");
       const logo = logoPath && existsSync(logoPath) ? { dataUri: `data:${MIME[extname(logoPath).toLowerCase()] ?? "image/png"};base64,${readFileSync(logoPath).toString("base64")}` } : undefined;
-      const { html, slides } = renderDeck(d, data, { brand: brandPath ? loadBrandTokens(brandPath) : null, logo, skin: opt("skin") as SkinName | undefined, brandName: opt("name"), theme: opt("theme") as "house" | "brandbook" | undefined });
+      const { html, slides } = renderDeck(d, data, { brand: brandPath ? loadBrandTokens(brandPath) : null, logo, skin: opt("skin") as SkinName | undefined, brandName: opt("name"), theme: opt("theme") as "house" | "brandbook" | "editorial" | undefined });
       if (opt("out")) out(opt("out"), html);
       const pdf = opt("pdf");
       if (pdf) {

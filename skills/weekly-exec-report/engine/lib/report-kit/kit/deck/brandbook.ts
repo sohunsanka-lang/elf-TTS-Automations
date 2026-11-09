@@ -79,5 +79,8 @@ ${S}.cover .cv-logo{position:absolute;right:64px;bottom:44px;margin:0;padding:0;
 /* a single-colour wordmark goes white on the brand ground so it stays legible */
 ${S}.cover .cv-logo img{height:72px;filter:brightness(0) invert(1)}
 ${S}.cover .sl-foot{visibility:hidden}
+/* video-led slides: brand-book headlines run to three lines, so the phones are shorter */
+.deck.bb .slide .vc-phone.lg{height:290px}.deck.bb .slide .vc-phone.md{height:220px}.deck.bb .slide .vc-phone.sm{height:165px}
+.deck.bb .slide .sp-chips{width:200px}.deck.bb .slide .sp-why{gap:10px}
 `;
 }

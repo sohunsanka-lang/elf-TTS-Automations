@@ -75,6 +75,24 @@ ${S} .panel{background:transparent;padding:0}
 ${S} .legend-row{color:${SOFT}}
 ${S} .legend-row .sw{border:0;border-radius:50%}
 
+/* video-led slides: black phone bezels, brand-colour chips, hairline cards */
+${S} .vc-phone{border-color:#000000;background:${PANEL}}
+${S} .vc-handle{font-family:var(--font-heading);font-weight:400;font-size:15px}
+${S} .vc-title{font-family:var(--font-mono);font-weight:500;font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+${S} .vc-stat{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:${SOFT}}
+${S} .vc-stat b{font-family:var(--font-body);color:#000000;font-weight:600;letter-spacing:0}
+${S} .vc-cap{font-size:12px;color:#000000}
+${S} .sp-chip{background:#FFFFFF;border-radius:2px;border-top:1px solid #000000}
+${S} .sp-chip.alt{background:var(--ed-accent);border-top-color:var(--ed-accent)}
+${S} .sp-chip b{font-family:var(--font-heading);font-weight:400;font-size:30px;color:#000000}
+${S} .sp-chip span{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.14em;color:#000000}
+${S} .sp-tag{font-family:var(--font-mono);font-weight:500;font-size:10.5px;letter-spacing:.14em;color:#000000}
+${S} .sp-title{font-family:var(--font-heading);font-weight:400;font-size:38px;line-height:1.08;letter-spacing:-.01em;color:#000000}
+${S} .sp-ov{color:#000000}
+${S} .sp-card{background:#FFFFFF;border-radius:2px;border-top:3px solid var(--ed-accent)}
+${S} .sp-card b{font-family:var(--font-heading);font-weight:400;font-size:19px}
+${S} .sp-link{font-family:var(--font-mono);font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#000000;border-bottom:1px solid #000000}
+
 /* cover: stone ground, a full-height brand-colour block on the right carrying the verdict */
 ${S}.cover{background:linear-gradient(90deg, ${STONE} 0 58%, var(--ed-accent) 58% 100%);color:#000000;padding:64px 72px 0}
 ${S}.cover::before{content:attr(data-mark);position:absolute;left:72px;top:58px;font-family:var(--font-body);font-weight:800;font-size:15px;letter-spacing:.42em;color:#000000}

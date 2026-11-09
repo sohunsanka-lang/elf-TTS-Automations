@@ -83,7 +83,9 @@ the open [[AGENT: ...]] slots.
 
 INSIGHTS
 Write clients/naturium/data/weekly-exec-report/<END>/insights.json:
-{"hookClusters": "...", "takeaways": "...", "workingAds": "...", "workingAffiliates": "..."}
+{"hookClusters": "...", "takeaways": "...", "workingAds": "...", "workingAffiliates": "...",
+ "spotlights": [{"why": [{"title": "...", "body": "..."}, {"title": "...", "body": "..."}]}, ...],
+ "productTakeaway": "..."}
 Slide space is fixed, so length is enforced: a passage over its cap fails the build. Write short.
 - hookClusters: up to 3 sentences, each under 140 characters, on the hooks and selling points in
   message 6. Quote only hooks printed there.
@@ -91,6 +93,11 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
   both slides. First, the three winning traits printed in that block, each with its percentage.
   Second, what to brief creators on next, naming one hook or selling point printed there. This is an
   exec report: no comparisons to weaker videos. Skip a key if its block says too few are analysed.
+- spotlights: one entry per "Spotlight N" in the Video deep dives message, in order, each with
+  exactly two "why this works" cards. title under 40 characters, body under 170. Ground each card
+  in that video's printed hook, overview and selling points only (e.g. what the hook makes the
+  viewer want to see, how the product is shown). No numbers that are not printed there.
+- productTakeaway: one sentence under 200 characters on the top products and their best videos.
 - takeaways: 3 or 4 sentences, each under 190 characters. What moved most and why; one campaign
   that deserves a budget increase (or say none is budget-constrained); one campaign or creative to
   cut or review; the one retention fact worth repeating. Use only numbers already in the messages.

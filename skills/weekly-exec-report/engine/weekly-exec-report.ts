@@ -32,6 +32,7 @@ import { firstPosts, windowRetention, monthlyCohorts, settledCohorts, mondayWeek
 import { post } from "./lib/cruva/client.ts";
 import { fetchCampaigns, readCreativesCsv, spendLayers, type ShopAdTotals, type SpendLayers } from "./lib/cruva/gmvmax.ts";
 import { comparePatterns, MIN_ANALYSED, type PatternBlock, type PatternInput } from "./lib/cruva/patterns.ts";
+import { downloadCover, pool, videoIdOf, videoInfoMap, type VideoInfo } from "./lib/media/tiktok.ts";
 
 const ROOT = resolve(import.meta.dir, "../../..");
 const MAX_CHARS = 3500;
@@ -73,6 +74,51 @@ export interface Facts {
   crossCheck: { activeHandles: number; distinctCreatorsStat: number; newHandles: number; firstTimePostersStat: number };
   /** "What's working": Cruva content-analysis patterns, ad creatives vs organic affiliate videos. */
   working: { ads: PatternBlock | null; affiliates: PatternBlock };
+  /** Video-led slides. Every video here is public (checked on its TikTok page this run). */
+  /** The video-led fields below are absent in facts.json written before 2026-11-09. */
+  spotlights?: Spotlight[];
+  creatorCards?: { handle: string; gmv: number; videos: number; earning: number; best: VideoRef | null }[];
+  productsW?: { id: string; name: string; gmv: number; gmvP: number | null; affiliateShare: number | null; best: VideoRef | null }[];
+  /** Creators who posted in L30, ranked by GMV from those posts and cut into levels. */
+  levels?: LevelRow[];
+  media?: MediaSummary;
+}
+
+export interface VideoRef {
+  id: string;
+  handle: string;
+  url: string;
+  gmv: number;
+  views: number;
+  posted: string;
+  product: string;
+  hook: string | null;
+  overview: string | null;
+  /** Cruva's top selling points for this video, best first. */
+  points: string[];
+}
+export interface Spotlight extends VideoRef {
+  /** Why this video was picked, e.g. "#1 new video this week". */
+  tag: string;
+}
+export interface LevelRow {
+  level: string;
+  creators: number;
+  gmv: number;
+  gmvShare: number;
+  medianVideos: number;
+  /** Share of the level's creators who also posted in W, 0-100. */
+  postedInW: number;
+}
+export interface MediaSummary {
+  /** Videos whose TikTok page was read this run. */
+  checked: number;
+  /** Private or removed: left out of every video-level section. */
+  skippedPrivate: number;
+  /** Page unreadable (network or bot check): kept, shown without a cover. */
+  unknown: number;
+  /** video id -> cover file name under <dataDir>/covers/. */
+  covers: Record<string, string>;
 }
 
 interface CampaignLine {
@@ -88,6 +134,8 @@ interface CampaignLine {
 }
 
 interface AdCreative {
+  /** absent in facts.json written before 2026-11-09 */
+  id?: string;
   handle: string;
   spend: number;
   revenue: number;
@@ -114,6 +162,8 @@ interface AdsDetail {
 }
 
 interface Creative {
+  /** absent in facts.json written before 2026-11-09 */
+  id?: string;
   handle: string;
   gmv: number;
   views: number;
@@ -150,6 +200,16 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
   const hist = await loadVideoHistory(cfg, { through: end, log });
   const videos = hist.videos.filter((v) => v.posted && v.posted <= end);
   const first = firstPosts(videos);
+
+  // Public check: every earning L30 video (the pool every video-level section draws from).
+  // A private or removed post is left out of spotlights, creatives and the what's-working cohorts.
+  const l30All = videos.filter((v) => inWin(v.posted, L30));
+  let vis = new Map<string, VideoInfo>();
+  if (rc.video_media !== false) {
+    log(`video visibility (${l30All.filter((v) => v.gmv > 0).length} earning L30 videos)`);
+    vis = await videoInfoMap(l30All.filter((v) => v.gmv > 0).map((v) => v.url));
+  }
+  const isPrivate = (id: string) => vis.get(id)?.visibility === "private";
 
   // Top creators: videos POSTED in W, grouped by handle, ranked on GMV to date.
   const byHandle = new Map<string, { gmv: number; videos: number; earning: number }>();
@@ -200,12 +260,12 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
     const s = hooks.get(v.id);
     const best = (s?.hooks ?? []).slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
     return {
-      handle: v.handle, gmv: v.gmv, views: v.views, units: v.units, posted: v.posted,
+      id: v.id, handle: v.handle, gmv: v.gmv, views: v.views, units: v.units, posted: v.posted,
       product: shortName((v.product && names.get(v.product)) || "product not matched"),
       url: v.url, hook: best?.hook ?? null, overview: s?.content_overview ?? null,
     };
   };
-  const l30 = videos.filter((v) => inWin(v.posted, L30));
+  const l30 = l30All.filter((v) => !isPrivate(v.id));
   const topCreativesL30 = l30.filter((v) => v.gmv > 0).sort((a, b) => b.gmv - a.gmv).slice(0, 5).map(toCreative);
   const topIds = new Set(topCreativesL30.map((c) => c.url));
   const topEfficientL30 = l30
@@ -214,7 +274,7 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
     .map(toCreative)
     .filter((c) => !topIds.has(c.url))
     .slice(0, 2);
-  const newInW = videos.filter((v) => inWin(v.posted, W) && v.gmv > 0).sort((a, b) => b.gmv - a.gmv).slice(0, 5).map(toCreative);
+  const newInW = l30.filter((v) => inWin(v.posted, W) && v.gmv > 0).sort((a, b) => b.gmv - a.gmv).slice(0, 5).map(toCreative);
 
   // GMV Max. Totals (== /shop/stats ad_spend) come with the prior window in `prev`.
   // Listed campaign rows fall short of totals on this shop (p18); the gap is stated unlabelled.
@@ -237,13 +297,13 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
       const snapRow = hooks.get(c.video_id);
       const best = (snapRow?.hooks ?? []).slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
       return {
-        handle: c.handle, spend: c.ad_spend, revenue: c.gross_revenue, roi: c.roi, orders: c.orders,
+        id: c.video_id, handle: c.handle, spend: c.ad_spend, revenue: c.gross_revenue, roi: c.roi, orders: c.orders,
         holdPct: c.view_rate_2s && c.view_rate_6s != null ? (c.view_rate_6s / c.view_rate_2s) * 100 : null,
         status: c.status, product: shortName((c.product_id && names.get(c.product_id)) || "product not matched"),
         hook: best?.hook ?? null, url: c.video_link ?? `https://www.tiktok.com/@${c.handle}/video/${c.video_id}`,
       };
     };
-    const spent = cr ? cr.filter((c) => c.ad_spend > 0) : null;
+    const spent = cr ? cr.filter((c) => c.ad_spend > 0 && !isPrivate(c.video_id)) : null;
     const bySpend = spent ? spent.slice().sort((a, b) => b.ad_spend - a.ad_spend).slice(0, 5) : null;
     const topIdsAd = new Set((bySpend ?? []).map((c) => c.video_id));
     const byRoi = spent ? spent.filter((c) => c.ad_spend >= 100 && c.roi != null && !topIdsAd.has(c.video_id)).sort((a, b) => (b.roi ?? 0) - (a.roi ?? 0)).slice(0, 2) : null;
@@ -264,17 +324,83 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
   // What's working: Cruva's content analysis joined to the two cohorts.
   const byId = new Map(videos.map((v) => [v.id, v]));
   const adsCohort: PatternInput[] | null = creativesL30
-    ? creativesL30.filter((c) => c.ad_spend >= 100 && c.roi != null).map((c) => ({
+    ? creativesL30.filter((c) => c.ad_spend >= 100 && c.roi != null && !isPrivate(c.video_id)).map((c) => ({
         handle: c.handle, url: c.video_link ?? `https://www.tiktok.com/@${c.handle}/video/${c.video_id}`,
         metric: c.roi!, ...(byId.get(c.video_id)?.an ? { an: byId.get(c.video_id)!.an } : {}),
       }))
     : null;
   // All earning affiliate posts. GMV Max promotes nearly every video that sells (on 2026-09-24 only 53
   // earning L30 posts had no ad spend), so an organic-only cohort would be too thin to read.
-  const affCohort: PatternInput[] = videos
-    .filter((v) => inWin(v.posted, L30) && v.gmv > 0)
+  const affCohort: PatternInput[] = l30
+    .filter((v) => v.gmv > 0)
     .map((v) => ({ handle: v.handle, url: v.url, metric: v.gmv, ...(v.an ? { an: v.an } : {}) }));
   const working = { ads: adsCohort ? comparePatterns(adsCohort) : null, affiliates: comparePatterns(affCohort) };
+
+  // ─── video-led sections ─── //
+  const ref = (v: HistVideo): VideoRef => {
+    const c = toCreative(v);
+    return { id: v.id, handle: v.handle, url: v.url, gmv: v.gmv, views: v.views, posted: v.posted, product: c.product, hook: c.hook, overview: c.overview, points: (v.an?.sellingPoints ?? []).slice().sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.point) };
+  };
+  const earningL30 = l30.filter((v) => v.gmv > 0).sort((a, b) => b.gmv - a.gmv);
+  const spotlights: Spotlight[] = [];
+  // The spotlight explains WHY a video works, so it needs Cruva's analysis: take the top new video
+  // that has a hook, among the week's top 5; fall back to the #1 when none of them is analysed.
+  const newW = earningL30.filter((v) => inWin(v.posted, W));
+  const analysed = newW.slice(0, 5).find((v) => ref(v).hook);
+  const topNew = analysed ?? newW[0];
+  if (topNew) spotlights.push({ tag: topNew === newW[0] ? "#1 new video this week" : `#${newW.indexOf(topNew) + 1} new video this week`, ...ref(topNew) });
+  const topL30 = earningL30.find((v) => v.id !== topNew?.id);
+  if (topL30) spotlights.push({ tag: "#1 video, last 30 days", ...ref(topL30) });
+
+  const bestBy = (pred: (v: HistVideo) => boolean) => earningL30.find(pred) ?? null;
+  const creatorCards = topCreatorsW.slice(0, 4).map((c) => {
+    const b = bestBy((v) => v.handle === c.handle && inWin(v.posted, W)) ?? bestBy((v) => v.handle === c.handle);
+    return { ...c, best: b ? ref(b) : null };
+  });
+
+  log("products W, P");
+  const prodW = await productsInWindow(cfg, W);
+  const prodP = await productsInWindow(cfg, P);
+  const pPrev = new Map(prodP.map((x) => [String(x.product_id), x]));
+  const productsW = prodW
+    .filter((x) => x.total_gmv > 0)
+    .sort((a, b) => b.total_gmv - a.total_gmv)
+    .slice(0, 3)
+    .map((x) => {
+      const id = String(x.product_id);
+      const b = bestBy((v) => v.product === id);
+      return { id, name: shortName(names.get(id) || String(x.product_name ?? "Product")), gmv: x.total_gmv, gmvP: pPrev.get(id)?.total_gmv ?? null, affiliateShare: x.total_gmv ? (x.affiliate_gmv / x.total_gmv) * 100 : null, best: b ? ref(b) : null };
+    });
+
+  const levels = creatorLevels(l30All, W, rc.creator_levels ?? [10, 50]);
+
+  // Covers for every video a slide shows. Downloaded once into <dataDir>/covers/ (reused on a rerun).
+  const shown = new Set<string>([
+    ...spotlights.map((x) => x.id),
+    ...creatorCards.flatMap((c) => (c.best ? [c.best.id] : [])),
+    ...productsW.flatMap((x) => (x.best ? [x.best.id] : [])),
+    ...[...topCreativesL30, ...topEfficientL30, ...(detail?.topBySpend ?? []), ...(detail?.topByRoi ?? [])].flatMap((c) => (c.id ? [c.id] : [])),
+  ]);
+  const covers: Record<string, string> = {};
+  if (rc.video_media !== false && dataDir) {
+    // ad creatives and competitor videos were not in the earning-L30 pass; read their pages now
+    const compPath = resolve(dataDir, "competitor-videos.json");
+    const compUrls: string[] = existsSync(compPath) ? (JSON.parse(readFileSync(compPath, "utf8")) as { url?: string }[]).map((x) => x.url ?? "").filter(Boolean) : [];
+    const adUrls = [...(detail?.topBySpend ?? []), ...(detail?.topByRoi ?? [])].map((c) => c.url);
+    const extra = await videoInfoMap([...adUrls, ...compUrls].filter((u) => { const id = videoIdOf(u); return id && !vis.has(id); }));
+    for (const [k, v] of extra) vis.set(k, v);
+    for (const u of compUrls) { const id = videoIdOf(u); if (id) shown.add(id); }
+    log(`covers (${shown.size} videos)`);
+    const ids = [...shown].filter((id) => vis.get(id)?.visibility !== "private");
+    const files = await pool(ids, 4, (id) => downloadCover(id, vis.get(id)?.cover ?? null, resolve(dataDir, "covers")));
+    ids.forEach((id, i) => { const f = files[i]; if (f) covers[id] = f.split("/").pop()!; });
+  }
+  const media: MediaSummary = {
+    checked: vis.size,
+    skippedPrivate: [...vis.values()].filter((v) => v.visibility === "private").length,
+    unknown: [...vis.values()].filter((v) => v.visibility === "unknown").length,
+    covers,
+  };
 
   const activeHandles = activeIn(videos, W).size;
   return {
@@ -284,6 +410,7 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
     topCreatorsW, retentionW, retentionP, weeks, cohorts, settled,
     historyFirstMonth: hist.firstMonth, historyVideos: videos.length,
     funnel, ads, topCreativesL30, topEfficientL30, newInW, working,
+    spotlights, creatorCards, productsW, levels, media,
     crossCheck: {
       activeHandles,
       distinctCreatorsStat: statsW.distinct_creators.total_count,
@@ -291,6 +418,32 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
       firstTimePostersStat: statsW.first_time_posters.total_count,
     },
   };
+}
+
+/** Creators who posted in L30, ranked by GMV from those posts, cut at the `cuts` ranks ([10, 50] = top 10, 11-50, the rest). */
+export function creatorLevels(l30: { handle: string; gmv: number; posted: string }[], W: Win, cuts: [number, number]): LevelRow[] {
+  const by = new Map<string, { gmv: number; videos: number; inW: boolean }>();
+  for (const v of l30) {
+    const r = by.get(v.handle) ?? { gmv: 0, videos: 0, inW: false };
+    r.gmv += v.gmv; r.videos++; if (inWin(v.posted, W)) r.inW = true;
+    by.set(v.handle, r);
+  }
+  const ranked = [...by.values()].sort((a, b) => b.gmv - a.gmv);
+  const total = ranked.reduce((a, r) => a + r.gmv, 0);
+  const earners = ranked.filter((r) => r.gmv > 0);
+  const zero = ranked.filter((r) => r.gmv <= 0);
+  const [a, b] = cuts;
+  const groups: [string, typeof ranked][] = [
+    [`Top ${a}`, earners.slice(0, a)],
+    [`Ranks ${a + 1} to ${b}`, earners.slice(a, b)],
+    ["Other earners", earners.slice(b)],
+    ["Posted, no sales yet", zero],
+  ];
+  const median = (xs: number[]) => { const s = xs.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length ? (s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2) : 0; };
+  return groups.filter(([, g]) => g.length).map(([level, g]) => {
+    const gmv = g.reduce((x, r) => x + r.gmv, 0);
+    return { level, creators: g.length, gmv, gmvShare: total ? (gmv / total) * 100 : 0, medianVideos: median(g.map((r) => r.videos)), postedInW: (g.filter((r) => r.inW).length / g.length) * 100 };
+  });
 }
 
 // ─── render ───────────────────────────────────────────────────────────────── //
@@ -529,6 +682,31 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
     ``,
     note,
   ].join("\n"));
+
+  // 8b. Video deep dives (deck spotlights, products, creator levels). Only public videos appear here.
+  if (f.spotlights?.length || f.productsW?.length || f.levels?.length) {
+    const vref = (v: VideoRef) => `@${v.handle}, ${usd(v.gmv)} GMV to date, ${int(v.views)} views, posted ${v.posted}, product ${v.product}. ${v.url}`;
+    const sp = (f.spotlights ?? []).flatMap((v, i) => [
+      `Spotlight ${i + 1} (${v.tag}): ${vref(v)}`,
+      `- Hook: ${v.hook ? `"${v.hook}"` : "none returned by Cruva"}`,
+      `- Overview: ${v.overview ?? "none returned by Cruva"}`,
+      `- Selling points: ${v.points.length ? v.points.map((x) => `"${x}"`).join("; ") : "none returned by Cruva"}`,
+      ins?.spotlights?.[i]?.why?.length === 2
+        ? ins.spotlights[i]!.why.map((w) => `- Why it works: ${w.title}. ${w.body}`).join("\n")
+        : slot(`spotlights[${i}].why: two {title, body} cards on why this video works, from its hook, overview and selling points above only`),
+      ``,
+    ]);
+    const pr = (f.productsW ?? []).map((x) => `- ${x.name}: ${usd(x.gmv)} GMV in W${x.gmvP != null ? ` (${signed(x.gmvP ? ((x.gmv - x.gmvP) / x.gmvP) * 100 : null)} vs P)` : ""}${x.affiliateShare != null ? `, ${pct(x.affiliateShare)} from affiliates` : ""}${x.best ? `. Best video: @${x.best.handle}, ${usd(x.best.gmv)}, hook ${x.best.hook ? `"${x.best.hook}"` : "none"}` : ""}`);
+    const lv = (f.levels ?? []).map((r) => `- ${r.level}: ${int(r.creators)} creators, ${usd(r.gmv)} (${pct(r.gmvShare)} of L30 creator GMV), median ${r.medianVideos} videos, ${pct(r.postedInW)} posted in W`);
+    m.push([
+      `Video deep dives`,
+      ``,
+      ...(f.media ? [`:lock: ${int(f.media.checked)} videos checked on TikTok; ${int(f.media.skippedPrivate)} private or removed left out of every video section${f.media.unknown ? `, ${int(f.media.unknown)} unreadable kept without a cover` : ""}.`, ``] : []),
+      ...sp,
+      ...(pr.length ? [`Top products in W:`, ...pr, ins?.productTakeaway ?? slot("productTakeaway: one sentence on what the top products and their best videos show, numbers above only"), ``] : []),
+      ...(lv.length ? [`Creator levels, creators who posted in L30 ranked by GMV from those posts:`, ...lv] : []),
+    ].join("\n"));
+  }
 
   // 9. Wrap-up
   m.push([

@@ -40,6 +40,10 @@ export interface ReportConfig {
   deck_theme?: "house" | "brandbook" | "editorial";
   /** True when the shop's GMV Max budgets are placeholder sentinels: pacing and cap are then n/a. */
   budget_sentinel: boolean;
+  /** Read each shown video's public TikTok page for a cover, and drop private or removed videos. Default true. */
+  video_media?: boolean;
+  /** Rank cut-offs for the creator-levels slide. Default [10, 50]: top 10, ranks 11-50, the other earners, no sales. */
+  creator_levels?: [number, number];
 }
 
 const REQUIRED = [
@@ -69,6 +73,8 @@ export function parseReportConfig(raw: unknown, where = "weekly-exec-report.json
     }
   }
   if (c.deck_theme !== undefined && c.deck_theme !== "house" && c.deck_theme !== "brandbook" && c.deck_theme !== "editorial") throw new Error(`${where}: "deck_theme" must be "house", "brandbook" or "editorial", got ${JSON.stringify(c.deck_theme)}`);
+  if (c.video_media !== undefined && typeof c.video_media !== "boolean") throw new Error(`${where}: "video_media" must be true or false`);
+  if (c.creator_levels !== undefined && !(Array.isArray(c.creator_levels) && c.creator_levels.length === 2 && c.creator_levels.every((n) => Number.isInteger(n) && n > 0) && c.creator_levels[0] < c.creator_levels[1])) throw new Error(`${where}: "creator_levels" must be two increasing whole numbers, e.g. [10, 50]`);
   if (typeof c.budget_sentinel !== "boolean") throw new Error(`${where}: "budget_sentinel" must be true or false`);
   return c as unknown as ReportConfig;
 }

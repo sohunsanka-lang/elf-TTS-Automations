@@ -36,6 +36,10 @@ export interface Insights {
   /** One or two sentences each: what the winning pattern means for the next creator brief. */
   workingAds?: string;
   workingAffiliates?: string;
+  /** One entry per deck spotlight, in order: two "why this works" cards each. */
+  spotlights?: { why: { title: string; body: string }[] }[];
+  /** One sentence under the products slide. */
+  productTakeaway?: string;
 }
 
 /** The retention direction sentence, shared by the Slack renderer and the deck. */

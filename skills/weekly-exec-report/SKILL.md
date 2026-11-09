@@ -128,7 +128,9 @@ name it or guess what it is.
 Write `insights.json` next to `facts.json`:
 
 ```json
-{ "hookClusters": "…", "takeaways": "…", "workingAds": "…", "workingAffiliates": "…" }
+{ "hookClusters": "…", "takeaways": "…", "workingAds": "…", "workingAffiliates": "…",
+  "spotlights": [{ "why": [{ "title": "…", "body": "…" }, { "title": "…", "body": "…" }] }],
+  "productTakeaway": "…" }
 ```
 
 Slide space is fixed, so length is enforced: a passage over its cap fails the build and names the field.
@@ -142,7 +144,21 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
 - `takeaways`: 3 or 4 sentences, each under 190 characters. What moved most and why; one campaign that
   deserves more budget (or say none is budget-constrained); one campaign or creative to cut or review;
   the one retention fact worth repeating. Use only numbers already printed in `messages.md`.
+- `spotlights`: one entry per "Spotlight N" in the Video deep dives message, in order, each with exactly
+  two "why this works" cards (title under 40 characters, body under 170). Ground each card in that
+  video's printed hook, overview and selling points only. No numbers that are not printed there.
+- `productTakeaway`: one sentence under 200 characters on the top products and their best videos.
 - No em-dashes. Client-facing copy: tight, plain, number-led.
+
+### Video media (automatic)
+
+The engine reads each shown video's public TikTok page (`www.tiktok.com/@h/video/<id>`) for its status
+and cover. Private or removed videos are left out of every video-level section (spotlights, creatives,
+best-video picks, what's-working cohorts); shop GMV totals are untouched. Covers are saved to
+`covers/` next to `facts.json` and inlined into the deck, each phone frame linking to the video. If
+TikTok is unreachable the videos are kept and the slides show placeholder frames that still link.
+Turn it off per client with `"video_media": false`; set the creator-level cuts with
+`"creator_levels": [10, 50]`.
 
 ## Step 6 — build the deck
 
