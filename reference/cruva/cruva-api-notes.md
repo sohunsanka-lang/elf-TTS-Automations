@@ -92,7 +92,8 @@ live shop), not assumptions — they're baked into the defensive parsing in the 
   **Use `GET /shop/products` instead** for name → id resolution (returns `product_id`,
   `product_name`, `price`, `units_sold`, `status`, `stock`, `is_open_plan`; no GMV field).
   Independently hit in the Overcast repo since 2026-05-21.
-- **`POST /timeseries/videos` silently IGNORES the `product_ids` filter.** It returns 200 with the
+- **CORRECTED 2026-11-09: `/timeseries/videos` honors `date_range`, sort, `product_id` and paging when they sit inside `search_params` (official spec).** The two notes about it below came from top-level bodies, which Cruva ignores.
+- **(superseded) `POST /timeseries/videos` silently IGNORES the `product_ids` filter.** It returns 200 with the
   shop's videos across every SKU. Verified: identical product spread with no filter, with
   `product_id=<a>`, and with `product_id=<b>`. Anything needing one SKU must **page and filter
   client-side** on the row's `product_id` / `products[]` — and must never fall back to the
@@ -179,7 +180,7 @@ read-only-by-default posture documented in [`../../CLAUDE.md`](../../CLAUDE.md) 
 | `/shop/stats` | POST | Header KPIs — body **must** carry `date_range:{from,to}` **and** `stats:[…]` |
 | `/shop/products` | POST | SKU concentration (units × price proxy; `sort_by` = `price`\|`units_sold` only) |
 | `/timeseries/affiliates` | POST | Roster + concentration / key-man risk (window ignored) |
-| `/timeseries/videos` | POST | Content-pattern mining (pagination broken; CTR in percent) |
+| `/timeseries/videos` | POST | Content-pattern mining (window/paging honored via `search_params`; CTR in percent) |
 | `/timeseries/products` | POST | Per-product channel-split GMV (**broken**, see above) |
 | `/affiliate/crm/list` | POST | Activation / reactivation (pagination honored) |
 | `/affiliate/lives/list` | POST | LIVE maturity (`page_offset`) |

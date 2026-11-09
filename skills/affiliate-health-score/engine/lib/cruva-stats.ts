@@ -15,7 +15,7 @@
  *                                   even on demo shops. Lifetime-ish — the date window is
  *                                   ignored server-side, so never use it for windowed $.
  *   POST /v1/timeseries/videos     — per-video STRUCTURE (top-SKU share, per-video GMV).
- *                                   Same window-ignored caveat as affiliates.
+ *                                   Windowed via search_params.date_range (spec 2026-11-09).
  *   POST /v1/ads/campaigns         — GMV Max guardrail (active SKUs + spend + paid share).
  *   GET  /v1/shop/sps              — shop performance score (context only, never scored).
  *
@@ -28,7 +28,7 @@
 import { requireKeys, UnrecognizedEnvelopeError } from "./api-guard.ts";
 
 export const CRUVA_BASE_URL = "https://api.cruva.com/v1";
-export const CRUVA_TIMEOUT_MS = 45_000;
+export const CRUVA_TIMEOUT_MS = 75_000; // past Cruva's 60 s query ceiling
 
 export type Fetcher = typeof fetch;
 
@@ -102,16 +102,29 @@ async function hit(cfg: ClientConfig, path: string, body?: unknown, method = "PO
   if (!cfg.shopId) throw new Error("cruva-stats: shopId is required (from the client config's cruva_shop_id)");
   if (!cfg.apiKey) throw new Error("cruva-stats: apiKey is required");
   const fetcher = cfg.fetcher ?? fetch;
-  const res = await fetcher(`${CRUVA_BASE_URL}${path}`, {
-    method,
-    headers: {
-      "x-api-key": cfg.apiKey,
-      "x-shop-id": cfg.shopId,
-      "Content-Type": "application/json",
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(CRUVA_TIMEOUT_MS),
-  });
+  // Cruva's query ceiling is 60 s and slow pages run 15-40 s (2026-11-09): retry a 5xx or a
+  // client timeout up to 3 times (5 s, 10 s, 20 s; no wait with an injected fetcher).
+  const backoff = cfg.fetcher ? 0 : 5000;
+  let res!: Response;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetcher(`${CRUVA_BASE_URL}${path}`, {
+        method,
+        headers: {
+          "x-api-key": cfg.apiKey,
+          "x-shop-id": cfg.shopId,
+          "Content-Type": "application/json",
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(CRUVA_TIMEOUT_MS),
+      });
+    } catch (e) {
+      if ((e as Error)?.name === "TimeoutError" && attempt < 3) { await new Promise((r) => setTimeout(r, backoff * 2 ** attempt)); continue; }
+      throw e;
+    }
+    if (res.status >= 500 && attempt < 3) { await res.body?.cancel?.().catch(() => {}); await new Promise((r) => setTimeout(r, backoff * 2 ** attempt)); continue; }
+    break;
+  }
   const text = await res.text();
   if (!res.ok) {
     throw new Error(`Cruva ${path} HTTP ${res.status} ${res.statusText}: ${text.slice(0, 400)}`);
@@ -148,6 +161,7 @@ async function pageAll(
   path: string,
   extra: Record<string, unknown>,
   cap = 4000,
+  until?: (batch: any[]) => boolean,
 ): Promise<any[]> {
   const rows: any[] = [];
   const pageSize = 200;
@@ -159,7 +173,7 @@ async function pageAll(
     // shop on an empty roster instead of erroring.
     const d = unwrapPage(j, `${path} page ${page}`);
     rows.push(...d);
-    if (d.length < pageSize || rows.length >= cap) break;
+    if (d.length < pageSize || rows.length >= cap || until?.(d)) break;
     await new Promise((r) => setTimeout(r, 400));
   }
   return rows;
@@ -233,12 +247,12 @@ export async function fetchAffiliates(cfg: ClientConfig, window: DateRange): Pro
 }
 
 export async function fetchVideos(cfg: ClientConfig, window: DateRange): Promise<VideoRow[]> {
+  // Body per the Cruva spec (2026-11-09): filters inside search_params. The top-level
+  // date_from/date_to we used to send were ignored, which is why this read as lifetime.
   const rows = await pageAll(cfg, "/timeseries/videos", {
-    date_from: window.from,
-    date_to: window.to,
-    sort_by: "gmv",
-    sort_direction: "desc",
-  }, 2000);
+    search_params: { date_range: { from: window.from, to: window.to }, sort_by: "gmv", sort_direction: "DESC" },
+  }, 2000, (batch) => batch.some((v) => !(num(v.gmv) > 0)));
+  // GMV-sorted, so paging stops at the first zero-GMV row: every use of these rows is GMV-weighted.
   // Row-0 only, same rationale as fetchAffiliates. `gmv` feeds the top-SKU
   // share pillar; `handle` joins videos back to creators. `product_id` is
   // deliberately NOT asserted — it has a documented `products[0]` fallback.

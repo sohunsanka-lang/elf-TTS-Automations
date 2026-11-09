@@ -36,6 +36,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** When the last request left, shared by every call in the process so the pacing holds across endpoints. */
 let lastRequestAt = 0;
 const MAX_429_RETRIES = 4;
+/** A 5xx (Cruva's ClickHouse 60 s query timeout surfaces as a 500) is retried this many times, 5 s then 10 s then 20 s. */
+const MAX_5XX_RETRIES = 3;
 
 export class CruvaError extends Error {
   constructor(
@@ -94,9 +96,18 @@ async function request<T>(
       body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (res.status !== 429 || attempt >= MAX_429_RETRIES) break;
-    const ra = Number(res.headers?.get?.("retry-after"));
-    await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 30_000) : backoff * 2 ** attempt);
+    if (res.status === 429 && attempt < MAX_429_RETRIES) {
+      const ra = Number(res.headers?.get?.("retry-after"));
+      await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 30_000) : backoff * 2 ** attempt);
+      continue;
+    }
+    // A slow upstream query is not a broken report: retry a 5xx a bounded number of times.
+    if (res.status >= 500 && attempt < MAX_5XX_RETRIES) {
+      await res.body?.cancel?.().catch(() => {});
+      await sleep(backoff * 5 * 2 ** attempt);
+      continue;
+    }
+    break;
   }
   const text = await res.text();
   let parsed: unknown;

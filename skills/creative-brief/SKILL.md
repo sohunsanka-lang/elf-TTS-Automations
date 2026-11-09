@@ -7,8 +7,8 @@ description: Produce the creator-facing creative brief for one brand+product end
 
 ## Freshness (rules: [`../../reference/FRESHNESS.md`](../../reference/FRESHNESS.md))
 
-- Vendor: cruva. Depends on: `cruva-api-notes.md` (`/timeseries/videos` behavior — pagination
-  no-op, `product_ids` silently ignored, `ctr` in percent), `cruva-tools-reference.md` §4.
+- Vendor: cruva. Depends on: `cruva-api-notes.md` (`/timeseries/videos` behavior: filters go
+  inside `search_params`, `ctr` in percent), `cruva-tools-reference.md` §4.
 - Step 0: check those docs' stamps — stale per FRESHNESS.md §2 → run `/cruva-probe <client>` first.
 - Any failed call, or success with an unexpected shape, is a FAILURE → `normalizeVideo()` in
   `engine/lib/cruva.ts` is the mapping layer where a rename becomes a silent undefined — guard it
@@ -131,9 +131,10 @@ chose.
 
 - `POST /timeseries/products` is **broken server-side** (400s on every body shape). Product
   resolution goes through `GET /shop/products` instead, which is why you can list real names.
-- The videos endpoint **ignores `product_ids`** — it returns 200 with the shop's videos across
-  every SKU. The engine therefore pages and filters client-side. A vague product name means
-  scanning far more rows than necessary; a wrong one means a confident brief about the wrong SKU.
+- The videos endpoint filters by one `product_id` when it is sent inside `search_params` (the
+  documented body, re-probed 2026-11-09; top-level filters are silently ignored). The engine also
+  filters client-side as a guard. A wrong product name still means a confident brief about the
+  wrong SKU.
 
 The engine refuses to guess on your behalf: an ambiguous `name_match` is a hard error that prints
 every candidate, and a short pull is reported into `errors[]` and `videos.json` (`short: true`)
