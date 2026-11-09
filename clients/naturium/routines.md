@@ -9,12 +9,12 @@ Clankers Slack app through `skills/weekly-exec-report/engine/lib/slack.ts`; see 
 | Field | Value |
 |---|---|
 | Name | `Naturium weekly exec report - Deck` |
-| Trigger id | [FILL after registration] |
-| Schedule | Mondays 17:00 UTC (`0 17 * * 1`) once approved |
-| Model | `claude-sonnet-5`, Bash only |
-| Connectors | Cruva (`mcp.cruva.com`, lists "Naturium US"). Nothing else |
+| Trigger id | `trig_01D7EWbCrUcBXZZdwobKJQch` (registered 2026-11-09, enabled; first fire 2026-11-16) |
+| Schedule | Mondays 17:00 UTC (`0 17 * * 1`) |
+| Model | `claude-sonnet-5-5`, Bash + Read |
+| Connectors | Cruva (`77431e91-5231-418d-a329-a45d2f3508ab`, mcp.cruva.com). Nothing else |
 | Repo | this one, branch `main` |
-| Environment | elf environment: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org` |
+| Environment | `Naturium` `env_01SyJV2ZZD7JztCRhf8TZunb`: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org`, `bun.sh` + `github.com` (bun install) |
 | Delivery | `#elf-automations` `C0CFRUK6VU3` (Clankers is a member); failure notes DM Sohun `U0B5J6NH44T` |
 | Variant | B (REST engine; this repo is Bun-only). The two connector pulls are the GMV Max creative export and the marketplace trending pull |
 
@@ -52,11 +52,14 @@ the Sunday on or before END.
 
 SETUP
 mkdir -p clients/naturium/data/weekly-exec-report/<END>. Check CRUVA_API_KEY is set (print set/MISSING only, never a value) and stop with
-the failure note if it is missing. Run `bun skills/weekly-exec-report/engine/lib/slack.ts doctor
+the failure note if it is missing. Run `export PATH="$HOME/.bun/bin:$PATH"; command -v bun >/dev/null || (curl -fsSL https://bun.sh/install | bash); bun --version`,
+then `bunx playwright install chromium` (the deck is printed to PDF with it). If either fails, send the
+failure note naming the command and the blocked host if the error names one.
+Run `bun skills/weekly-exec-report/engine/lib/slack.ts doctor
 --channel C0CFRUK6VU3`. If it exits 1: when its "token" line is ok (only the channel or a scope
 failed), send the failure note with doctor's FAIL line, then end; when the token line itself failed,
 end (no message can be sent).
-`bunx playwright install chromium` (the deck is printed to PDF with it).
+
 
 FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches everything else itself)
 1. list_gmv_max_creatives(shop_id 6adba19eb9636dd660d577b0, performance_from/performance_to = L30, as_csv:true). The
