@@ -7,7 +7,7 @@
  */
 import type { Deck, SlideSpec } from "../kit/deck.ts";
 import { money, compact } from "../kit/format.ts";
-import { bulletList, capText, columns, creativeCards, heading, kpiGrid, ranked, simpleTable, spotlightBody, traitChips, trend, videoGrid, type Spotlight, type VideoCard } from "../kit/deck/slides.ts";
+import { bulletList, capText, columns, creativeCards, heading, kpiGrid, lineChart, miniTrends, productBoard, ranked, simpleTable, spotlightBody, traitChips, trend, videoGrid, type BoardRow, type Series, type Spotlight, type VideoCard } from "../kit/deck/slides.ts";
 import { esc } from "../kit/house-skin/index.ts";
 
 const KPI = { label: "string", value: "string", delta: "number?", note: "string?", goodWhen: "string?" };
@@ -53,11 +53,18 @@ export interface WeeklyExecData {
   products?: { sub: string; takeaway?: string; items: VideoCard[] } | null;
   levels?: { note: string; rows: Array<{ level: string; creators: number; gmvShare: number; gmv: number; medianVideos: number; activeThisWeek: string }> } | null;
   trendingVideos?: { items: VideoCard[] } | null;
+  /** Daily trend slide: the report week shaded inside a longer daily window. */
+  daily?: { title: string; sub: string; dates: string[]; highlightFrom: number; series: Series[]; minis: Array<{ label: string; value: string; note?: string; values: Array<number | null> }> } | null;
+  /** Product leaderboard: photo, figures, daily trend, best video. Replaces the products video slide when present. */
+  productBoard?: { title: string; sub: string; takeaway?: string; columns: string[]; sparkLabel: string; rows: BoardRow[] } | null;
 }
 
 const workingBody = (w: NonNullable<WeeklyExecData["workingAds"]>, where: string): string =>
   (w.lead ? `<div class="card summary" data-slot="lead">${esc(capText(`${where}.lead`, w.lead, 260))}</div>` : "") + traitChips(w.traits, `${where}.traits`) + columns("two", heading("Hooks that land") + bulletList(w.hooks, `${where}.hooks`, 3, 150), heading("Selling points") + bulletList(w.points, `${where}.points`, 3, 150)) +
   `<p class="legend">${esc(capText(`${where}.coverage`, w.coverage, 140))}</p>`;
+
+/** 28 example dates for the daily slides. */
+const EX_DATES = Array.from({ length: 28 }, (_, i) => new Date(Date.UTC(2026, 7, 31 + i)).toISOString().slice(0, 10));
 
 const deck: Deck<WeeklyExecData> = {
   name: "weekly-exec-deck",
@@ -89,6 +96,11 @@ const deck: Deck<WeeklyExecData> = {
     products: { "?": "optional", sub: "string", takeaway: "string?", items: [VIDEO] },
     levels: { "?": "optional", note: "string", rows: [{ level: "string", creators: "number", gmvShare: "number", gmv: "number", medianVideos: "number", activeThisWeek: "string" }] },
     trendingVideos: { "?": "optional", items: [VIDEO] },
+    daily: { "?": "optional", title: "string", sub: "string", dates: ["string"], highlightFrom: "number", series: [{ label: "string", values: ["number?"] }], minis: [{ label: "string", value: "string", note: "string?", values: ["number?"] }] },
+    productBoard: {
+      "?": "optional", title: "string", sub: "string", takeaway: "string?", columns: ["string"], sparkLabel: "string",
+      rows: [{ name: "string", sub: "string?", image: "string?", cells: [{ value: "string", delta: "number?", note: "string?" }], spark: { "?": "optional", values: ["number?"], highlightFrom: "number?" }, video: { "?": "optional", url: "string", cover: "string?", handle: "string" } }],
+    },
   },
   example: {
     brand: "Example Brand",
@@ -208,6 +220,32 @@ const deck: Deck<WeeklyExecData> = {
       ],
     },
     trendingVideos: null,
+    daily: {
+      title: "Affiliate GMV $301K this week, the best 7 days of the month",
+      sub: "Daily, last 28 days. Shaded = this week",
+      dates: EX_DATES,
+      highlightFrom: 21,
+      series: [
+        { label: "Shop GMV", values: EX_DATES.map((_, i) => 52000 + ((i * 7919) % 9000) + i * 300) },
+        { label: "Affiliate GMV", values: EX_DATES.map((_, i) => 36000 + ((i * 5113) % 7000) + i * 250) },
+      ],
+      minis: [
+        { label: "Videos posted", value: "1,240", note: "this week", values: EX_DATES.map((_, i) => 160 + ((i * 37) % 40)) },
+        { label: "Creators posting", value: "1,142", note: "this week", values: EX_DATES.map((_, i) => 150 + ((i * 53) % 35)) },
+        { label: "Ad spend", value: "$31.2K", note: "this week", values: EX_DATES.map((_, i) => 4000 + ((i * 431) % 900)) },
+      ],
+    },
+    productBoard: {
+      title: "Top 5 products, $280K GMV this week",
+      sub: "By GMV this week. Trend = daily GMV, last 28 days",
+      takeaway: "The bundle carries the week; the serum grew fastest.",
+      columns: ["GMV", "Units", "From affiliates", "Ad ROI"],
+      sparkLabel: "Daily GMV, 28 days",
+      rows: [
+        { name: "Body care bundle", sub: "$82.00", cells: [{ value: "$88K", delta: 12.0 }, { value: "1,070" }, { value: "71%" }, { value: "3.1x" }], spark: { values: EX_DATES.map((_, i) => 9000 + ((i * 811) % 3000)), highlightFrom: 21 }, video: { handle: "@creator_one", url: "https://www.tiktok.com/@creator_one/video/1" } },
+        { name: "Vitamin serum", sub: "$24.00", cells: [{ value: "$41K", delta: 30.0 }, { value: "1,710" }, { value: "64%" }, { value: "2.7x" }], spark: { values: EX_DATES.map((_, i) => 3000 + i * 90), highlightFrom: 21 }, video: { handle: "@creator_two", url: "https://www.tiktok.com/@creator_two/video/2" } },
+      ],
+    },
   },
   label: () => "Weekly executive report",
   slides(d): SlideSpec[] {
@@ -219,6 +257,15 @@ const deck: Deck<WeeklyExecData> = {
       body: `<div class="sl-eyebrow">Weekly executive report</div><h1>${esc(capText("brand", d.brand, 40))} TikTok Shop</h1><div class="cv-period">${esc(d.period)} &nbsp;&middot;&nbsp; vs ${esc(d.compare)}</div><div class="cv-verdict" data-slot="verdict">${esc(capText("verdict", d.verdict, 200))}</div>`,
     });
     out.push({ eyebrow: "Program performance", title: "Where the week landed", sub: `${d.period} vs ${d.compare}`, body: kpiGrid(d.kpis) + (d.read ? `<p class="legend">${esc(capText("read", d.read, 160))}</p>` : "") });
+    if (d.daily) {
+      const dl = d.daily;
+      out.push({
+        eyebrow: "Daily trend",
+        title: capText("daily.title", dl.title, 70),
+        sub: capText("daily.sub", dl.sub, 90),
+        body: lineChart({ dates: dl.dates, series: dl.series, highlightFrom: dl.highlightFrom, highlightLabel: "This week", fmt: (n) => "$" + compact(n), height: 190, where: "daily" }) + miniTrends(dl.minis.map((m) => ({ ...m, highlightFrom: dl.highlightFrom })), "daily.minis"),
+      });
+    }
     for (const [i, sp] of (d.spotlights?.items ?? []).slice(0, 2).entries()) {
       out.push({ eyebrow: "What moved the needle", title: capText(`spotlights[${i}].title`, sp.title, 90), body: spotlightBody(sp, `spotlights[${i}]`) });
     }
@@ -232,7 +279,15 @@ const deck: Deck<WeeklyExecData> = {
             body: ranked(d.topCreators.map((c) => ({ label: c.handle, value: c.gmv, display: `${money(c.gmv)} · ${c.videos} videos` }))),
           },
     );
-    if (d.products?.items.length) {
+    if (d.productBoard?.rows.length) {
+      const pb = d.productBoard;
+      out.push({
+        eyebrow: "Products",
+        title: capText("productBoard.title", pb.title, 70),
+        sub: capText("productBoard.sub", pb.sub, 90),
+        body: productBoard(pb.rows, { columns: pb.columns, sparkLabel: pb.sparkLabel, where: "productBoard" }) + (pb.takeaway ? `<div class="card summary" data-slot="productBoard.takeaway">${esc(capText("productBoard.takeaway", pb.takeaway, 140))}</div>` : ""),
+      });
+    } else if (d.products?.items.length) {
       out.push({
         eyebrow: "Products",
         title: "What sold, and the video selling it",
@@ -319,6 +374,8 @@ deck.stress = {
   creatorCards: { sub: near(90), items: nth(4, (i) => ({ handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "$12,345", label: "GMV" }, { value: "17", label: "videos, 6 earning" }], caption: near(110) })) },
   products: { sub: near(90), takeaway: near(200), items: nth(3, (i) => ({ title: "A product name that runs to the cap of 48", handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "$12,345", label: "GMV, +123% vs prior" }, { value: "100%", label: "from affiliates" }], caption: near(110) })) },
   levels: { note: near(160), rows: ex.levels!.rows },
+  daily: { ...ex.daily!, title: near(70), sub: near(90), dates: Array.from({ length: 35 }, (_, i) => new Date(Date.UTC(2026, 7, 24 + i)).toISOString().slice(0, 10)), highlightFrom: 28, series: nth(3, (k) => ({ label: `Series label near forty chars wide ${k}`, values: nth(35, (i) => (i === 10 ? null : 1_234_000 + i * 9000 * (k + 1))) })), minis: nth(4, (k) => ({ label: `Mini label near thirty c ${k}`, value: "$1,234.5K", note: "a note near its cap of forty char", values: nth(35, (i) => 100 + ((i * 37 * (k + 1)) % 60)) })) },
+  productBoard: { title: near(70), sub: near(90), takeaway: near(140), columns: ["Column one", "Column two", "Column three", "Column four"], sparkLabel: "Daily GMV, 28 days", rows: nth(5, (i) => ({ name: near(48), sub: "A sub line near 28 chars ok", image: PX, cells: nth(4, () => ({ value: "$1,234.5K", delta: -123.4, note: "a note, 16 char" })), spark: { values: nth(35, (j) => 1000 + ((j * 131 * (i + 1)) % 700)), highlightFrom: 28 }, video: { handle: "@a_long_creator_handle", url: "https://www.tiktok.com/@c/video/1", cover: PX } })) },
   trendingVideos: { items: nth(2, (i) => ({ handle: `@competitor_${i}`, title: "Competitor brand name", url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "1.2M", label: "views" }] })) },
 };
 export default deck;

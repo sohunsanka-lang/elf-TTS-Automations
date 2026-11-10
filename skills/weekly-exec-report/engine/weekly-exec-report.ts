@@ -26,7 +26,7 @@ import { configPathFromArgs, loadReportConfig, type ReportConfig } from "./confi
 import { buildTrending } from "./trending.ts";
 import { usd, int, pct, signed, md, span, shortName, monthName, retentionRead, winningTraits, type Trending, type Insights } from "./format.ts";
 export { usd, int, pct, signed, md, span, shortName, monthName, retentionRead, type Trending, type Insights } from "./format.ts";
-import { shopStats, shopSps, sampleFunnel, videosSnapshot, productsInWindow, STAT_KEYS, type StatKey, type StatRow } from "./lib/cruva/endpoints.ts";
+import { shopStats, shopSps, sampleFunnel, videosSnapshot, productsInWindow, shopDaily, lastDays, STAT_KEYS, type DailySeries, type StatKey, type StatRow } from "./lib/cruva/endpoints.ts";
 import { loadVideoHistory, type HistVideo } from "./lib/cruva/video-history.ts";
 import { firstPosts, windowRetention, monthlyCohorts, settledCohorts, mondayWeeks, activeIn, inWin, type Win, type WindowRetention, type CohortRow } from "./lib/cruva/retention.ts";
 import { post } from "./lib/cruva/client.ts";
@@ -91,6 +91,52 @@ export interface Facts {
   competitorPicks?: { video: VideoRef; meta: Group["meta"] }[];
   levels?: LevelRow[];
   media?: MediaSummary;
+  /** Day-by-day shop stats for the 28 days ending END (W = the last 7). Absent in facts written before 2026-11-10. */
+  daily?: DailyFacts;
+  /** The top 5 products of W by GMV, each with its daily GMV over the same 28 days. Absent before 2026-11-10. */
+  productBoard?: BoardProduct[];
+}
+
+export interface DailyFacts {
+  dates: string[];
+  /** Index of the first day of W in dates. */
+  highlightFrom: number;
+  series: DailySeries["series"];
+  /** The last 7 daily values summed, against the W total from the same endpoint. */
+  check: Array<{ key: StatKey; weekSum: number; weekStat: number; diffPct: number }>;
+}
+export interface BoardProduct {
+  id: string;
+  name: string;
+  price: number | null;
+  gmv: number;
+  gmvP: number | null;
+  units: number;
+  unitsP: number | null;
+  /** Percent of the product's GMV from affiliates, 0-100. */
+  affiliateShare: number | null;
+  /** GMV Max spend and ROI on this product in W (ad-account currency; ROI is a ratio). Null when no GMV Max spend. */
+  adSpend: number | null;
+  adRoi: number | null;
+  /** Daily GMV for the product, same dates as daily.dates. */
+  daily: Array<number | null>;
+}
+
+/** Summable daily keys and their W totals must agree: the chart and the KPI tiles describe the same week. */
+export const DAILY_KEYS = ["total_gmv", "affiliate_gmv", "videos_posted", "distinct_creators", "ad_spend"] as const satisfies readonly StatKey[];
+const SUMMABLE: StatKey[] = ["total_gmv", "affiliate_gmv", "videos_posted", "ad_spend"];
+
+/** Compare the last 7 daily values with the W totals. Throws when they disagree by more than 2% (the series would not describe the reported week). */
+export function checkDaily(d: DailySeries, statsW: Record<StatKey, StatRow>): DailyFacts["check"] {
+  const out: DailyFacts["check"] = [];
+  for (const key of SUMMABLE) {
+    const weekSum = lastDays(d.series[key], 7);
+    const weekStat = statsW[key].total_count;
+    const diffPct = weekStat ? (Math.abs(weekSum - weekStat) / Math.abs(weekStat)) * 100 : weekSum ? 100 : 0;
+    out.push({ key, weekSum, weekStat, diffPct });
+    if (diffPct > 2 && Math.abs(weekSum - weekStat) > 1) throw new Error(`daily ${key}: the last 7 days sum to ${weekSum.toFixed(2)} but the week total is ${weekStat.toFixed(2)} (${diffPct.toFixed(1)}% apart). The daily series does not describe the reported week.`);
+  }
+  return out;
 }
 
 export interface Spotlight extends VideoRef {
@@ -392,6 +438,28 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
 
   const levels = creatorLevels(l30, W, rc.creator_levels ?? [10, 50]);
 
+  log("daily series: shop, 28 days; top 5 products");
+  const D28 = { from: shift(end, -27), to: end };
+  const dRaw = await shopDaily(cfg, D28, DAILY_KEYS);
+  const daily: DailyFacts = { dates: dRaw.dates, highlightFrom: dRaw.dates.indexOf(W.from), series: dRaw.series, check: checkDaily(dRaw, statsW) };
+  const numOr = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const productBoard: BoardProduct[] = [];
+  for (const x of prodW.filter((r) => r.total_gmv > 0).sort((a, b) => b.total_gmv - a.total_gmv).slice(0, 5)) {
+    const id = String(x.product_id);
+    const pd = await shopDaily(cfg, D28, ["total_gmv"], { productId: id });
+    const prev = pPrev.get(id);
+    const spend = numOr(x.gmv_max_ad_spend);
+    productBoard.push({
+      id, name: shortName(names.get(id) || String(x.product_name ?? "Product")), price: numOr(x.price),
+      gmv: x.total_gmv, gmvP: prev?.total_gmv ?? null, units: x.units_sold, unitsP: prev?.units_sold ?? null,
+      affiliateShare: x.total_gmv ? (x.affiliate_gmv / x.total_gmv) * 100 : null,
+      adSpend: spend && spend > 0 ? spend : null, adRoi: spend && spend > 0 ? numOr(x.gmv_max_roi) : null,
+      daily: pd.series.total_gmv ?? [],
+    });
+    const wk = lastDays(pd.series.total_gmv, 7);
+    if (x.total_gmv && Math.abs(wk - x.total_gmv) / x.total_gmv > 0.05) log(`  note: product ${id}: daily GMV sums to ${wk.toFixed(0)} in W, the product list says ${x.total_gmv.toFixed(0)} (two Cruva sources; the board shows the list figure, the line shows the trend)`);
+  }
+
   const activeHandles = activeIn(videos, W).size;
   return {
     generatedAt: new Date().toISOString(),
@@ -400,7 +468,7 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
     topCreatorsW, retentionW, retentionP, weeks, cohorts, settled,
     historyFirstMonth: hist.firstMonth, historyVideos: videos.length,
     funnel, ads, topCreativesL30, topEfficientL30, newInW, working,
-    videoBuckets, levels,
+    videoBuckets, levels, daily, productBoard,
     crossCheck: {
       activeHandles,
       distinctCreatorsStat: statsW.distinct_creators.total_count,
@@ -726,7 +794,7 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
   ].join("\n"));
 
   // 8b. Video deep dives (deck spotlights, products, creator levels). Only public videos appear here.
-  if (f.spotlights?.length || f.productsW?.length || f.levels?.length) {
+  if (f.spotlights?.length || f.productsW?.length || f.productBoard?.length || f.levels?.length) {
     const vref = (v: VideoRef) => `@${v.handle}, ${usd(v.gmv)} GMV to date, ${int(v.views)} views, posted ${v.posted}, product ${v.product}. ${v.url}`;
     const sp = (f.spotlights ?? []).flatMap((v, i) => [
       `Spotlight ${i + 1} (${v.tag}): ${vref(v)}`,
@@ -738,7 +806,18 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
         : slot(`spotlights[${i}].why: two {title, body} cards on why this video works, from its hook, overview and selling points above only`),
       ``,
     ]);
-    const pr = (f.productsW ?? []).map((x) => `- ${x.name}: ${usd(x.gmv)} GMV in W${x.gmvP != null ? ` (${signed(x.gmvP ? ((x.gmv - x.gmvP) / x.gmvP) * 100 : null)} vs P)` : ""}${x.affiliateShare != null ? `, ${pct(x.affiliateShare)} from affiliates` : ""}${x.best ? `. Best video: @${x.best.handle}, ${usd(x.best.gmv)}, hook ${x.best.hook ? `"${x.best.hook}"` : "none"}` : ""}`);
+    const bestOf = new Map((f.productsW ?? []).map((x) => [x.id, x.best]));
+    const ch = (a: number, b: number | null) => (b ? signed(((a - b) / b) * 100) : "n/a");
+    // the board (top 5 by GMV, every product, with units, ads and the daily trend) when present; else the video-led product list
+    const pr = f.productBoard?.length
+      ? f.productBoard.map((x) => {
+          const b = bestOf.get(x.id);
+          const prior3 = x.daily.slice(0, -7).filter((v): v is number => v != null);
+          const avgPrior = prior3.length ? prior3.reduce((a, v) => a + v, 0) / prior3.length : null;
+          const avgW = x.daily.slice(-7).reduce<number>((a, v) => a + (v ?? 0), 0) / 7;
+          return `- ${x.name}${x.price != null ? ` (${usd(x.price)})` : ""}: ${usd(x.gmv)} GMV in W (${ch(x.gmv, x.gmvP)} vs P), ${int(x.units)} units (${ch(x.units, x.unitsP)}), ${x.affiliateShare != null ? `${pct(x.affiliateShare)} from affiliates` : "affiliate share n/a"}, ${x.adRoi != null ? `GMV Max ${usd(x.adSpend ?? 0)} spend at ${x.adRoi.toFixed(1)}x ROI` : "no GMV Max spend"}. Daily GMV averaged ${usd(avgW)} in W${avgPrior != null ? ` vs ${usd(avgPrior)} over the 3 weeks before` : ""}.${b ? ` Best video: @${b.handle}, ${usd(b.gmv)}, hook ${b.hook ? `"${b.hook}"` : "none"}` : " No available video in the last 30 days."}`;
+        })
+      : (f.productsW ?? []).map((x) => `- ${x.name}: ${usd(x.gmv)} GMV in W${x.gmvP != null ? ` (${signed(x.gmvP ? ((x.gmv - x.gmvP) / x.gmvP) * 100 : null)} vs P)` : ""}${x.affiliateShare != null ? `, ${pct(x.affiliateShare)} from affiliates` : ""}${x.best ? `. Best video: @${x.best.handle}, ${usd(x.best.gmv)}, hook ${x.best.hook ? `"${x.best.hook}"` : "none"}` : ""}`);
     const lv = (f.levels ?? []).map((r) => `- ${r.level}: ${int(r.creators)} creators, ${usd(r.gmv)} (${pct(r.gmvShare)} of L30 creator GMV), median ${r.medianVideos} videos, ${pct(r.postedInW)} posted in W`);
     m.push([
       `Video deep dives`,
@@ -749,7 +828,7 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
             : `:lock: Video availability not checked (video_media is off): videos are shown as ranked.`, ``]
         : []),
       ...sp,
-      ...(pr.length ? [`Top products in W:`, ...pr, ins?.productTakeaway ?? slot("productTakeaway: one sentence on what the top products and their best videos show, numbers above only"), ``] : []),
+      ...(pr.length ? [`Top products in W:`, ...pr, ins?.productTakeaway ?? slot("productTakeaway: one sentence under 140 characters on what the top products show (growth, units, ads, trend, best video), numbers above only"), ``] : []),
       ...(lv.length ? [`Creator levels, creators who posted in L30 ranked by GMV from those posts:`, ...lv] : []),
     ].join("\n"));
   }

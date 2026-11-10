@@ -41,6 +41,7 @@ from `clients/<client>/configs/weekly-exec-report.json`, and record the trigger 
   (`cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`) and the npm
   registry, since `bunx playwright install chromium` fetches the package first. A blocked host answers
   403 "request blocked: no rule or allowlist entry allows host"; add the host named in the error.
+- A new top product's photo (PRODUCT PHOTOS) needs `shop.tiktok.com` and `*.ttcdn-us.com`; without them the board shows "Photo unavailable".
 - The media step also needs `uptikdownloads.s3.amazonaws.com` (the MP4 links the Cruva download tool
   returns; blocked, every fetch errors and no frames are cut) and an ffmpeg source: the distro's apt
   mirrors, or `johnvansickle.com` for the static build.
@@ -241,6 +242,12 @@ Budget: 30 get_video_download_url calls in total (a normal week needs 12 to 16).
    Never mark a video unavailable from your own judgement: only the tool's words count (mark refuses otherwise).
 3. If the budget is spent and remaining is still above 0: `bun skills/weekly-exec-report/engine/media.ts close --dir {{WORKDIR}}`.
    The unchecked slots stay empty and the deck shows fewer videos. Never fail or delay the report over videos.
+
+PRODUCT PHOTOS (the product board; photos are committed per client, so this usually only prints "have")
+`bun skills/weekly-exec-report/engine/product-images.ts --config clients/{{CLIENT}}/configs/weekly-exec-report.json --dir {{WORKDIR}}`. It fetches a photo only for a
+top product that has none, from that product's TikTok Shop page. If it prints FAILED, carry on: the board says
+"Photo unavailable" for that product. Never fail or delay the report over photos.
+
 Then run the COMPUTE command again with `--render-only`. It prints a "videos:" line with the counts. Read
 clients/{{CLIENT}}/deliverables/weekly-exec-report-<END>/messages.md for the numbers and the open [[AGENT: ...]] slots.
 ```

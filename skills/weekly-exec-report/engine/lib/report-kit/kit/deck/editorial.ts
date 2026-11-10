@@ -91,6 +91,23 @@ ${S} .sp-title{font-family:var(--font-heading);font-weight:400;font-size:38px;li
 ${S} .sp-ov{color:#000000}
 ${S} .sp-card{background:#FFFFFF;border-radius:2px;border-top:3px solid var(--ed-accent)}
 ${S} .sp-card b{font-family:var(--font-heading);font-weight:400;font-size:19px}
+/* daily charts and the product board: accent fills, hairlines, serif numerals */
+${S} .lc,${S} .pb,${S} .mt{--clay:var(--ed-accent);--line:${HAIR}}
+${S} .pb{--pb-img:70px}
+${S} .pb .pb-vid .vc-phone.sm{height:70px}
+${S} .mt-c{border-top-color:#000000}
+${S} .mt-l{font-family:var(--font-mono);font-weight:500;color:#000000}
+${S} .mt-v{font-family:var(--font-heading);font-weight:400;font-size:34px;color:#000000}
+${S} .mt-n{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:${SOFT}}
+${S} .lc-band{opacity:.35}
+${S} .lc-s1{stroke-width:3.5}
+${S} .pb-head{font-family:var(--font-mono);font-weight:500;color:#000000;border-bottom:1px solid #000000}
+${S} .pb-rank{font-family:var(--font-heading);font-weight:400;font-size:24px}
+${S} .pb-img{background:#FFFFFF}
+${S} .pb-name b{font-family:var(--font-heading);font-weight:400;font-size:17px;color:#000000}
+${S} .pb-name span{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:${SOFT}}
+${S} .pb-cell b{font-family:var(--font-heading);font-weight:400;font-size:24px;color:#000000}
+${S} .pb-cell i{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:${SOFT}}
 ${S} .sp-link{font-family:var(--font-mono);font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#000000;border-bottom:1px solid #000000}
 
 /* cover: stone ground, a full-height brand-colour block on the right carrying the verdict */

@@ -147,7 +147,7 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
 - `spotlights`: one entry per "Spotlight N" in the Video deep dives message, in order, each with exactly
   two "why this works" cards (title under 40 characters, body under 170). Ground each card in that
   video's printed hook, overview and selling points only. No numbers that are not printed there.
-- `productTakeaway`: one sentence under 200 characters on the top products and their best videos.
+- `productTakeaway`: one sentence under 140 characters on the top products (growth, units, ads, daily trend, best video).
 - No em-dashes. Client-facing copy: tight, plain, number-led.
 
 ### Video media (between Step 2 and Step 5)
@@ -168,6 +168,7 @@ bun skills/weekly-exec-report/engine/media.ts next  --dir <data dir>     # the c
 bun skills/weekly-exec-report/engine/media.ts fetch --dir <data dir> --id <video_id> --url '<the tool's link>'
 bun skills/weekly-exec-report/engine/media.ts mark  --dir <data dir> --id <video_id> --status unavailable|error --note '<the tool's text>'
 bun skills/weekly-exec-report/engine/media.ts close --dir <data dir>     # call budget (30) spent: settle short, empty slots
+bun skills/weekly-exec-report/engine/product-images.ts --client <client> --dir <data dir>   # photo for any top product without one
 bun skills/weekly-exec-report/engine/weekly-exec-report.ts --client <client> --end <W end> --render-only
 ```
 
@@ -218,18 +219,19 @@ colour with the logo on a paper chip, fonts embedded, no external requests. In o
 
 1. **Cover**: brand, period, one number-led verdict sentence.
 2. **Program performance**: W vs P tiles; the shop-health score is a line under them.
-3. **Spotlight 1**: the first available new video of W that has a Cruva hook. Two phone frames (opening and mid-video), GMV and views chips, Cruva's overview and two "why this works" cards.
-4. **Spotlight 2**: the first available video of L30 by GMV, same layout.
-5. **Top creators**: the top 3 creators of W with an available video, each with a frame of their best one.
-6. **Products**: the top 3 products by W GMV, each with its best available video, and the product takeaway.
-7. **Creator levels**: GMV share by rank band (`creator_levels`), creators, median videos, share posting in W.
-8. **Retention**: 8-week trend, this week's new / returning / retained / reactivated / churned, the last 3 settled cohorts and the sample pipeline's biggest drop-off.
-9. **GMV Max**: spend, revenue, ROAS tiles and the campaign table. Omitted when the shop has no campaigns.
-10. **Top creatives**: the top 3 available ad creatives by L30 spend (L30 GMV without the export), with frames, figures and hooks.
-11. **New and trending**: top new videos of W (unavailable ones left out), the marketplace sample and 2 competitor videos.
-12. **What's working: ads**: exactly three winning traits. Omitted when too few creatives are analysed.
-13. **What's working: affiliates**: same, for affiliate videos.
-14. **Takeaways**: what to do next week.
+3. **Daily trend**: shop and affiliate GMV per day for the 28 days ending END, W shaded, titled with W's best day; under it videos posted, creators posting (per day) and GMV Max spend, each with W's figure and a daily line. The last 7 daily values must add up to the W tiles (the engine fails the run otherwise).
+4. **Spotlight 1**: the first available new video of W that has a Cruva hook. Two phone frames (opening and mid-video), GMV and views chips, Cruva's overview and two "why this works" cards.
+5. **Spotlight 2**: the first available video of L30 by GMV, same layout.
+6. **Top creators**: the top 3 creators of W with an available video, each with a frame of their best one.
+7. **Products**: the top 5 products by W GMV as a board: product photo, price, GMV and units vs P, share from affiliates, GMV Max ROI and spend, daily GMV over 28 days, the best available video when there is one, and the product takeaway. Photos come from `product-images.ts` (config `product_images`); a product without one says "Photo unavailable". Facts written before 2026-11-10 get the older video-card products slide.
+8. **Creator levels**: GMV share by rank band (`creator_levels`), creators, median videos, share posting in W.
+9. **Retention**: 8-week trend, this week's new / returning / retained / reactivated / churned, the last 3 settled cohorts and the sample pipeline's biggest drop-off.
+10. **GMV Max**: spend, revenue, ROAS tiles and the campaign table. Omitted when the shop has no campaigns.
+11. **Top creatives**: the top 3 available ad creatives by L30 spend (L30 GMV without the export), with frames, figures and hooks.
+12. **New and trending**: top new videos of W (unavailable ones left out), the marketplace sample and 2 competitor videos.
+13. **What's working: ads**: exactly three winning traits. Omitted when too few creatives are analysed.
+14. **What's working: affiliates**: same, for affiliate videos.
+15. **Takeaways**: what to do next week.
 
 Every video frame links to its TikTok video. A slide with no available video drops it.
 

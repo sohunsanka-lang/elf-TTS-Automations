@@ -44,6 +44,8 @@ export interface ReportConfig {
   video_media?: boolean;
   /** Rank cut-offs for the creator-levels slide. Default [10, 50]: top 10, ranks 11-50, the other earners, no sales. */
   creator_levels?: [number, number];
+  /** Folder (repo-root relative) of product photos named <product_id>.webp|jpg|png, filled by product-images.ts. Absent = the product board shows no photos. */
+  product_images?: string;
 }
 
 const REQUIRED = [
@@ -75,6 +77,7 @@ export function parseReportConfig(raw: unknown, where = "weekly-exec-report.json
   if (c.deck_theme !== undefined && c.deck_theme !== "house" && c.deck_theme !== "brandbook" && c.deck_theme !== "editorial") throw new Error(`${where}: "deck_theme" must be "house", "brandbook" or "editorial", got ${JSON.stringify(c.deck_theme)}`);
   if (c.video_media !== undefined && typeof c.video_media !== "boolean") throw new Error(`${where}: "video_media" must be true or false`);
   if (c.creator_levels !== undefined && !(Array.isArray(c.creator_levels) && c.creator_levels.length === 2 && c.creator_levels.every((n) => Number.isInteger(n) && n > 0) && c.creator_levels[0] < c.creator_levels[1])) throw new Error(`${where}: "creator_levels" must be two increasing whole numbers, e.g. [10, 50]`);
+  if (c.product_images !== undefined && !(typeof c.product_images === "string" && c.product_images && !c.product_images.startsWith("/") && !c.product_images.includes(".."))) throw new Error(`${where}: "product_images" must be a folder path relative to the repo root`);
   if (typeof c.budget_sentinel !== "boolean") throw new Error(`${where}: "budget_sentinel" must be true or false`);
   return c as unknown as ReportConfig;
 }

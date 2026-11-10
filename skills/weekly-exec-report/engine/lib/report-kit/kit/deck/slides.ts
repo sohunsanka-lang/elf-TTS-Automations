@@ -167,3 +167,135 @@ export function spotlightBody(s: Spotlight, where = "spotlight"): string {
 <a class="sp-link" href="${esc(safeUrl(s.video.url))}">Watch on TikTok</a></div>
 </div>`;
 }
+
+
+// ─── time series and the product board ───────────────────────────────────── //
+
+export interface Series {
+  label: string;
+  /** One value per date; null = no data that day (a gap, never drawn as zero). */
+  values: Array<number | null>;
+}
+
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-11-02" -> "Nov 2". */
+export const dayLabel = (d: string): string => `${MON[Number(d.slice(5, 7)) - 1] ?? ""} ${Number(d.slice(8, 10))}`;
+const niceTop = (m: number): number => {
+  if (m <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(m)));
+  const f = m / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+};
+const path = (vals: Array<number | null>, x: (i: number) => number, y: (v: number) => number): string => {
+  let d = "", pen = false;
+  vals.forEach((v, i) => {
+    if (v == null) { pen = false; return; }
+    d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+    pen = true;
+  });
+  return d;
+};
+
+/**
+ * Daily line chart, up to 3 series on one axis, with the report week shaded. Markup (SVG), no canvas.
+ * Series 1 is ink, 2 the accent, 3 muted and dashed. Max 92 days.
+ */
+export function lineChart(o: { dates: string[]; series: Series[]; highlightFrom?: number; highlightLabel?: string; fmt?: (n: number) => string; height?: number; where?: string }): string {
+  const where = o.where ?? "lineChart";
+  capList(`${where}.dates`, o.dates, 92);
+  capList(`${where}.series`, o.series, 3);
+  for (const s of o.series) if (s.values.length !== o.dates.length) throw new CapError(`${where}.${s.label}: ${s.values.length} values for ${o.dates.length} dates`);
+  const W = 1000, H = o.height ?? 300, L = 62, R = 930, T = 14, B = H - 30;
+  const n = o.dates.length;
+  const fmt = o.fmt ?? ((x: number) => x.toLocaleString("en-US"));
+  const top = niceTop(Math.max(0, ...o.series.flatMap((s) => s.values.filter((v): v is number => v != null))));
+  const x = (i: number) => (n <= 1 ? (L + R) / 2 : L + ((R - L) * i) / (n - 1));
+  const y = (v: number) => B - ((B - T) * v) / top;
+  let s = "";
+  if (o.highlightFrom != null && o.highlightFrom < n) {
+    const x0 = o.highlightFrom > 0 ? (x(o.highlightFrom) + x(o.highlightFrom - 1)) / 2 : L;
+    s += `<rect class="lc-band" x="${x0.toFixed(1)}" y="${T}" width="${(R - x0).toFixed(1)}" height="${B - T}"/>`;
+    if (o.highlightLabel) s += `<text class="lc-bandlbl" x="${(x0 + 8).toFixed(1)}" y="${T + 16}" font-size="12">${esc(capText(`${where}.highlightLabel`, o.highlightLabel, 24))}</text>`;
+  }
+  for (let i = 0; i <= 4; i++) {
+    const gy = B - ((B - T) * i) / 4;
+    s += `<line class="lc-grid" x1="${L}" x2="${R}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}"/><text class="lc-ax" x="${L - 10}" y="${(gy + 4).toFixed(1)}" text-anchor="end" font-size="12">${esc(fmt((top * i) / 4))}</text>`;
+  }
+  const anchor = o.highlightFrom ?? n - 1;
+  o.dates.forEach((d, i) => {
+    if ((((i - anchor) % 7) + 7) % 7 === 0) s += `<line class="lc-tick" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${B}" y2="${B + 5}"/><text class="lc-ax" x="${x(i).toFixed(1)}" y="${B + 22}" text-anchor="middle" font-size="12">${esc(dayLabel(d))}</text>`;
+  });
+  o.series.forEach((ser, k) => {
+    s += `<path class="lc-s${k}" d="${path(ser.values, x, y)}"/>`;
+    const last = ser.values.map((v, i) => [v, i] as const).filter(([v]) => v != null).pop();
+    if (last) s += `<circle class="lc-d${k}" cx="${x(last[1]).toFixed(1)}" cy="${y(last[0]!).toFixed(1)}" r="4.5"/>`;
+  });
+  const legend = `<div class="legend-row">${o.series.map((ser, k) => `<span><span class="sw lc-sw${k}"></span>${esc(capText(`${where}.label`, ser.label, 40))}</span>`).join("")}</div>`;
+  return `<div class="panel lc">${legend}<div class="svgwrap"><svg viewBox="0 0 ${W} ${H}" role="img">${s}</svg></div></div>`;
+}
+
+/** A small daily line with the report week shaded, for table rows. */
+export function sparkline(values: Array<number | null>, opts: { highlightFrom?: number } = {}): string {
+  capList("sparkline", values, 92);
+  const W = 170, H = 46, P = 3, n = values.length;
+  const top = Math.max(1e-9, ...values.filter((v): v is number => v != null));
+  const x = (i: number) => (n <= 1 ? W / 2 : P + ((W - 2 * P) * i) / (n - 1));
+  const y = (v: number) => H - P - ((H - 2 * P) * v) / top;
+  let s = "";
+  if (opts.highlightFrom != null && opts.highlightFrom < n) {
+    const x0 = opts.highlightFrom > 0 ? (x(opts.highlightFrom) + x(opts.highlightFrom - 1)) / 2 : 0;
+    s += `<rect class="lc-band" x="${x0.toFixed(1)}" y="0" width="${(W - x0).toFixed(1)}" height="${H}"/>`;
+  }
+  s += `<path class="lc-s0 thin" vector-effect="non-scaling-stroke" d="${path(values, x, y)}"/>`;
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">${s}</svg>`;
+}
+
+export interface BoardCell {
+  value: string;
+  /** Percent change vs the prior window; shown under the value. */
+  delta?: number | null;
+  note?: string;
+}
+export interface BoardRow {
+  name: string;
+  /** e.g. the price. */
+  sub?: string;
+  /** Product photo as an inline data URI. Absent = the slot says the photo is unavailable. */
+  image?: string;
+  cells: BoardCell[];
+  spark?: { values: Array<number | null>; highlightFrom?: number };
+  /** The row's best video, as a small linked phone. */
+  video?: Pick<VideoCard, "url" | "cover" | "handle">;
+}
+
+const safeImage = (c: string | undefined): string | null => (c && /^data:image\/(png|jpe?g|webp);base64,/.test(c) ? c : null);
+
+/** Ranked product rows in the style of a marketplace leaderboard: photo, name, figures, daily trend, top video. Max 5 rows, 4 figure columns. */
+export function productBoard(rows: BoardRow[], opts: { columns: string[]; sparkLabel?: string; where?: string }): string {
+  const where = opts.where ?? "board";
+  capList(where, rows, 5);
+  capList(`${where}.columns`, opts.columns, 4);
+  const k = opts.columns.length;
+  const hasSpark = rows.some((r) => r.spark);
+  const hasVideo = rows.some((r) => r.video);
+  const cols = `28px var(--pb-img,60px) minmax(0,2.3fr) repeat(${k},minmax(0,1fr))${hasSpark ? " 170px" : ""}${hasVideo ? " 52px" : ""}`;
+  const head = `<div class="pb-row pb-head" style="grid-template-columns:${cols}"><span></span><span></span><span>Product</span>${opts.columns.map((c) => `<span class="num">${esc(capText(`${where}.column`, c, 18))}</span>`).join("")}${hasSpark ? `<span>${esc(capText(`${where}.sparkLabel`, opts.sparkLabel ?? "Daily", 22))}</span>` : ""}${hasVideo ? `<span>Video</span>` : ""}</div>`;
+  const body = rows
+    .map((r, i) => {
+      if (r.cells.length !== k) throw new CapError(`${where}[${i}]: ${r.cells.length} cells for ${k} columns`);
+      const img = safeImage(r.image);
+      return `<div class="pb-row" style="grid-template-columns:${cols}"><span class="pb-rank">${i + 1}</span><span class="pb-img">${img ? `<img src="${img}" alt="">` : `<span class="pb-noimg">Photo unavailable</span>`}</span><span class="pb-name"><b>${esc(capText(`${where}.name`, r.name, 48))}</b>${r.sub ? `<span>${esc(capText(`${where}.sub`, r.sub, 28))}</span>` : ""}</span>${r.cells
+        .map((c) => `<span class="pb-cell num"><b>${esc(capText(`${where}.value`, c.value, 12))}</b>${c.delta !== undefined ? deltaPct(c.delta, "up", "") : ""}${c.note ? `<i>${esc(capText(`${where}.note`, c.note, 16))}</i>` : ""}</span>`)
+        .join("")}${hasSpark ? `<span class="pb-spark">${r.spark ? sparkline(r.spark.values, { highlightFrom: r.spark.highlightFrom }) : ""}</span>` : ""}${hasVideo ? `<span class="pb-vid">${r.video ? phone(r.video, "sm") : ""}</span>` : ""}</div>`;
+    })
+    .join("");
+  return `<div class="pb">${head}${body}</div>`;
+}
+
+/** Up to 4 small daily trends side by side: a label, the report-week figure, a sparkline. */
+export function miniTrends(items: Array<{ label: string; value: string; note?: string; values: Array<number | null>; highlightFrom?: number }>, where = "miniTrends"): string {
+  capList(where, items, 4);
+  return `<div class="mt n${items.length}">${items
+    .map((m) => `<div class="mt-c"><div class="mt-l">${esc(capText(`${where}.label`, m.label, 30))}</div><div class="mt-v">${esc(capText(`${where}.value`, m.value, 12))}</div>${m.note ? `<div class="mt-n">${esc(capText(`${where}.note`, m.note, 40))}</div>` : ""}${sparkline(m.values, { highlightFrom: m.highlightFrom })}</div>`)
+    .join("")}</div>`;
+}

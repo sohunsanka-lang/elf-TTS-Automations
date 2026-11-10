@@ -13,6 +13,8 @@
   "timezone": "America/Los_Angeles",
   "deck_theme": "editorial",
   "budget_sentinel": false,
+  "product_images": "clients/naturium/brand/products",
+  "_product_images_comment": "Product board photos, <product_id>.webp, from each product's TikTok Shop page via engine/product-images.ts (Cruva has no product image field, checked 2026-11-10). Committed, so weekly runs read files only.",
   "_trending_comment": "[VERIFY] trending_query and trending_kind drafted 2026-11-08 (serums are Naturium's largest facial range in the brand guide); confirm the category the team wants watched.",
   "_deck_theme_comment": "editorial since 2026-11-09 (user: the brandbook look had none of Naturium's design and read like CAKES): stone ground, Canela-style serif sentence-case titles, mono pill eyebrows, true Brand Coral #FD8F7D as fill only with black type, per the Naturium Brand Guide 2026.",
   "_logo_comment": "Add \"logo\": \"clients/naturium/brand/logo.png\" once the PNG exists (not in the repo yet); the deck renders without it.",

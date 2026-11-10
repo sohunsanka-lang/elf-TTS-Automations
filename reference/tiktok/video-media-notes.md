@@ -1,4 +1,4 @@
-# Video media: which source, and why (tested 2026-11-09)
+# Video media and product photos: which source, and why (tested 2026-11-09, photos 2026-11-10)
 
 The weekly deck needs two things per shown video: is it still public, and a frame to show. Every
 source below was called with the exact request shown, on 2026-11-09. Re-test before switching sources.
@@ -30,7 +30,19 @@ Test videos:
   12 to 16 calls a week, one at a time.
 - The tool is connector-only, so the agent makes the calls and `engine/media.ts` records them.
 
+## Product photos (tested 2026-11-10)
+
+| Source | Request | Result | Used? |
+|---|---|---|---|
+| Cruva REST `POST /timeseries/products` | documented body, Naturium W | Rows carry name, price, GMV splits, units, GMV Max fields. No image field. | Figures only |
+| Cruva connector `search_brand_products` (catalog and CSV) | `{shop_id, search:"Glow Getter Bundle"}` | Columns `product_id, product_name, status, is_open_plan, price, units_sold, stock`. No image. | No |
+| Cruva connector `search_marketplace_products` (inline and CSV) | `{search:"Glow Getter"}` | Columns `product_id, product_name, price_value, creator_count, shop_name, gmv, units_sold, views, video_count, brand_id`. No image. | No |
+| Brand store `naturium.com/products.json` | `GET ?limit=250` | 200, 134 products, 2000x2000 photos. Titles differ from the TikTok listings (bundles are named differently), so matching by name risks the wrong photo. | No |
+| **TikTok Shop product page** | `GET https://shop.tiktok.com/view/product/<product_id>` (301 to the /us/pdp/ page), `og:image` | 200 for all 5 Naturium top products; an 800x800 webp product cover (`ttcdn-us.com`). Keyed by the same product id as Cruva, and the source /creative-brief already uses. Undocumented page, so it is fetched once per product by `product-images.ts` and the file is committed; weekly runs read files only. | **Yes** |
+
 ## Open questions for Cruva
+
+- Can product rows (`/timeseries/products`) carry the product's image URL? That would replace the page fetch.
 
 - Is there a REST route for the download URL, so the engine can call it without the agent?
 - Can video rows carry a private or deleted flag?

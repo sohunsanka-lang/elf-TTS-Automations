@@ -21,6 +21,8 @@ import { renderDeck } from "./lib/report-kit/kit/deck.ts";
 import { printPdf } from "./lib/report-kit/kit/pdf.ts";
 import { assertDeckFits } from "./lib/report-kit/kit/render-probe.ts";
 import deck, { type WeeklyExecData } from "./lib/report-kit/decks/weekly-exec-deck.ts";
+import { dayLabel } from "./lib/report-kit/kit/deck/slides.ts";
+import { productImageUri } from "./lib/media/product-images.ts";
 import { int, md, monthName, pct, retentionRead, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
 import type { Facts, VideoRef } from "./weekly-exec-report.ts";
 import type { PatternBlock } from "./lib/cruva/patterns.ts";
@@ -55,7 +57,12 @@ export interface DeckInputs {
   insights: Insights | null;
   /** Inline frame (data URI) for a video id: 0 = opening frame, 1 = mid-video frame. Undefined when none was cut. */
   coverOf?: (id: string | undefined, which?: 0 | 1) => string | undefined;
+  /** Inline product photo (data URI) for a product id. Undefined when none is saved. */
+  productImageOf?: (id: string) => string | undefined;
 }
+
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const weekday = (d: string) => WEEKDAY[new Date(d + "T00:00:00Z").getUTCDay()]!;
 
 /** Map the engine's model onto the kit's weekly-exec-deck shape. `slots` collects open agent placeholders. */
 export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecData {
@@ -185,6 +192,60 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     ? { items: compVideos.map(({ video: v, meta }) => ({ title: clip(String(meta.brand ?? "Competitor"), 48), handle: clip(at(v.handle), 30), url: v.url, cover: coverOf(v.id), stats: num(meta.views) != null ? [{ value: countShort(num(meta.views)!), label: "views" }] : [] })) }
     : null;
 
+  // ─── daily trend and product board (absent in facts written before 2026-11-10) ─── //
+  const dl = f.daily;
+  let daily: WeeklyExecData["daily"] = null;
+  if (dl && dl.highlightFrom >= 0 && dl.series.total_gmv && dl.series.affiliate_gmv) {
+    const tg = dl.series.total_gmv;
+    let best = -1;
+    for (let i = dl.highlightFrom; i < tg.length; i++) if (tg[i] != null && (best < 0 || tg[i]! > tg[best]!)) best = i;
+    daily = {
+      title: best >= 0 ? `${moneyShort(tg[best]!)} shop GMV on ${weekday(dl.dates[best]!)} ${dayLabel(dl.dates[best]!)}, the best day this week` : "Daily shop GMV, last 28 days",
+      sub: `Daily, ${dayLabel(dl.dates[0]!)} to ${dayLabel(dl.dates.at(-1)!)}. Shaded = this week`,
+      dates: dl.dates,
+      highlightFrom: dl.highlightFrom,
+      series: [
+        { label: "Shop GMV", values: tg },
+        { label: "Affiliate GMV", values: dl.series.affiliate_gmv },
+      ],
+      minis: [
+        ...(dl.series.videos_posted ? [{ label: "Videos posted", value: countShort(s.videos_posted.total_count), note: "this week", values: dl.series.videos_posted }] : []),
+        ...(dl.series.distinct_creators ? [{ label: "Creators posting", value: countShort(s.distinct_creators.total_count), note: "this week; line is per day", values: dl.series.distinct_creators }] : []),
+        ...(dl.series.ad_spend && f.ads.detail ? [{ label: "GMV Max spend", value: moneyShort(s.ad_spend.total_count), note: "this week", values: dl.series.ad_spend }] : []),
+      ],
+    };
+  }
+  const imageOf = inp.productImageOf ?? (() => undefined);
+  const bestOf = new Map((f.productsW ?? []).filter((x) => x.best).map((x) => [x.id, x.best!]));
+  const board = (f.productBoard ?? []).map((x) => {
+    const v = bestOf.get(x.id);
+    const img = imageOf(x.id);
+    return {
+      name: clip(x.name.replace(new RegExp(`^${rc.brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i"), ""), 48),
+      ...(x.price != null ? { sub: `Price ${usd(x.price)}` } : {}),
+      ...(img ? { image: img } : {}),
+      cells: [
+        { value: moneyShort(x.gmv), delta: x.gmvP != null ? chg(x.gmv, x.gmvP) : null },
+        { value: countShort(x.units), delta: x.unitsP != null ? chg(x.units, x.unitsP) : null },
+        { value: x.affiliateShare != null ? pct(x.affiliateShare) : "n/a" },
+        x.adRoi != null ? { value: `${x.adRoi.toFixed(1)}x`, note: `${moneyShort(x.adSpend ?? 0)} spend` } : { value: "None", note: "no GMV Max spend" },
+      ],
+      ...(f.daily && x.daily.length === f.daily.dates.length ? { spark: { values: x.daily, highlightFrom: f.daily.highlightFrom } } : {}),
+      ...(v ? { video: { url: v.url, handle: clip(at(v.handle), 30), ...(coverOf(v.id) ? { cover: coverOf(v.id) } : {}) } } : {}),
+    };
+  });
+  const boardSum = (f.productBoard ?? []).reduce((a, x) => a + x.gmv, 0);
+  const productBoard: WeeklyExecData["productBoard"] = board.length
+    ? {
+        title: `Top ${board.length} products, ${moneyShort(boardSum)} GMV this week`,
+        sub: "By GMV this week vs the week before. Line = daily GMV, last 28 days",
+        takeaway: ins?.productTakeaway ?? slot("productTakeaway"),
+        columns: ["GMV", "Units", "From affiliates", "GMV Max ROI"],
+        sparkLabel: "Daily GMV, 28 days",
+        rows: board,
+      }
+    : null;
+
   // no .slice here: a passage over the slide cap must fail the build, not lose a conclusion quietly
   const hookClusters = sentences(ins?.hookClusters);
   const takeaways = sentences(ins?.takeaways);
@@ -227,6 +288,8 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     products: products.length ? { sub: "By GMV this week. Cover = best available video, last 30 days", takeaway: ins?.productTakeaway ?? slot("productTakeaway"), items: products } : null,
     levels,
     trendingVideos,
+    daily,
+    productBoard,
   };
 }
 
@@ -277,7 +340,11 @@ if (import.meta.main) {
     const path = file ? resolve(dataDir, file) : null;
     return path && existsSync(path) ? `data:${coverMime[extname(path)] ?? "image/jpeg"};base64,${readFileSync(path).toString("base64")}` : undefined;
   };
-  const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json"), coverOf }, slots);
+  const imgDir = rc.product_images ? resolve(ROOT, rc.product_images) : null;
+  const productImageOf = (id: string) => productImageUri(imgDir, id);
+  const noPhoto = (facts.productBoard ?? []).filter((x) => !productImageOf(x.id)).map((x) => x.id);
+  if (facts.productBoard?.length && noPhoto.length) console.log(`product board: no saved photo for ${noPhoto.join(", ")}${imgDir ? "" : " (config product_images is not set)"}. Run product-images.ts to fetch them; the slide says "Photo unavailable" meanwhile.`);
+  const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json"), coverOf, productImageOf }, slots);
   const dataUri = logoFromConfig(rc);
   const { html, slides } = renderDeck(deck, data, {
     brand: { accent: rc.brand_color, accent2: rc.brand_color_deep ?? rc.brand_color },

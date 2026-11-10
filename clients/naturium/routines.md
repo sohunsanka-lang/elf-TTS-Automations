@@ -14,7 +14,7 @@ Clankers Slack app through `skills/weekly-exec-report/engine/lib/slack.ts`; see 
 | Model | `claude-sonnet-5`, Bash only |
 | Connectors | Cruva (`mcp.cruva.com`, lists "Naturium US"). Nothing else |
 | Repo | this one, branch `main` |
-| Environment | elf environment: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org`; the media step adds `uptikdownloads.s3.amazonaws.com` and an ffmpeg source (apt mirrors, or `johnvansickle.com`). Not yet added to the live environment |
+| Environment | elf environment: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org`; the media step adds `uptikdownloads.s3.amazonaws.com` and an ffmpeg source (apt mirrors, or `johnvansickle.com`); a new top product's photo needs `shop.tiktok.com` and `*.ttcdn-us.com`. Not yet added to the live environment |
 | Delivery | `#elf-automations` `C0CFRUK6VU3` (Clankers is a member); failure notes DM Sohun `U0B5J6NH44T` |
 | Variant | B (REST engine; this repo is Bun-only). The two connector pulls are the GMV Max creative export and the marketplace trending pull |
 
@@ -97,6 +97,12 @@ Let D = clients/naturium/data/weekly-exec-report/<END>. Budget: 30 get_video_dow
    Never mark a video unavailable from your own judgement: only the tool's words count (mark refuses otherwise).
 3. If the budget is spent and remaining is still above 0: `bun skills/weekly-exec-report/engine/media.ts close --dir D`.
    The unchecked slots stay empty and the deck shows fewer videos. Never fail or delay the report over videos.
+
+PRODUCT PHOTOS (the product board; photos are committed per client, so this usually only prints "have")
+`bun skills/weekly-exec-report/engine/product-images.ts --config clients/naturium/configs/weekly-exec-report.json --dir D`. It fetches a photo only for a
+top product that has none, from that product's TikTok Shop page. If it prints FAILED, carry on: the board says
+"Photo unavailable" for that product. Never fail or delay the report over photos.
+
 Then run `bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config clients/naturium/configs/weekly-exec-report.json --client naturium --end <END> --render-only`.
 It prints a "videos:" line with the counts. Read clients/naturium/deliverables/weekly-exec-report-<END>/messages.md
 for the numbers and the open [[AGENT: ...]] slots.
@@ -117,7 +123,7 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
   exactly two "why this works" cards. title under 40 characters, body under 170. Ground each card
   in that video's printed hook, overview and selling points only (e.g. what the hook makes the
   viewer want to see, how the product is shown). No numbers that are not printed there.
-- productTakeaway: one sentence under 200 characters on the top products and their best videos.
+- productTakeaway: one sentence under 140 characters on the top products (growth, units, ads, daily trend, best video).
 - takeaways: 3 or 4 sentences, each under 190 characters. What moved most and why; one campaign
   that deserves a budget increase (or say none is budget-constrained); one campaign or creative to
   cut or review; the one retention fact worth repeating. Use only numbers already in the messages.
