@@ -99,6 +99,15 @@ body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust
 .slide.cover .sl-foot{border-top-color:var(--paper);color:var(--paper)}
 .slide.cover .sl-foot b{color:var(--paper)}
 .slide.divider{justify-content:center}
+.vp-box{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center}
+.vp-in{display:flex;flex-direction:column;align-items:center;gap:12px}
+.vp-in iframe{height:min(78vh,720px);aspect-ratio:9/16;border:0;border-radius:18px;background:#000}
+.vp-msg{width:min(44vh,405px);aspect-ratio:9/16;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;border-radius:18px;background:var(--card);color:var(--ink);font:500 18px/1.4 var(--font-body)}
+.vp-msg[hidden]{display:none}
+.vp-bar{display:flex;gap:16px;align-items:center}
+.vp-bar a,.vp-bar button{font:600 14px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#fff;background:none;border:1px solid rgba(255,255,255,.6);border-radius:999px;padding:10px 16px;cursor:pointer;text-decoration:none}
+.slide a[data-vid]{cursor:pointer}
+@media print{.vp-box{display:none!important}}
 @media print{html,body{width:${SLIDE_W}px}.deck{display:block;padding:0}.slide{margin:0;break-after:page;page-break-after:always;border:0}.slide:last-child{break-after:auto;page-break-after:auto}}
 `;
 }
@@ -117,6 +126,46 @@ ${opts.bare ? "" : `<div class="sl-head"><div data-slot="title"><div class="sl-e
 }
 
 /** Wrap finished slide markup into one offline-safe document. */
+/**
+ * Watch in the deck: a click on a phone frame (data-vid) opens TikTok's official Embed Player
+ * (https://developers.tiktok.com/doc/embed-player, player/v1/<id>) in a lightbox. Nothing loads until
+ * the click, so the static page and the PDF make no external request. Closing removes the iframe, which
+ * stops playback. The player's onPlayerError (documented: 1001 invalid, 2001 server, 3001 playback; seen
+ * 2026-11-09 but undocumented: 2005 TOO_MANY_REQUESTS, TikTok's per-domain limit) shows a plain message
+ * and the TikTok link; 3002 (autoplay blocked) just leaves the play button.
+ * Modifier-clicks keep the normal link behaviour.
+ */
+const PLAYER_JS = `(function(){
+var box,frame;
+function close(){if(box){box.remove();box=null;frame=null;document.removeEventListener('keydown',esc);}}
+function esc(e){if(e.key==='Escape')close();}
+function open(id,url){
+  close();
+  box=document.createElement('div');box.className='vp-box';
+  box.innerHTML='<div class="vp-in"><iframe allow="autoplay; fullscreen; encrypted-media" allowfullscreen title="TikTok video"></iframe><div class="vp-msg" hidden></div><div class="vp-bar"><a target="_blank" rel="noopener">Open on TikTok</a><button type="button" aria-label="Close">Close</button></div></div>';
+  frame=box.querySelector('iframe');
+  frame.src='https://www.tiktok.com/player/v1/'+id+'?autoplay=1&rel=0&description=0&music_info=0&native_context_menu=0';
+  box.querySelector('a').href=url;
+  box.addEventListener('click',function(e){if(e.target===box||e.target.tagName==='BUTTON')close();});
+  document.addEventListener('keydown',esc);
+  document.body.appendChild(box);
+}
+window.addEventListener('message',function(e){
+  if(!frame||e.source!==frame.contentWindow)return;
+  var d=e.data;if(typeof d==='string'){try{d=JSON.parse(d);}catch(_){return;}}
+  if(!d||!d['x-tiktok-player']||d.type!=='onPlayerError')return;
+  var c=d.value&&d.value.errorCode;if(c===3002)return;
+  var m=box.querySelector('.vp-msg');m.hidden=false;
+  m.textContent=c===1001?'This video is no longer available on TikTok.':c===2005?'TikTok is limiting plays right now. Try again in a few minutes, or open it on TikTok.':'TikTok could not play this video here.';
+  frame.remove();frame=null;
+});
+document.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a[data-vid]');
+  if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;
+  e.preventDefault();open(a.getAttribute('data-vid'),a.href);
+});
+})();`;
+
 export function deckDocument(opts: { title: string; slides: string[]; skin: HouseSkin; brand: DocumentBrand; theme?: DeckTheme; accent?: string }): string {
   const bb = opts.theme === "brandbook";
   const ed = opts.theme === "editorial";
@@ -125,5 +174,6 @@ export function deckDocument(opts: { title: string; slides: string[]; skin: Hous
 <title>${esc(opts.title)}</title>
 <style>${chassisCss(opts.skin, opts.brand.faces ?? [])}${deckCss()}${bb ? brandbookCss() : ""}${ed ? editorialCss(opts.accent ?? opts.skin.clay) : ""}</style></head><body>
 <main class="deck${bb ? " bb" : ""}${ed ? " ed" : ""}">${opts.slides.join("\n")}</main>
+${opts.slides.some((x) => x.includes("data-vid=")) ? `<script>${PLAYER_JS}</script>` : ""}
 </body></html>`;
 }

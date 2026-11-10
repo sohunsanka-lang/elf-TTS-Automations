@@ -126,7 +126,10 @@ const safeUrl = (u: string): string => (/^https:\/\//.test(u) ? u : "#");
 export function phone(v: Pick<VideoCard, "url" | "cover" | "handle">, size: "lg" | "md" | "sm"): string {
   const c = safeCover(v.cover);
   const inner = c ? `<img src="${c}" alt="">` : `<span class="vc-ph">${esc(v.handle)}</span>`;
-  return `<a class="vc-phone ${size}" href="${esc(safeUrl(v.url))}">${inner}<span class="vc-play"></span></a>`;
+  // data-vid lets the web deck open TikTok's official Embed Player in a lightbox on click; in the PDF
+  // (and with scripts off) it stays a plain link to the video.
+  const vid = /\/video\/(\d{8,})/.exec(v.url)?.[1];
+  return `<a class="vc-phone ${size}" href="${esc(safeUrl(v.url))}"${vid ? ` data-vid="${vid}"` : ""}>${inner}<span class="vc-play"></span></a>`;
 }
 
 /** A row of phone-framed videos with their figures. Max 6. */
