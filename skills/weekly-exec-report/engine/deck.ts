@@ -238,9 +238,9 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const productBoard: WeeklyExecData["productBoard"] = board.length
     ? {
         title: `Top ${board.length} products, ${moneyShort(boardSum)} GMV this week`,
-        sub: "By GMV this week vs the week before. Line = daily GMV, last 28 days",
+        sub: "This week vs last. Ad ROI counts only that product's GMV Max sales. Line = daily GMV",
         takeaway: ins?.productTakeaway ?? slot("productTakeaway"),
-        columns: ["GMV", "Units", "From affiliates", "GMV Max ROI"],
+        columns: ["GMV", "Units", "From affiliates", "Ad ROI, product"],
         sparkLabel: "Daily GMV, 28 days",
         rows: board,
       }
