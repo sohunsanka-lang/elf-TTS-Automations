@@ -153,6 +153,17 @@ export function settledCohorts(rows: CohortRow[], n = 3, needOffset = 2): Cohort
   return rows.filter((r) => r.posted[needOffset] !== undefined && !r.partial.includes(needOffset)).slice(-n);
 }
 
+/**
+ * The cohorts a report shows: the last `n` settled cohorts plus every newer cohort that has
+ * reached month+1. The newer ones are still filling in; their open offsets stay in `partial`.
+ * Direction calls (retentionRead) use settledCohorts only, so a half-finished month never sways them.
+ */
+export function displayCohorts(rows: CohortRow[], n = 3): CohortRow[] {
+  const settled = settledCohorts(rows, n);
+  const last = settled.at(-1)?.cohort ?? "";
+  return [...settled, ...rows.filter((r) => r.cohort > last && r.posted[1] !== undefined)];
+}
+
 /** Monday-start weeks, oldest first, the last one ending on or before `lastDay`. */
 export function mondayWeeks(lastDay: string, count: number): Win[] {
   const d = new Date(`${lastDay}T00:00:00Z`);
