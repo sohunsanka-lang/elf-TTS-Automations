@@ -150,7 +150,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const working = (b: PatternBlock | null, lead: string | undefined, kind: string, trend?: WorkingTrend): WeeklyExecData["workingAds"] => {
     if (!b || !b.enough) return null;
     // with a daily chart the slide holds 3 traits, 2 hooks and 2 selling points (kit caps)
-    const nT = trend ? 3 : 6, nB = trend ? 2 : 3, cB = trend ? 110 : 150;
+    const nT = trend ? 3 : 6, nB = trend ? 2 : 3, cB = trend ? 120 : 150;
     const traits = winningTraits(b).map((t) => ({
       label: clip(t.label, 40),
       value: t.kind === "attr" ? clip(`${t.value} (${pct(t.win! * 100)} of top)`, 40) : t.kind === "flag" ? `${pct(t.win! * 100)} of top performers` : `${t.sec}s at the median`,

@@ -1,6 +1,6 @@
 # report-kit (GENERATED)
 
-Vendored from clankers-report-kit @ 1d326d0. Do not edit here; change the kit and re-run `bun run sync-to`.
+Vendored from clankers-report-kit @ 490b1ae. Do not edit here; change the kit and re-run `bun run sync-to`.
 
 - `bun lib/report-kit/kit.ts pages` lists pages
 - `bun lib/report-kit/kit.ts shape <page>` prints the data contract

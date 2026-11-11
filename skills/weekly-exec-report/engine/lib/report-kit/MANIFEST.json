@@ -1,6 +1,6 @@
 {
   "source": "clankers-report-kit",
-  "commit": "1d326d0",
+  "commit": "490b1ae",
   "synced": "2026-11-11",
   "files": {
     "kit/report-chassis/components.ts": "dc21c7e1120c8ff3",
@@ -31,7 +31,7 @@
     "pages/index.ts": "60a489c6f8d45069",
     "pages/forecast.ts": "9f0ef3cdcc7a866a",
     "pages/creative-brief.ts": "4c08da5fc49f1dba",
-    "decks/weekly-exec-deck.ts": "a14a8915d6b6e5e2",
+    "decks/weekly-exec-deck.ts": "23c94d0965d25ac3",
     "decks/index.ts": "7bd04e56de967326",
     "kit.ts": "04abe5337672ff05"
   }

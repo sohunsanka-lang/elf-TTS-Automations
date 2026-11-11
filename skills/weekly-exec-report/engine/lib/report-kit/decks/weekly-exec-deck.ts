@@ -72,7 +72,7 @@ export interface WeeklyExecData {
 
 /** With a daily trend the chart takes the room of the second row of traits and the third hook and selling point: three traits, two hooks and two points, shorter caps. */
 const workingBody = (w: NonNullable<WeeklyExecData["workingAds"]>, where: string): string =>
-  (w.lead ? `<div class="card summary" data-slot="lead">${esc(capText(`${where}.lead`, w.lead, w.trend ? 220 : 260))}</div>` : "") + traitChips(w.traits, `${where}.traits`, w.trend ? 3 : 6) + columns("two", heading("Hooks that land") + bulletList(w.hooks, `${where}.hooks`, w.trend ? 2 : 3, w.trend ? 110 : 150), heading("Selling points") + bulletList(w.points, `${where}.points`, w.trend ? 2 : 3, w.trend ? 110 : 150)) +
+  (w.lead ? `<div class="card summary" data-slot="lead">${esc(capText(`${where}.lead`, w.lead, w.trend ? 220 : 260))}</div>` : "") + traitChips(w.traits, `${where}.traits`, w.trend ? 3 : 6) + columns("two", heading("Hooks that land") + bulletList(w.hooks, `${where}.hooks`, w.trend ? 2 : 3, w.trend ? 120 : 150), heading("Selling points") + bulletList(w.points, `${where}.points`, w.trend ? 2 : 3, w.trend ? 120 : 150)) +
   (w.trend ? workingTrend(w.trend, `${where}.trend`) : "") +
   `<p class="legend">${esc(capText(`${where}.coverage`, w.coverage, 140))}</p>`;
 
@@ -398,7 +398,7 @@ deck.stress = {
   hookClusters: [near(140), near(140), near(140)],
   newIn: nth(6, (i) => ({ handle: `@new_creator_${i + 1}`, gmv: 5200 - i * 300 })),
   trending: nth(5, () => near(160)),
-  workingAds: { coverage: near(140), lead: near(220), traits: nth(3, (i) => ({ label: `Trait label ${i + 1}`, value: "A value near forty chars wide ok" })), hooks: nth(2, () => near(110)), points: nth(2, () => near(110)), trend: { title: near(50), note: near(60), unit: "count", dates: nth(35, (i) => new Date(Date.UTC(2026, 7, 24 + i)).toISOString().slice(0, 10)), highlightFrom: 28, series: nth(3, (k) => ({ label: `Series label near forty chars wide ${k}`, values: nth(35, (i) => (i === 10 ? null : 1_234 + i * 90 * (k + 1))) })) } },
+  workingAds: { coverage: near(140), lead: near(220), traits: nth(3, (i) => ({ label: `Trait label ${i + 1}`, value: "A value near forty chars wide ok" })), hooks: nth(2, () => near(120)), points: nth(2, () => near(120)), trend: { title: near(50), note: near(60), unit: "count", dates: nth(35, (i) => new Date(Date.UTC(2026, 7, 24 + i)).toISOString().slice(0, 10)), highlightFrom: 28, series: nth(3, (k) => ({ label: `Series label near forty chars wide ${k}`, values: nth(35, (i) => (i === 10 ? null : 1_234 + i * 90 * (k + 1))) })) } },
   workingAffiliates: { coverage: near(140), lead: near(260), traits: nth(6, (i) => ({ label: `Trait label ${i + 1}`, value: "A value near forty chars wide ok" })), hooks: nth(3, () => near(150)), points: nth(3, () => near(150)) },
   takeaways: nth(5, () => near(200)),
   spotlights: { items: nth(2, (i) => ({ tag: "#1 video this week, a tag", title: near(90), video: { handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", cover: PX, cover2: PX, stats: [{ value: "$12,345", label: "GMV to date, near cap" }, { value: "1.2M", label: "Views" }] }, overview: near(330), why: nth(2, () => ({ title: "A why-card title near forty chars", body: near(170) })) })) },
