@@ -35,6 +35,19 @@ describe("weekly-exec deck adapter", () => {
     expect(html).toContain("Example Brand");
   });
 
+  test("cohort table shows settled rows plus still-filling ones, running months marked so far", () => {
+    const data = toDeckData({ config: rc, facts: facts(), trending, insights });
+    expect(data.cohorts.map((c) => c.cohort)).toEqual(["May 2026", "Jun 2026", "Jul 2026", "Aug 2026"]);
+    expect(data.cohorts[1]).toMatchObject({ posted: "21.4% / 21.6%", earned: "1.8% / 1.4%" });
+    expect(data.cohorts[2]).toMatchObject({ posted: "24.5% / 10.3% so far", earned: "1.6% / 0.9% so far" });
+    expect(data.cohorts[3]).toMatchObject({ posted: "13.5% so far / -", earned: "0.7% so far / -" });
+  });
+
+  test("facts without the full cohort list fall back to the settled rows", () => {
+    const data = toDeckData({ config: rc, facts: { ...facts(), cohorts: [] }, trending, insights });
+    expect(data.cohorts.map((c) => c.cohort)).toEqual(["May 2026", "Jun 2026"]);
+  });
+
   test("brand accent comes from the config, not the house clay", () => {
     const data = toDeckData({ config: rc, facts: facts(), trending, insights });
     const { html } = renderDeck(deck, data, { brand, brandName: rc.brand });
