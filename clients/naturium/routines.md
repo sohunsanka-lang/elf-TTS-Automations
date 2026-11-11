@@ -115,7 +115,7 @@ Write clients/naturium/data/weekly-exec-report/<END>/insights.json:
 Slide space is fixed, so length is enforced: a passage over its cap fails the build. Write short.
 - hookClusters: up to 3 sentences, each under 140 characters, on the hooks of the creatives the slide
   shows (named in message 6 under "The creatives slide shows"). Quote only hooks printed there.
-- workingAds / workingAffiliates: two sentences, under 250 characters in total, the same shape on
+- workingAds / workingAffiliates: two sentences, under 220 characters in total (the slide also carries a daily chart), the same shape on
   both slides. First, the three winning traits printed in that block, each with its percentage.
   Second, what to brief creators on next, naming one hook or selling point printed there. This is an
   exec report: no comparisons to weaker videos. Skip a key if its block says too few are analysed.

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { daysOf, lastDays, type DailySeries, type StatRow } from "../lib/cruva/endpoints.ts";
 import { fetchProductImage, imageKind, ogImage, productImageFile, productImageUri } from "../lib/media/product-images.ts";
-import { checkDaily } from "../weekly-exec-report.ts";
+import { adsStaleOf, checkDaily } from "../weekly-exec-report.ts";
 import { toDeckData } from "../deck.ts";
 import { facts as fixtureFacts, rc } from "./fixture.ts";
 const loadFixture = () => ({ config: rc, facts: fixtureFacts() });
@@ -25,14 +25,36 @@ describe("daily series", () => {
     expect(lastDays(undefined, 7)).toBe(0);
   });
   const series = (v: number) => Array.from({ length: 28 }, (_, i) => (i >= 21 ? v : 1));
-  const d: DailySeries = { dates: daysOf({ from: "2026-10-12", to: "2026-11-08" }), series: { total_gmv: series(100), affiliate_gmv: series(50), videos_posted: series(10), ad_spend: series(5), distinct_creators: series(40) }, totals: {} };
+  const d: DailySeries = {
+    dates: daysOf({ from: "2026-10-12", to: "2026-11-08" }),
+    series: { total_gmv: series(100), affiliate_gmv: series(50), videos_posted: series(10), ad_spend: series(5), distinct_creators: series(40), total_units_sold: series(3), video_views: series(1000), first_time_posters: series(2), samples_shipped: series(4), daily_active_affiliates: series(30) },
+    totals: {},
+  };
+  const weekOk = { total_gmv: 700, affiliate_gmv: 350, videos_posted: 70, ad_spend: 35, total_units_sold: 21, video_views: 7000, first_time_posters: 14, samples_shipped: 28, distinct_creators: 999, daily_active_affiliates: 150 };
   test("the last 7 days must add up to the week totals (Naturium matched to the cent on 2026-11-10)", () => {
-    const c = checkDaily(d, statsW({ total_gmv: 700, affiliate_gmv: 350, videos_posted: 70, ad_spend: 35, distinct_creators: 999 }));
-    expect(c.map((x) => x.key)).toEqual(["total_gmv", "affiliate_gmv", "videos_posted", "ad_spend"]); // distinct_creators is per day, never summed
+    const c = checkDaily(d, statsW(weekOk));
+    // distinct_creators and daily_active_affiliates are per day, never summed (Naturium W: 328 summed vs 210 distinct)
+    expect(c.map((x) => x.key)).toEqual(["total_gmv", "affiliate_gmv", "videos_posted", "ad_spend", "total_units_sold", "video_views", "first_time_posters", "samples_shipped"]);
     expect(c.every((x) => x.diffPct === 0)).toBe(true);
   });
   test("a series that does not describe the week fails the run", () => {
-    expect(() => checkDaily(d, statsW({ total_gmv: 900, affiliate_gmv: 350, videos_posted: 70, ad_spend: 35 }))).toThrow(/total_gmv/);
+    expect(() => checkDaily(d, statsW({ ...weekOk, total_gmv: 900 }))).toThrow(/total_gmv/);
+    expect(() => checkDaily(d, statsW({ ...weekOk, samples_shipped: 50 }))).toThrow(/samples_shipped/);
+  });
+});
+
+describe("stalled GMV Max feed", () => {
+  const dates = daysOf({ from: "2026-10-12", to: "2026-11-08" });
+  // Naturium's real daily ad_spend for these 28 days, read 2026-11-10: spend stops after Nov 2 with 6 campaigns enabled
+  const naturium = [2003.52, 3160.41, 3735.88, 4232.51, 4122.06, 3881.2, 2702.12, 2248.19, 3089.9, 2867.83, 3168.08, 3711.16, 2925.53, 2661.06, 2587.11, 2557.23, 3233.61, 3232.8, 2373, 2221.81, 2292.14, 996.91, 0, 0, 0, 0, 0, 0];
+  test("enabled campaigns with zero spend at the end of the week read as a stall", () => {
+    expect(adsStaleOf(dates, naturium, 21, 6)).toEqual({ lastSpendDay: "2026-11-02", zeroDays: 6, enabled: 6 });
+  });
+  test("no stall when campaigns are off, the gap is short, or spend never started", () => {
+    expect(adsStaleOf(dates, naturium, 21, 0)).toBeNull();
+    expect(adsStaleOf(dates, [...naturium.slice(0, 26), 0, 0].map((v, i) => (i < 26 ? v || 100 : v)), 21, 6)).toBeNull();
+    expect(adsStaleOf(dates, dates.map(() => 0), 21, 6)).toBeNull();
+    expect(adsStaleOf(dates, dates.map(() => 500), 21, 6)).toBeNull();
   });
 });
 
@@ -95,5 +117,20 @@ describe("deck mapping", () => {
     expect(d.productBoard!.title).toBe("Top 2 products, $7.4K GMV this week");
     expect(d.daily!.title).toMatch(/the best day this week$/);
     expect(d.daily!.title).toContain("Sun Nov 8"); // the last day holds the peak in this series
+  });
+  test("a stalled ad feed drops week-over-week ad changes and cuts the zeros out of the ad line", () => {
+    const { config, facts } = loadFixture();
+    if (!facts.ads.detail || !facts.working.ads?.enough) return; // fixture without GMV Max patterns
+    const dates = daysOf({ from: "2026-10-12", to: "2026-11-08" });
+    const spend = dates.map((_, i) => (i <= 21 ? 1000 : 0));
+    const f = { ...facts, daily: { dates, highlightFrom: 21, series: { total_gmv: spend, affiliate_gmv: spend, ad_spend: spend, videos_posted: spend, daily_active_affiliates: spend, first_time_posters: spend }, check: [], adRevenue: spend.map((v) => v * 2), adsStale: { lastSpendDay: "2026-11-02", zeroDays: 6, enabled: 6 } } };
+    const d = toDeckData({ config, facts: f as any, trending: null, insights: null });
+    expect(d.ads!.kpis.every((k) => k.delta == null)).toBe(true);
+    expect(d.ads!.kpis[0]!.note).toBe("none reported after Nov 2");
+    const t = d.workingAds!.trend!;
+    expect(t.note).toBe("no spend reported after Nov 2");
+    expect(t.series[0]!.values.slice(22).every((v) => v == null)).toBe(true);
+    expect(t.series[0]!.values[21]).toBe(1000);
+    expect(d.workingAds!.hooks.length).toBeLessThanOrEqual(2);
   });
 });

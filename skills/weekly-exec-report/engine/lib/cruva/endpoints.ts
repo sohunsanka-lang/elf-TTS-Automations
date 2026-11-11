@@ -46,7 +46,7 @@ export const STAT_KEYS = [
   "affiliate_gmv", "total_gmv", "affiliate_units_sold", "total_units_sold", "videos_posted",
   "affiliate_videos_posted", "videos_with_sales", "video_views", "commission", "sample_requests",
   "samples_approved", "samples_shipped", "samples_delivered", "samples_refunded", "dms_sent",
-  "live_gmv", "gpm", "ad_spend", "distinct_creators", "first_time_posters",
+  "live_gmv", "gpm", "ad_spend", "distinct_creators", "first_time_posters", "daily_active_affiliates",
 ] as const;
 export type StatKey = (typeof STAT_KEYS)[number];
 

@@ -20,7 +20,7 @@ import { configPathFromArgs, loadReportConfig, type ReportConfig } from "./confi
 import { renderDeck } from "./lib/report-kit/kit/deck.ts";
 import { printPdf } from "./lib/report-kit/kit/pdf.ts";
 import { assertDeckFits } from "./lib/report-kit/kit/render-probe.ts";
-import deck, { type WeeklyExecData } from "./lib/report-kit/decks/weekly-exec-deck.ts";
+import deck, { type WeeklyExecData, type WorkingTrend } from "./lib/report-kit/decks/weekly-exec-deck.ts";
 import { dayLabel } from "./lib/report-kit/kit/deck/slides.ts";
 import { productImageUri } from "./lib/media/product-images.ts";
 import { int, md, monthName, pct, retentionRead, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
@@ -101,12 +101,20 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const roas = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "n/a" : `${x.toFixed(1)}x`);
   const ads: WeeklyExecData["ads"] = d
     ? {
-        kpis: [
-          { label: "Ad spend", value: moneyShort(d.totalsW.ad_spend), delta: null, note: `prior ${moneyShort(d.totalsW.prev.ad_spend)}` },
-          { label: "Ad revenue", value: moneyShort(d.totalsW.ad_revenue), delta: chg(d.totalsW.ad_revenue, d.totalsW.prev.ad_revenue) },
-          { label: "ROAS", value: roas(d.totalsW.ad_roi), delta: chg(d.totalsW.ad_roi, d.totalsW.prev.ad_roi) },
-          { label: "Orders, listed campaigns", value: countShort(d.listedOrdersW), delta: chg(d.listedOrdersW, d.listedOrdersP) },
-        ],
+        // a stalled feed (adsStale) shows the figures with no week-over-week change: the week is incomplete
+        kpis: f.daily?.adsStale
+          ? [
+              { label: "Ad spend", value: moneyShort(d.totalsW.ad_spend), delta: null, note: `none reported after ${dayLabel(f.daily.adsStale.lastSpendDay)}` },
+              { label: "Ad revenue", value: moneyShort(d.totalsW.ad_revenue), delta: null, note: `through ${dayLabel(f.daily.adsStale.lastSpendDay)}` },
+              { label: "ROAS", value: roas(d.totalsW.ad_roi), delta: null, note: `${f.daily.adsStale.enabled} campaigns enabled` },
+              { label: "Orders, listed campaigns", value: countShort(d.listedOrdersW), delta: null, note: `through ${dayLabel(f.daily.adsStale.lastSpendDay)}` },
+            ]
+          : [
+              { label: "Ad spend", value: moneyShort(d.totalsW.ad_spend), delta: null, note: `prior ${moneyShort(d.totalsW.prev.ad_spend)}` },
+              { label: "Ad revenue", value: moneyShort(d.totalsW.ad_revenue), delta: chg(d.totalsW.ad_revenue, d.totalsW.prev.ad_revenue) },
+              { label: "ROAS", value: roas(d.totalsW.ad_roi), delta: chg(d.totalsW.ad_roi, d.totalsW.prev.ad_roi) },
+              { label: "Orders, listed campaigns", value: countShort(d.listedOrdersW), delta: chg(d.listedOrdersW, d.listedOrdersP) },
+            ],
         campaigns: d.lines.slice(0, 8).map((c) => ({ name: clip(shortName(c.name), 40), spend: c.spend, revenue: c.revenue, roi: c.roi, orders: c.orders })),
       }
     : null;
@@ -139,8 +147,10 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const unavailable = trending?.note?.startsWith("Trending: marketplace data unavailable") ? trending.note : null;
   if (!trendingLines.length) trendingLines.push(unavailable ? clip(unavailable, 160) : "No marketplace results returned this run.");
 
-  const working = (b: PatternBlock | null, lead: string | undefined, kind: string): WeeklyExecData["workingAds"] => {
+  const working = (b: PatternBlock | null, lead: string | undefined, kind: string, trend?: WorkingTrend): WeeklyExecData["workingAds"] => {
     if (!b || !b.enough) return null;
+    // with a daily chart the slide holds 3 traits, 2 hooks and 2 selling points (kit caps)
+    const nT = trend ? 3 : 6, nB = trend ? 2 : 3, cB = trend ? 110 : 150;
     const traits = winningTraits(b).map((t) => ({
       label: clip(t.label, 40),
       value: t.kind === "attr" ? clip(`${t.value} (${pct(t.win! * 100)} of top)`, 40) : t.kind === "flag" ? `${pct(t.win! * 100)} of top performers` : `${t.sec}s at the median`,
@@ -148,9 +158,11 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     return {
       coverage: `Top half of ${b.analysed} analysed ${kind} (of ${b.total}).`,
       lead: lead ?? slot(`${kind}: one or two sentences on what is working and what to brief next`),
-      traits: traits.length ? traits : [{ label: "Style", value: "No single trait stands out" }],
-      hooks: b.hooks.slice(0, 3).map((h) => clip(`"${h.hook}" ${at(h.handle)}, ${h.score}/10`, 150)),
-      points: b.points.slice(0, 3).map((x) => clip(`${x.point} (${at(x.handle)}, ${x.score}/10)`, 150)),
+      traits: traits.length ? traits.slice(0, nT) : [{ label: "Style", value: "No single trait stands out" }],
+      // shorten the quote, never the credit: the handle and score always print whole
+      hooks: b.hooks.slice(0, nB).map((h) => { const tail = ` ${at(h.handle)}, ${h.score}/10`; return `"${clip(h.hook, cB - tail.length - 2)}"${tail}`; }),
+      points: b.points.slice(0, nB).map((x) => { const tail = ` (${at(x.handle)}, ${x.score}/10)`; return `${clip(x.point, cB - tail.length)}${tail}`; }),
+      ...(trend ? { trend } : {}),
     };
   };
 
@@ -194,6 +206,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
 
   // ─── daily trend and product board (absent in facts written before 2026-11-10) ─── //
   const dl = f.daily;
+  const stale = dl?.adsStale ?? null;
   let daily: WeeklyExecData["daily"] = null;
   if (dl && dl.highlightFrom >= 0 && dl.series.total_gmv && dl.series.affiliate_gmv) {
     const tg = dl.series.total_gmv;
@@ -208,10 +221,11 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
         { label: "Shop GMV", values: tg },
         { label: "Affiliate GMV", values: dl.series.affiliate_gmv },
       ],
+      // creator activity is charted on the affiliates slide and ad spend on the ads slide, so these are shop-wide
       minis: [
-        ...(dl.series.videos_posted ? [{ label: "Videos posted", value: countShort(s.videos_posted.total_count), note: "this week", values: dl.series.videos_posted }] : []),
-        ...(dl.series.distinct_creators ? [{ label: "Creators posting", value: countShort(s.distinct_creators.total_count), note: "this week; line is per day", values: dl.series.distinct_creators }] : []),
-        ...(dl.series.ad_spend && f.ads.detail ? [{ label: "GMV Max spend", value: moneyShort(s.ad_spend.total_count), note: "this week", values: dl.series.ad_spend }] : []),
+        ...(dl.series.total_units_sold ? [{ label: "Units sold", value: countShort(s.total_units_sold.total_count), note: "this week", values: dl.series.total_units_sold }] : []),
+        ...(dl.series.video_views ? [{ label: "Video views", value: countShort(s.video_views.total_count), note: "this week", values: dl.series.video_views }] : []),
+        ...(dl.series.samples_shipped ? [{ label: "Samples shipped", value: countShort(s.samples_shipped.total_count), note: "this week", values: dl.series.samples_shipped }] : []),
       ],
     };
   }
@@ -238,13 +252,51 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const productBoard: WeeklyExecData["productBoard"] = board.length
     ? {
         title: `Top ${board.length} products, ${moneyShort(boardSum)} GMV this week`,
-        sub: "This week vs last. Ad ROI counts only that product's GMV Max sales. Line = daily GMV",
+        sub: stale ? `This week vs last. Ad ROI: that product's GMV Max sales, to ${dayLabel(stale.lastSpendDay)}. Line = daily GMV` : "This week vs last. Ad ROI counts only that product's GMV Max sales. Line = daily GMV",
         takeaway: ins?.productTakeaway ?? slot("productTakeaway"),
         columns: ["GMV", "Units", "From affiliates", "Ad ROI, product"],
         sparkLabel: "Daily GMV, 28 days",
         rows: board,
       }
     : null;
+
+  // ─── daily lines on the What is working slides ─── //
+  const cut = (vals: Array<number | null> | undefined) => {
+    // after a stalled feed the zeros are not real days: leave them out of the line
+    if (!vals) return undefined;
+    if (!stale || !dl) return vals;
+    const last = dl.dates.indexOf(stale.lastSpendDay);
+    return vals.map((v, i) => (i > last ? null : v));
+  };
+  const adsTrend: WorkingTrend | undefined =
+    dl && dl.highlightFrom >= 0 && dl.series.ad_spend && dl.adRevenue && f.ads.detail
+      ? {
+          title: "Daily GMV Max spend and revenue",
+          note: stale ? `no spend reported after ${dayLabel(stale.lastSpendDay)}` : `${dayLabel(dl.dates[0]!)} to ${dayLabel(dl.dates.at(-1)!)}`,
+          unit: "usd",
+          dates: dl.dates,
+          highlightFrom: dl.highlightFrom,
+          series: [
+            { label: "Ad spend", values: cut(dl.series.ad_spend)! },
+            { label: "Ad revenue", values: cut(dl.adRevenue)! },
+          ],
+        }
+      : undefined;
+  const affTrend: WorkingTrend | undefined =
+    dl && dl.highlightFrom >= 0 && dl.series.videos_posted && dl.series.daily_active_affiliates && dl.series.first_time_posters
+      ? {
+          title: "Daily affiliate activity",
+          note: "creators counted on each day they post",
+          unit: "count",
+          dates: dl.dates,
+          highlightFrom: dl.highlightFrom,
+          series: [
+            { label: "Videos posted", values: dl.series.videos_posted },
+            { label: "Creators posting", values: dl.series.daily_active_affiliates },
+            { label: "First-time posters", values: dl.series.first_time_posters },
+          ],
+        }
+      : undefined;
 
   // no .slice here: a passage over the slide cap must fail the build, not lose a conclusion quietly
   const hookClusters = sentences(ins?.hookClusters);
@@ -280,8 +332,8 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     hookClusters: hookClusters.length ? hookClusters : [slot("hook clusters across the creatives shown")],
     newIn: f.newInW.filter((c) => !(f.media?.excluded ?? []).includes(c.id ?? videoIdOf(c.url) ?? "")).slice(0, 5).map((c) => ({ handle: clip(at(c.handle), 40), gmv: c.gmv })),
     trending: trendingLines.slice(0, 5),
-    workingAds: working(f.working.ads, ins?.workingAds, "ad creatives"),
-    workingAffiliates: working(f.working.affiliates, ins?.workingAffiliates, "affiliate videos"),
+    workingAds: working(f.working.ads, ins?.workingAds, "ad creatives", adsTrend),
+    workingAffiliates: working(f.working.affiliates, ins?.workingAffiliates, "affiliate videos", affTrend),
     takeaways: takeaways.length ? takeaways : [slot("3-4 takeaways: what moved most, one budget increase, one cut or review, one retention fact")],
     spotlights: spotlights.length ? { items: spotlights } : null,
     creatorCards: creatorCards.length ? { sub: `Posts from ${span(f.W)}, GMV to date. Available videos only`, items: creatorCards } : null,
@@ -312,7 +364,11 @@ export function headlineText(f: Facts, data: WeeklyExecData, rc: ReportConfig): 
     data.verdict,
     `- Shop GMV ${usd(s.total_gmv.total_count)} (${signed(s.total_gmv.percent_change)})`,
     `- Active creators ${int(s.distinct_creators.total_count)} (${signed(s.distinct_creators.percent_change)})`,
-    ...(f.ads.detail ? [`- Ad ROAS ${f.ads.detail.totalsW.ad_roi == null ? "n/a" : f.ads.detail.totalsW.ad_roi.toFixed(2) + "x"}`] : []),
+    ...(f.ads.detail
+      ? [f.daily?.adsStale
+          ? `- No GMV Max spend reported after ${dayLabel(f.daily.adsStale.lastSpendDay)}`
+          : `- Ad ROAS ${f.ads.detail.totalsW.ad_roi == null ? "n/a" : f.ads.detail.totalsW.ad_roi.toFixed(2) + "x"}`]
+      : []),
     `Full deck below.`,
   ];
   return lines.join("\n");

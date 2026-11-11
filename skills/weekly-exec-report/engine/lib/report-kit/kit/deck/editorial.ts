@@ -100,6 +100,9 @@ ${S} .mt-l{font-family:var(--font-mono);font-weight:500;color:#000000}
 ${S} .mt-v{font-family:var(--font-heading);font-weight:400;font-size:34px;color:#000000}
 ${S} .mt-n{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:${SOFT}}
 ${S} .lc-band{opacity:.35}
+${S} .wt-head{border-top:1px solid #000000;padding-top:8px}
+${S} .wt-head b{font-family:var(--font-mono);font-size:10.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#000000}
+${S} .wt-head span{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:${SOFT}}
 ${S} .lc-s1{stroke-width:3.5}
 ${S} .pb-head{font-family:var(--font-mono);font-weight:500;color:#000000;border-bottom:1px solid #000000}
 ${S} .pb-rank{font-family:var(--font-heading);font-weight:400;font-size:24px}

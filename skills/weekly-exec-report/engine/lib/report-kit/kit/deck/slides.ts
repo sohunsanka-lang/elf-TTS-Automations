@@ -92,8 +92,8 @@ export function creativeCards(cards: CreativeCard[], where = "creatives"): strin
 }
 
 /** Positive-trait chips for the What's Working slides. */
-export function traitChips(traits: Array<{ label: string; value: string }>, where = "traits"): string {
-  capList(where, traits, 6);
+export function traitChips(traits: Array<{ label: string; value: string }>, where = "traits", max = 6): string {
+  capList(where, traits, max);
   return `<div class="sl-grid3">${traits.map((t) => `<div class="sl-card"><div class="figs">${esc(capText(where, t.label, 40))}</div><div class="who">${esc(capText(where, t.value, 40))}</div></div>`).join("")}</div>`;
 }
 

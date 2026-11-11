@@ -83,7 +83,7 @@ ${S}.cover .sl-foot{visibility:hidden}
 .deck.bb .slide .vc-phone.lg{height:290px}.deck.bb .slide .sp-phones.two .vc-phone.lg{height:250px}.deck.bb .slide .vc-phone.md{height:220px}.deck.bb .slide .vc-phone.sm{height:165px}
 .deck.bb .slide .sp-chips{width:200px}.deck.bb .slide .sp-why{gap:10px}
 /* daily charts and the product board: same reason, tighter rows */
-.deck.bb .slide .panel.lc{padding:8px 14px}.deck.bb .slide .lc .svgwrap svg{height:175px}.deck.bb .slide .pb + .card.summary{font-size:14px}.deck.bb .slide .pb + .card.summary{padding:8px 14px}.deck.bb .slide .mt .spark{height:32px}.deck.bb .slide .mt-v{font-size:20px}
+.deck.bb .slide .panel.lc{padding:8px 14px}.deck.bb .slide .lc .svgwrap svg{height:175px}.deck.bb .slide .wt .lc .svgwrap svg{height:88px}.deck.bb .slide .wt .panel.lc{padding:2px 14px}.deck.bb .slide .sl-body:has(> .wt){gap:6px}.deck.bb .slide .sl-body:has(> .wt) .sl-h3{margin-bottom:8px}.deck.bb .slide .sl-body:has(> .wt) .card.summary{padding:10px 14px}.deck.bb .slide .sl-body:has(> .wt) .sl-card{padding:8px 12px}.deck.bb .slide .pb + .card.summary{font-size:14px}.deck.bb .slide .pb + .card.summary{padding:8px 14px}.deck.bb .slide .mt .spark{height:32px}.deck.bb .slide .mt-v{font-size:20px}
 .deck.bb .slide .pb-row{padding:2px 0}.deck.bb .slide .pb-img{width:50px;height:50px}.deck.bb .slide .pb .pb-vid .vc-phone.sm{height:50px}.deck.bb .slide .pb-cell b{font-size:16px}.deck.bb .slide .pb-name b{font-size:13px;line-height:1.2}.deck.bb .slide .pb-name span{font-size:11px}.deck.bb .slide .pb-cell{gap:0}
 `;
 }

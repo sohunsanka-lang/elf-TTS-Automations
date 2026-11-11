@@ -30,7 +30,7 @@ import { shopStats, shopSps, sampleFunnel, videosSnapshot, productsInWindow, sho
 import { loadVideoHistory, type HistVideo } from "./lib/cruva/video-history.ts";
 import { firstPosts, windowRetention, monthlyCohorts, settledCohorts, mondayWeeks, activeIn, inWin, type Win, type WindowRetention, type CohortRow } from "./lib/cruva/retention.ts";
 import { post } from "./lib/cruva/client.ts";
-import { fetchCampaigns, readCreativesCsv, spendLayers, type ShopAdTotals, type SpendLayers } from "./lib/cruva/gmvmax.ts";
+import { adTotalsByDay, fetchCampaigns, readCreativesCsv, spendLayers, type ShopAdTotals, type SpendLayers } from "./lib/cruva/gmvmax.ts";
 import { comparePatterns, MIN_ANALYSED, type PatternBlock, type PatternInput } from "./lib/cruva/patterns.ts";
 import { videoIdOf, canonicalUrl } from "./lib/media/tiktok.ts";
 import { resolveBuckets, type Buckets, type Group, type MediaLedger, type Pick, type VideoRef } from "./lib/media/buckets.ts";
@@ -104,6 +104,27 @@ export interface DailyFacts {
   series: DailySeries["series"];
   /** The last 7 daily values summed, against the W total from the same endpoint. */
   check: Array<{ key: StatKey; weekSum: number; weekStat: number; diffPct: number }>;
+  /** GMV Max revenue per day (one /ads/campaigns call per day with spend); null on days not requested. Absent when the shop has no campaigns. */
+  adRevenue?: Array<number | null>;
+  /** Set when enabled campaigns exist but spend is exactly 0 on the last days of W after earlier spend: the feed may have stopped, so no week-over-week ad claim is made. */
+  adsStale?: AdsStale | null;
+}
+export interface AdsStale {
+  /** Last day in the 28-day window with spend. */
+  lastSpendDay: string;
+  /** Days at the end of W with exactly 0 spend. */
+  zeroDays: number;
+  /** Campaigns whose status is ENABLE. */
+  enabled: number;
+}
+
+/** Spend that stops dead while campaigns stay enabled reads like a stalled feed, not a pause. Needs 3+ trailing zero days in W. */
+export function adsStaleOf(dates: string[], spend: Array<number | null>, highlightFrom: number, enabled: number): AdsStale | null {
+  let z = 0;
+  for (let i = spend.length - 1; i >= highlightFrom && spend[i] === 0; i--) z++;
+  let last = -1;
+  for (let i = spend.length - 1; i >= 0; i--) if ((spend[i] ?? 0) > 0) { last = i; break; }
+  return enabled > 0 && z >= 3 && last >= 0 ? { lastSpendDay: dates[last]!, zeroDays: z, enabled } : null;
 }
 export interface BoardProduct {
   id: string;
@@ -123,8 +144,12 @@ export interface BoardProduct {
 }
 
 /** Summable daily keys and their W totals must agree: the chart and the KPI tiles describe the same week. */
-export const DAILY_KEYS = ["total_gmv", "affiliate_gmv", "videos_posted", "distinct_creators", "ad_spend"] as const satisfies readonly StatKey[];
-const SUMMABLE: StatKey[] = ["total_gmv", "affiliate_gmv", "videos_posted", "ad_spend"];
+export const DAILY_KEYS = [
+  "total_gmv", "affiliate_gmv", "videos_posted", "distinct_creators", "ad_spend",
+  "total_units_sold", "video_views", "first_time_posters", "samples_shipped", "daily_active_affiliates",
+] as const satisfies readonly StatKey[];
+/** distinct_creators and daily_active_affiliates are per day: a creator posting on 3 days counts 3 times, so they never sum to the week. */
+const SUMMABLE: StatKey[] = ["total_gmv", "affiliate_gmv", "videos_posted", "ad_spend", "total_units_sold", "video_views", "first_time_posters", "samples_shipped"];
 
 /** Compare the last 7 daily values with the W totals. Throws when they disagree by more than 2% (the series would not describe the reported week). */
 export function checkDaily(d: DailySeries, statsW: Record<StatKey, StatRow>): DailyFacts["check"] {
@@ -442,6 +467,17 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
   const D28 = { from: shift(end, -27), to: end };
   const dRaw = await shopDaily(cfg, D28, DAILY_KEYS);
   const daily: DailyFacts = { dates: dRaw.dates, highlightFrom: dRaw.dates.indexOf(W.from), series: dRaw.series, check: checkDaily(dRaw, statsW) };
+  if (campW.total_count > 0) {
+    const sp = dRaw.series.ad_spend ?? [];
+    log(`daily GMV Max revenue: ${sp.filter((v) => (v ?? 0) > 0).length} days with spend, one call each`);
+    const byDay = await adTotalsByDay(cfg, dRaw.dates, (i) => !((sp[i] ?? 0) > 0));
+    daily.adRevenue = byDay.map((x, i) => (x ? x.revenue : sp[i] === 0 ? 0 : null));
+    const wkSpend = byDay.slice(-7).reduce((a, x) => a + (x?.spend ?? 0), 0);
+    if (Math.abs(wkSpend - campW.totals.ad_spend) > Math.max(1, campW.totals.ad_spend * 0.02)) throw new Error(`daily GMV Max spend sums to ${wkSpend.toFixed(2)} in W but the campaign total is ${campW.totals.ad_spend.toFixed(2)}`);
+    const enabled = campW.campaigns.filter((c) => c.operation_status === "ENABLE").length;
+    daily.adsStale = adsStaleOf(dRaw.dates, sp, daily.highlightFrom, enabled);
+    if (daily.adsStale) log(`  WARNING: no GMV Max spend reported after ${daily.adsStale.lastSpendDay} (${daily.adsStale.zeroDays} days at the end of W) with ${enabled} campaigns enabled. Ad week-over-week claims are suppressed; confirm in Seller Center.`);
+  }
   const numOr = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const productBoard: BoardProduct[] = [];
   for (const x of prodW.filter((r) => r.total_gmv > 0).sort((a, b) => b.total_gmv - a.total_gmv).slice(0, 5)) {
@@ -663,6 +699,10 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
     m.push([
       `Ads / GMV Max (Section C)`,
       ``,
+      ...(f.daily?.adsStale ? [
+        `:warning: DATA GAP: Cruva reports no GMV Max spend after ${md(f.daily.adsStale.lastSpendDay)} (${f.daily.adsStale.zeroDays} days at the end of W) while ${f.daily.adsStale.enabled} campaigns are enabled. This reads like a stalled ad feed, not a pause. Do NOT state that spend fell, that ROAS rose, or any pacing, cap or ROAS-attainment figure for W. Say only: "No GMV Max spend reported after ${md(f.daily.adsStale.lastSpendDay)}; ${f.daily.adsStale.enabled} campaigns enabled."`,
+        ``,
+      ] : []),
       `:moneybag: Ads overview, W vs P (Cruva shop totals)`,
       `- Spend: ${usd(t.ad_spend)} vs ${usd(t.prev.ad_spend)} (P), ${delta(t.ad_spend, t.prev.ad_spend)} WoW`,
       `- Ad revenue: ${usd(t.ad_revenue)} vs ${usd(t.prev.ad_revenue)} (P), ${delta(t.ad_revenue, t.prev.ad_revenue)} WoW`,
@@ -779,7 +819,7 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
       ? `:moneybag: What the best-returning ad creatives share, last 30 days (top half by ROI of ${wk.ads.analysed} analysed creatives with $100+ spend, of ${wk.ads.total})`
       : `:moneybag: Ad creatives: the GMV Max creative export was not supplied this run, so there is no ad-creative comparison.`,
     ...(wk.ads ? patternLines(wk.ads) : []),
-    ...(wk.ads?.enough ? [ins?.workingAds ?? slot("workingAds: one or two sentences on what is working in ad creatives and what to brief next, from the lines above only")] : []),
+    ...(wk.ads?.enough ? [ins?.workingAds ?? slot("workingAds: two sentences under 220 characters on what is working in ad creatives and what to brief next, from the lines above only")] : []),
     ``,
     note,
   ].join("\n"));
@@ -788,7 +828,7 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
     ``,
     `:sparkles: What the top-earning affiliate videos share, posted in the last 30 days (top half by GMV of ${wk.affiliates.analysed} analysed earning videos, of ${wk.affiliates.total}). GMV Max also promotes many of these.`,
     ...patternLines(wk.affiliates),
-    ...(wk.affiliates.enough ? [ins?.workingAffiliates ?? slot("workingAffiliates: one or two sentences on what is working in affiliate videos and what to brief creators on, from the lines above only")] : []),
+    ...(wk.affiliates.enough ? [ins?.workingAffiliates ?? slot("workingAffiliates: two sentences under 220 characters on what is working in affiliate videos and what to brief creators on, from the lines above only")] : []),
     ``,
     note,
   ].join("\n"));
