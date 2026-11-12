@@ -99,7 +99,10 @@ describe("weekly-exec deck adapter", () => {
   test("too many hook sentences or takeaways fail the build instead of being dropped", () => {
     const four = "One. Two. Three. Four.";
     const six = "One. Two. Three. Four. Five. Six.";
-    expect(() => renderDeck(deck, toDeckData({ config: rc, facts: facts(), trending, insights: { ...insights, hookClusters: four } }), { brand })).toThrow(/cap/);
+    // hook clusters print only without the ROI table (the creatives slide has no room for both), so test them on a run with no ad detail
+    const noAds = facts();
+    noAds.ads.detail = null;
+    expect(() => renderDeck(deck, toDeckData({ config: rc, facts: noAds, trending, insights: { ...insights, hookClusters: four } }), { brand })).toThrow(/cap/);
     expect(() => renderDeck(deck, toDeckData({ config: rc, facts: facts(), trending, insights: { ...insights, takeaways: six } }), { brand })).toThrow(/cap/);
   });
 

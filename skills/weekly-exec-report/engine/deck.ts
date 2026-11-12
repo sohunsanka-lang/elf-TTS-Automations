@@ -26,6 +26,14 @@ import { productImageUri } from "./lib/media/product-images.ts";
 import { int, md, monthName, pct, retentionRead, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
 import type { Facts, VideoRef } from "./weekly-exec-report.ts";
 import type { PatternBlock } from "./lib/cruva/patterns.ts";
+import type { TiersFile } from "./tiers.ts";
+
+/** competitor-brands.json, written by the agent from the marketplace brand search (SKILL.md step 3b). Estimates, not shop-reported. */
+export interface CompetitorBrands {
+  windows: { week: { from: string; to: string }; l30: { from: string; to: string } };
+  brands: Array<{ name: string; brand_id: string; own?: boolean; week: { gmv: number; videos: number }; l30: { gmv: number; videos: number }; creators: number }>;
+  missing?: Array<{ name: string; note: string }>;
+}
 
 const ROOT = resolve(import.meta.dir, "../../..");
 
@@ -59,6 +67,14 @@ export interface DeckInputs {
   coverOf?: (id: string | undefined, which?: 0 | 1) => string | undefined;
   /** Inline product photo (data URI) for a product id. Undefined when none is saved. */
   productImageOf?: (id: string) => string | undefined;
+  /** Peer rows for the category slides; null = no category section. */
+  competitors?: CompetitorBrands | null;
+  /** L3+ creator pyramid and this week's sample funnel (tiers.ts); null = no pyramid slide. */
+  tiers?: TiersFile | null;
+  /** The day the peer rows were pulled, e.g. "Nov 12". */
+  competitorsPulled?: string;
+  /** The day the shop data was pulled, e.g. "Nov 10", for the slide footers. */
+  pulled?: string;
 }
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -75,12 +91,15 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     return t;
   };
 
+  const aov = (x: typeof s) => (x.total_units_sold.total_count ? x.total_gmv.total_count / x.total_units_sold.total_count : null);
+  const aovW = aov(s), aovP = aov(p);
+  const aovNote = aovW != null ? `all channels, AOV ${usd2(aovW)}${aovP != null ? ` (prior ${usd2(aovP)})` : ""}` : "all channels";
   const gpvW = s.affiliate_videos_posted.total_count ? s.affiliate_gmv.total_count / s.affiliate_videos_posted.total_count : 0;
   const gpvP = p.affiliate_videos_posted.total_count ? p.affiliate_gmv.total_count / p.affiliate_videos_posted.total_count : 0;
   const stat = (label: string, k: keyof Facts["statsW"], fmt: (n: number) => string, note?: string) => ({ label, value: fmt(s[k].total_count), delta: s[k].percent_change, note });
 
   const kpis: WeeklyExecData["kpis"] = [
-    stat("Shop GMV", "total_gmv", moneyShort, "all channels"),
+    stat("Shop GMV", "total_gmv", moneyShort, aovNote),
     stat("Affiliate GMV", "affiliate_gmv", moneyShort),
     stat("Units sold", "total_units_sold", countShort),
     stat("Video views", "video_views", countShort),
@@ -115,7 +134,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
               { label: "ROAS", value: roas(d.totalsW.ad_roi), delta: chg(d.totalsW.ad_roi, d.totalsW.prev.ad_roi) },
               { label: "Orders, listed campaigns", value: countShort(d.listedOrdersW), delta: chg(d.listedOrdersW, d.listedOrdersP) },
             ],
-        campaigns: d.lines.slice(0, 8).map((c) => ({ name: clip(shortName(c.name), 40), spend: c.spend, revenue: c.revenue, roi: c.roi, orders: c.orders })),
+        campaigns: d.lines.slice(0, 8).map((c) => ({ name: clip(friendlyCampaign(c.name), 40), spend: c.spend, revenue: c.revenue, roi: c.roi, orders: c.orders })),
       }
     : null;
 
@@ -124,7 +143,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const picks = f.creativePicks;
   const adsPicked = picks ? picks[0]?.kind === "ads" : !!fromAds;
   const creativesTitle = adsPicked ? "Top ad creatives, last 30 days" : "Top creatives by GMV, last 30 days";
-  const creativesSub = adsPicked ? "Ranked by ad spend, available videos only" : "Videos posted in the last 30 days, ranked by GMV to date, available videos only";
+  const creativesSub = adsPicked ? "Left: top by ad spend, available videos only. Right: by ROI" : "Videos posted in the last 30 days, ranked by GMV to date, available videos only";
   const num = (v: unknown) => (typeof v === "number" ? v : null);
   const creatives: WeeklyExecData["creatives"] = picks
     ? picks.map(({ kind, video: v, meta }) => ({
@@ -147,6 +166,8 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const unavailable = trending?.note?.startsWith("Trending: marketplace data unavailable") ? trending.note : null;
   if (!trendingLines.length) trendingLines.push(unavailable ? clip(unavailable, 160) : "No marketplace results returned this run.");
 
+  const claims = (rc.claims_review ?? []).map((x) => x.toLowerCase());
+  const needsReview = (t: string) => claims.some((c) => t.toLowerCase().includes(c));
   const working = (b: PatternBlock | null, lead: string | undefined, kind: string, trend?: WorkingTrend): WeeklyExecData["workingAds"] => {
     if (!b || !b.enough) return null;
     // with a daily chart the slide holds 3 traits, 2 hooks and 2 selling points (kit caps)
@@ -156,12 +177,12 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
       value: t.kind === "attr" ? clip(`${t.value} (${pct(t.win! * 100)} of top)`, 40) : t.kind === "flag" ? `${pct(t.win! * 100)} of top performers` : `${t.sec}s at the median`,
     }));
     return {
-      coverage: `Top half of ${b.analysed} analysed ${kind} (of ${b.total}).`,
+      coverage: `Top half of ${b.analysed} analysed ${kind} (${b.total} in the window)${b.analysed < 30 ? `; n = ${b.analysed}, a small sample` : ""}. Last 30 days.`,
       lead: lead ?? slot(`${kind}: one or two sentences on what is working and what to brief next`),
       traits: traits.length ? traits.slice(0, nT) : [{ label: "Style", value: "No single trait stands out" }],
       // shorten the quote, never the credit: the handle and score always print whole
-      hooks: b.hooks.slice(0, nB).map((h) => { const tail = ` ${at(h.handle)}, ${h.score}/10`; return `"${clip(h.hook, cB - tail.length - 2)}"${tail}`; }),
-      points: b.points.slice(0, nB).map((x) => { const tail = ` (${at(x.handle)}, ${x.score}/10)`; return `${clip(x.point, cB - tail.length)}${tail}`; }),
+      hooks: b.hooks.slice(0, nB).map((h) => { const tail = ` ${at(h.handle)}, ${h.score}/10${needsReview(h.hook) ? ", claims review" : ""}`; return `"${clip(h.hook, cB - tail.length - 2)}"${tail}`; }),
+      points: b.points.slice(0, nB).map((x) => { const tail = ` (${at(x.handle)}, ${x.score}/10${needsReview(x.point) ? ", claims review" : ""})`; return `${clip(x.point, cB - tail.length)}${tail}`; }),
       ...(trend ? { trend } : {}),
     };
   };
@@ -178,7 +199,10 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   });
   const spotlights = (f.spotlights ?? []).slice(0, 2).map((v, i) => {
     const why = ins?.spotlights?.[i]?.why;
+    const brief = ins?.spotlights?.[i]?.brief;
     return {
+      ...(brief ? { brief } : {}),
+      ...(/30 days/i.test(v.tag) ? { window: "Last 30 days" } : {}),
       tag: v.tag,
       title: clip(v.hook ? `"${v.hook}"` : shortName(v.product), 90),
       video: card(v, [{ value: moneyShort(v.gmv), label: "GMV to date" }, { value: countShort(v.views), label: "Views" }], { second: true }),
@@ -236,7 +260,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     const img = imageOf(x.id);
     return {
       name: clip(x.name.replace(new RegExp(`^${rc.brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i"), ""), 48),
-      ...(x.price != null ? { sub: `Price ${usd(x.price)}` } : {}),
+      ...(x.price != null ? { sub: x.units ? `List ${usd(x.price)} · avg sold ${usd2(x.gmv / x.units)}` : `List ${usd(x.price)}` } : {}),
       ...(img ? { image: img } : {}),
       cells: [
         { value: moneyShort(x.gmv), delta: x.gmvP != null ? chg(x.gmv, x.gmvP) : null },
@@ -298,6 +322,90 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
         }
       : undefined;
 
+  // ─── e.l.f. round 2 (2026-11-12): glance, category, tiers, funnel, ROI ranking, actions ─── //
+  const shopSource = inp.pulled ? `TikTok Shop data, pulled ${inp.pulled}` : "TikTok Shop data";
+  const glance: WeeklyExecData["glance"] = ins?.glance ?? (inp.competitors || inp.tiers ? { figure: moneyShort(s.total_gmv.total_count), figureLabel: "Shop GMV this week", read: slot("glance.read"), actions: [] } : null);
+
+  const comp = inp.competitors;
+  let category: WeeklyExecData["category"] = null;
+  if (comp?.brands.length) {
+    const rows = [...comp.brands].sort((a, b) => b.week.gmv - a.week.gmv);
+    const own = rows.find((r) => r.own);
+    const rank = own ? rows.indexOf(own) + 1 : null;
+    const gpv = (r: (typeof rows)[number]) => (r.week.videos ? r.week.gmv / r.week.videos : 0);
+    const gpvRank = own ? [...rows].sort((a, b) => gpv(b) - gpv(a)).indexOf(own) + 1 : null;
+    const wk = `${dayLabel(comp.windows.week.from)} to ${dayLabel(comp.windows.week.to)}`;
+    const missing = (comp.missing ?? []).map((m) => m.name);
+    const pulledComp = inp.competitorsPulled;
+    const compSource = `TikTok Shop marketplace estimates${pulledComp ? `, pulled ${pulledComp}` : ""}`;
+    const compVids = (f.competitorPicks ?? []).filter((x) => coverOf(x.video.id)).slice(0, 3);
+    category = {
+      divider: {
+        kicker: "Category context",
+        title: "How body care moved this week",
+        lead: ins?.category?.lead ?? slot("category.lead"),
+        source: compSource,
+      },
+      table: {
+        title: own && rank ? `${rc.brand} ranks ${rank} of ${rows.length} on GMV, at ${moneyShort(own.week.gmv)} this week` : "Body care peers this week",
+        sub: clip(`${wk} and 30 days to ${dayLabel(comp.windows.l30.to)}${gpvRank ? `. ${rc.brand} ranks ${gpvRank} of ${rows.length} on GMV per video` : ""}`, 90),
+        head: ["Brand", "GMV, week", "GMV, 30 days", "Videos, week", "GMV per video", "Affiliate roster"],
+        rows: rows.map((r) => ({ cells: [r.name, moneyShort(r.week.gmv), moneyShort(r.l30.gmv), int(r.week.videos), "$" + Math.round(gpv(r)).toLocaleString("en-US"), int(r.creators)], ...(r.own ? { own: true } : {}), ...(r.week.videos < 10 ? { muted: true } : {}) })),
+        legend: `Marketplace estimates; shop-reported GMV was ${moneyShort(s.total_gmv.total_count)}. Roster = all-time affiliates.${missing.length ? ` ${missing.join(", ")}: no US shop sales found.` : ""}`,
+        actions: ins?.category?.actions ?? [],
+        source: compSource,
+      },
+      videos: compVids.length
+        ? {
+            title: `${compVids[0]!.meta.brand}'s top video made ${moneyShort(num(compVids[0]!.meta.gmv) ?? 0)} from ${countShort(num(compVids[0]!.meta.views) ?? 0)} views`,
+            sub: `Top peer videos this week, GMV to date, beside ${rc.brand}'s top new videos`,
+            items: compVids.map(({ video: v, meta }) => ({
+              title: clip(`${meta.brand}: ${meta.product ?? ""}`, 48),
+              handle: clip(at(v.handle), 30),
+              url: v.url,
+              cover: coverOf(v.id),
+              stats: [{ value: moneyShort(num(meta.gmv) ?? 0), label: "GMV to date" }, ...(num(meta.views) != null ? [{ value: countShort(num(meta.views)!), label: "views" }] : [])],
+              caption: ins?.category?.captions?.[v.id] ?? slot(`category.captions[${v.id}]`),
+            })),
+            source: compSource,
+          }
+        : null,
+    };
+  }
+
+  const t = inp.tiers;
+  const asOf = t ? dayLabel(t.funnel.asOf) : "";
+  const tiers: WeeklyExecData["tiers"] = t
+    ? {
+        title: `${int(t.total.postedW)} of ${int(t.total.creators)} L3+ creators posted this week, ${moneyShort(t.total.gmvW)} GMV`,
+        sub: `${span(t.window)}. GMV to ${asOf} from videos posted in the week`,
+        bands: t.rows.map((r) => ({ label: r.level, value: `${int(r.creators)} creators` })),
+        head: ["Level", "Creators", "Posted", "GMV", "Samples shipped"],
+        rows: [...t.rows, t.total].map((r) => [r.level === "L3+ total" ? "L3+ total" : r.level, int(r.creators), int(r.postedW), moneyShort(r.gmvW), int(r.samplesW)]),
+        legend: `Level = TikTok affiliate level by the creator's 30-day GMV across all shops (L3 from $25K). Creators = all who have worked with the shop. Below L3 this week: ${int(t.belowL3.postedW)} posted, ${int(t.belowL3.samplesW)} samples shipped.`,
+        source: `TikTok Shop affiliate levels, pulled ${asOf}`,
+      }
+    : null;
+  const funnel: WeeklyExecData["funnel"] = t
+    ? {
+        title: `${int(t.funnel.shipped)} samples shipped this week, ${int(t.funnel.earning)} earning so far`,
+        steps: [
+          { label: "Shipped", value: int(t.funnel.shipped), note: span(t.window) },
+          { label: "Posted", value: int(t.funnel.posted), note: t.funnel.shipped ? `${pct((t.funnel.posted / t.funnel.shipped) * 100)} of shipped` : undefined },
+          { label: "Earning", value: int(t.funnel.earning), note: t.funnel.posted ? `${pct((t.funnel.earning / t.funnel.posted) * 100)} of posted` : undefined },
+        ],
+        note: `Status as of ${asOf}. Earning = the creator has a video with GMV posted since the sample shipped. Tracked forward each week.`,
+      }
+    : null;
+
+  // creatives by return: the same 30-day ad creatives, re-ranked by ROI (min $50 spend so one-order flukes do not lead)
+  const roiPool = d?.topBySpend ? [...new Map([...d.topBySpend, ...(d.topByRoi ?? [])].map((c) => [c.id ?? c.handle, c])).values()].filter((c) => c.roi != null && c.spend >= 50).sort((a, b) => (b.roi ?? 0) - (a.roi ?? 0)) : [];
+  const creativesByRoi: WeeklyExecData["creativesByRoi"] = adsPicked && roiPool.length
+    ? { title: "Ranked by ROI", rows: roiPool.slice(0, 5).map((c) => [clip(at(c.handle), 26), roas(c.roi), moneyShort(c.spend), int(c.orders)]), note: `Ad creatives with $50+ spend, last 30 days (${roiPool.length} qualify).` }
+    : null;
+
+  const actions: WeeklyExecData["actions"] = ins?.actions?.length ? { title: `${ins.actions.length} actions for next week`, items: ins.actions } : null;
+
   // no .slice here: a passage over the slide cap must fail the build, not lose a conclusion quietly
   const hookClusters = sentences(ins?.hookClusters);
   const takeaways = sentences(ins?.takeaways);
@@ -324,11 +432,12 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
       ],
     },
     cohorts: f.settled.slice(-6).map((c) => ({ cohort: monthName(c.cohort), size: c.size, posted: `${pct(c.posted[1])} / ${pct(c.posted[2])}`, earned: `${pct(c.earned[1])} / ${pct(c.earned[2])}` })),
-    bottleneck: f.funnel.biggest_bottleneck ? clip(`Biggest sample drop-off: ${f.funnel.biggest_bottleneck.label}, ${pct(f.funnel.biggest_bottleneck.conversion_pct)} convert.`, 160) : undefined,
+    bottleneck: f.funnel.biggest_bottleneck ? clip(`The sample funnel loses the most creators at the "${f.funnel.biggest_bottleneck.label}" step: ${pct(f.funnel.biggest_bottleneck.conversion_pct)} of creators reaching it get through and ${int(f.funnel.biggest_bottleneck.dropped)} do not.`, 200) : undefined,
     ads,
     creativesTitle,
     creativesSub,
-    creatives,
+    // beside the ROI table the cards are narrower: the kit caps their captions at 70
+    creatives: creativesByRoi ? creatives.map((c) => ({ ...c, hook: clip(c.hook, 70) })) : creatives,
     hookClusters: hookClusters.length ? hookClusters : [slot("hook clusters across the creatives shown")],
     newIn: f.newInW.filter((c) => !(f.media?.excluded ?? []).includes(c.id ?? videoIdOf(c.url) ?? "")).slice(0, 5).map((c) => ({ handle: clip(at(c.handle), 40), gmv: c.gmv })),
     trending: trendingLines.slice(0, 5),
@@ -342,8 +451,22 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     trendingVideos,
     daily,
     productBoard,
+    glance,
+    sources: { shop: shopSource },
+    category,
+    tiers,
+    funnel,
+    ...(stale ? { adsTitle: `GMV Max, through ${dayLabel(stale.lastSpendDay)}` } : {}),
+    creativesByRoi,
+    actions,
   };
 }
+
+/** A GMV Max campaign name without the product-id list and date suffix TikTok appends ("Glow All Out_1729…_20260301" → "Glow All Out"). */
+export function friendlyCampaign(name: string): string {
+  return shortName(name.replace(/_\d{6,}.*$/, "").trim()) || name;
+}
+function usd2(n: number): string { return "$" + n.toFixed(2); }
 
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml" };
 /** The client's logo as an inline data URI (the deck is one self-contained file), or undefined when none is configured. */
@@ -400,7 +523,9 @@ if (import.meta.main) {
   const productImageOf = (id: string) => productImageUri(imgDir, id);
   const noPhoto = (facts.productBoard ?? []).filter((x) => !productImageOf(x.id)).map((x) => x.id);
   if (facts.productBoard?.length && noPhoto.length) console.log(`product board: no saved photo for ${noPhoto.join(", ")}${imgDir ? "" : " (config product_images is not set)"}. Run product-images.ts to fetch them; the slide says "Photo unavailable" meanwhile.`);
-  const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json"), coverOf, productImageOf }, slots);
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: rc.timezone ?? "UTC" });
+  const compFile = read<CompetitorBrands & { _pulled?: string }>("competitor-brands.json");
+  const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json"), coverOf, productImageOf, competitors: compFile, competitorsPulled: compFile?._pulled ? dayLabel(compFile._pulled) : undefined, tiers: read<TiersFile>("tiers.json"), pulled: facts.generatedAt ? day(facts.generatedAt) : undefined }, slots);
   const dataUri = logoFromConfig(rc);
   const { html, slides } = renderDeck(deck, data, {
     brand: { accent: rc.brand_color, accent2: rc.brand_color_deep ?? rc.brand_color },

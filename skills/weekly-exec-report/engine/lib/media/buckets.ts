@@ -46,7 +46,7 @@ export type Buckets = Partial<Record<BucketKey, Group[]>>;
 export const MAX_FAILS: Partial<Record<BucketKey, number>> = { creators: 2 };
 
 /** How many available groups each bucket shows. */
-export const NEED: Record<BucketKey, number> = { newW: 3, l30: 3, creators: 3, products: 3, ads: 3, competitors: 2 };
+export const NEED: Record<BucketKey, number> = { newW: 3, l30: 3, creators: 3, products: 3, ads: 3, competitors: 3 };
 
 export type MediaStatus = "available" | "unavailable" | "error";
 export interface MediaEntry {

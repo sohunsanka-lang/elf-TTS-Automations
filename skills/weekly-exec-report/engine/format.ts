@@ -37,9 +37,15 @@ export interface Insights {
   workingAds?: string;
   workingAffiliates?: string;
   /** One entry per deck spotlight, in order: two "why this works" cards each. */
-  spotlights?: { why: { title: string; body: string }[] }[];
+  spotlights?: { why: { title: string; body: string }[]; brief?: string }[];
   /** One sentence under the products slide. */
   productTakeaway?: string;
+  /** At-a-glance page: the headline figure, a short read, up to four tagged decisions. */
+  glance?: { figure: string; figureLabel: string; read: string; actions: { tag: string; title: string; body: string }[] };
+  /** Category context: the divider lead, up to two tagged actions under the peer table, and one caption per peer video (by video id). */
+  category?: { lead?: string; actions?: { tag: string; title: string; body: string }[]; captions?: Record<string, string> };
+  /** The closing action list, 3 to 5 rows. Owner is left as a placeholder for the account team to fill. */
+  actions?: { action: string; detail?: string; owner: string; due: string }[];
 }
 
 /** The retention direction sentence, shared by the Slack renderer and the deck. */

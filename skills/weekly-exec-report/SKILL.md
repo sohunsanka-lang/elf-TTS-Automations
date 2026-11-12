@@ -110,6 +110,34 @@ endpoint changed. The first REST run walks the whole video history; later runs r
 If a marketplace call errors, `trending.json` carries `products: []` and the note "Trending: marketplace
 data unavailable this run". That is a visible gap, not a failure.
 
+### Step 3b: category peers (Cruva MCP, when the config has `competitors`)
+
+The category section (divider, peer table, peer videos) renders only when `competitor-brands.json` exists.
+
+1. For the client and each entry in config `competitors` with a `brand_id`: `search_marketplace_brands`
+   (region us) for W and again for L30. Keep `gmv` and `videos` per window, and `creators`.
+   `creators` is the brand's cumulative affiliate roster, not a weekly count: the slide labels it
+   "Affiliate roster" and never divides GMV by it. Run at most 3 intelligence calls at once (a fourth
+   returns 429). REST `/intelligence/*` is 403 on this key, so this step is MCP only.
+2. Write `competitor-brands.json` next to `facts.json`:
+   `{ "_pulled": "YYYY-MM-DD", "windows": {"week": W, "l30": L30}, "brands": [{name, brand_id, own?, week: {gmv, videos}, l30: {gmv, videos}, creators}], "missing": [{name, note}] }`.
+   A peer with no brand id (or no rows) goes in `missing`; the legend names it.
+3. Peer videos: `list_marketplace_brand_videos` for the top peers over W, sorted by GMV. Write the top 3
+   to `competitor-videos.json` (`{brand, handle, gmv, views, hook|null, product, url}`). They join the
+   video media step (bucket `competitors`, 3 slots), so each one is checked and gets frames.
+
+Marketplace figures are estimates and will not match the shop's own GMV; the table legend says so and
+prints the shop-reported figure beside it.
+
+### Step 3c: creator levels and the sample funnel (REST, after Step 2)
+
+`bun skills/weekly-exec-report/engine/tiers.ts --client <slug> --end <W end>` writes `tiers.json`
+(the L3+ pyramid slide and the funnel on the creator-levels slide). Level = TikTok affiliate level by the
+creator's 30-day GMV across all shops, read from `med_gmv_revenue` on each CRM and sample row
+(L3 $25,000, L4 $60,000, L5 $150,001, L6 $400,001, L7 $1,500,001; `get_creator_tiers`, checked
+2026-11-12). The rows' `med_gmv_revenue_range` is a different bucket index: never read it as the level.
+The script prints "stat shipped" next to its own count; they should match.
+
 ## Step 4 — the GMV Max creative export
 
 `list_gmv_max_creatives` with `performance_from`/`performance_to` = L30 (the 30 days ending on W's last
@@ -130,7 +158,10 @@ Write `insights.json` next to `facts.json`:
 ```json
 { "hookClusters": "…", "takeaways": "…", "workingAds": "…", "workingAffiliates": "…",
   "spotlights": [{ "why": [{ "title": "…", "body": "…" }, { "title": "…", "body": "…" }] }],
-  "productTakeaway": "…" }
+  "productTakeaway": "…",
+  "glance": { "figure": "$33.4K", "figureLabel": "…", "read": "…", "actions": [{ "tag": "Confirm", "title": "…", "body": "…" }] },
+  "category": { "lead": "…", "actions": [{ "tag": "Watch", "title": "…", "body": "…" }], "captions": { "<video id>": "…" } },
+  "actions": [{ "action": "…", "detail": "…", "owner": "[owner]", "due": "Fri Nov 13" }] }
 ```
 
 Slide space is fixed, so length is enforced: a passage over its cap fails the build and names the field.
@@ -148,6 +179,17 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
   two "why this works" cards (title under 40 characters, body under 170). Ground each card in that
   video's printed hook, overview and selling points only. No numbers that are not printed there.
 - `productTakeaway`: one sentence under 140 characters on the top products (growth, units, ads, daily trend, best video).
+- `spotlights[i].brief` (optional): the one thing that video puts in the next creator brief, under 140
+  characters, grounded in its printed hook and overview.
+- `glance`: the at-a-glance page. `figure` under 14 characters, `figureLabel` under 60, `read` under
+  420 (what moved, what is building, where the gaps are), and up to 4 tagged decisions (tag under 16,
+  title under 48, body under 150). Numbers from `messages.md`, `tiers.json` and `competitor-brands.json` only.
+- `category` (only with Step 3b): `lead` under 200 for the divider, up to 2 tagged actions under the
+  peer table, and one caption per peer video id (under 110) saying only what its frames and caption show.
+- `actions`: 3 to 5 rows for next week (action under 90, detail under 110, due under 16). Owners are
+  never invented: write `[owner]` until the account team names one.
+- Hooks or selling points containing a config `claims_review` phrase are tagged "claims review" on the
+  slides. Do not recommend them in `workingAds`, `workingAffiliates` or a brief.
 - No em-dashes. Client-facing copy: tight, plain, number-led.
 
 ### Video media (between Step 2 and Step 5)

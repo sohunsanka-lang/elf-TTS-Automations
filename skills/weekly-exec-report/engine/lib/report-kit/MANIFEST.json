@@ -1,7 +1,7 @@
 {
   "source": "clankers-report-kit",
-  "commit": "490b1ae",
-  "synced": "2026-11-11",
+  "commit": "6ddcd2b",
+  "synced": "2026-11-12",
   "files": {
     "kit/report-chassis/components.ts": "dc21c7e1120c8ff3",
     "kit/report-chassis/index.ts": "e1d29752bf245292",
@@ -16,12 +16,12 @@
     "kit/house-skin/tokens.json": "7e5040476a7b2e41",
     "kit/index.ts": "836b6752c88565fe",
     "kit/fill.ts": "2226be793459518f",
-    "kit/deck.ts": "80ef6e9f730a16c1",
+    "kit/deck.ts": "f074780ca3bd8c47",
     "kit/render-probe.ts": "2e8481b0adb8b185",
-    "kit/deck/chassis.ts": "a47dd16a9d53626e",
-    "kit/deck/slides.ts": "75c3bb2b409155cf",
-    "kit/deck/editorial.ts": "d85d63b4c74f0c1b",
-    "kit/deck/brandbook.ts": "a1185408adb2832c",
+    "kit/deck/chassis.ts": "9f3ee4adb4f37ace",
+    "kit/deck/slides.ts": "c7e2b5a7f7d3104d",
+    "kit/deck/editorial.ts": "b9a99d0763d1414e",
+    "kit/deck/brandbook.ts": "28f48c3a236435ad",
     "pages/dark-horse-outreach.ts": "1e92bba9ba867d4f",
     "pages/weekly-client-report.ts": "6a09e2974b06453c",
     "pages/affiliate-health-score.ts": "173caa6b33acf064",
@@ -31,7 +31,7 @@
     "pages/index.ts": "60a489c6f8d45069",
     "pages/forecast.ts": "9f0ef3cdcc7a866a",
     "pages/creative-brief.ts": "4c08da5fc49f1dba",
-    "decks/weekly-exec-deck.ts": "23c94d0965d25ac3",
+    "decks/weekly-exec-deck.ts": "d3addcb401eb0782",
     "decks/index.ts": "7bd04e56de967326",
     "kit.ts": "04abe5337672ff05"
   }

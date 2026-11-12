@@ -4,8 +4,8 @@
   "brand_short": "NAT",
   "cruva_shop_id": "6adba19eb9636dd660d577b0",
   "tiktok_brand_id": "7494992975549794710",
-  "trending_query": "serum",
-  "trending_kind": "a face serum sold by another skincare brand",
+  "trending_query": "body care",
+  "trending_kind": "a body care product sold by another brand",
   "brand_color": "#FD8F7D",
   "brand_color_deep": "#000000",
   "slack_channel": "C0CFRUK6VU3",
@@ -15,8 +15,40 @@
   "budget_sentinel": false,
   "product_images": "clients/naturium/brand/products",
   "_product_images_comment": "Product board photos, <product_id>.webp, from each product's TikTok Shop page via engine/product-images.ts (Cruva has no product image field, checked 2026-11-10). Committed, so weekly runs read files only.",
-  "_trending_comment": "[VERIFY] trending_query and trending_kind drafted 2026-11-08 (serums are Naturium's largest facial range in the brand guide); confirm the category the team wants watched.",
+  "_trending_comment": "body care since 2026-11-12 (e.l.f. review asked for body care comps in place of serums). [VERIFY] with the brand.",
   "_deck_theme_comment": "editorial since 2026-11-09 (user: the brandbook look had none of Naturium's design and read like CAKES): stone ground, Canela-style serif sentence-case titles, mono pill eyebrows, true Brand Coral #FD8F7D as fill only with black type, per the Naturium Brand Guide 2026.",
   "_logo_comment": "Add \"logo\": \"clients/naturium/brand/logo.png\" once the PNG exists (not in the repo yet); the deck renders without it.",
-  "_slack_comment": "Delivered by the Clankers Slack app (engine/lib/slack.ts). #elf-automations; failure notes DM Sohun."
+  "_slack_comment": "Delivered by the Clankers Slack app (engine/lib/slack.ts). #elf-automations; failure notes DM Sohun.",
+  "competitors": [
+    {
+      "name": "CYKLAR",
+      "brand_id": "7495989898987932288"
+    },
+    {
+      "name": "Saltair",
+      "brand_id": "7495239224475880083"
+    },
+    {
+      "name": "Prequel",
+      "brand_id": "7495297398863006174"
+    },
+    {
+      "name": "Remedy Science",
+      "brand_id": "7495583643455163350"
+    },
+    {
+      "name": "Bubble Skincare",
+      "brand_id": "7495315535823080130"
+    },
+    {
+      "name": "Byoma",
+      "brand_id": null
+    }
+  ],
+  "_competitors_comment": "Peers named by e.l.f. 2026-11-11. Ids from search_marketplace_brands 2026-11-12. Remedy Science is the match for \"Remedy\" [VERIFY]. Byoma: no TikTok Shop US brand in the last 180 days.",
+  "claims_review": [
+    "remove it immediately",
+    "neutralizes all odor"
+  ],
+  "_claims_review_comment": "Flagged by e.l.f. 2026-11-11: hooks with these phrases need a claims review before they go in a brief."
 }

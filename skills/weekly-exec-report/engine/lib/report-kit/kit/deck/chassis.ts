@@ -140,6 +140,54 @@ body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust
 .slide.cover .sl-foot{border-top-color:var(--paper);color:var(--paper)}
 .slide.cover .sl-foot b{color:var(--paper)}
 .slide.divider{justify-content:center}
+.slide .tc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.slide .tc-grid.n1{grid-template-columns:1fr}
+.slide .tc{background:var(--card);padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.slide .tc-tag{align-self:flex-start;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;padding:3px 9px;border-radius:999px;background:var(--clay);color:var(--paper)}
+.slide .tc b{font-size:16px;line-height:1.2}
+.slide .tc p{font-size:13px;line-height:1.4}
+.slide .gl{display:grid;grid-template-columns:1fr 1.25fr;gap:44px;flex:1;min-height:0}
+.slide .gl-left{display:flex;flex-direction:column;gap:6px}
+.slide .gl-fig{font-size:76px;line-height:1;font-weight:800;letter-spacing:-.02em}
+.slide .gl-lbl{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+.slide .gl-read{font-size:17px;line-height:1.45;margin-top:18px}
+.slide .gl-right{display:flex;flex-direction:column}
+.slide .dv{display:grid;grid-template-columns:58% 42%;flex:1;margin:-34px -52px 0;min-height:0}
+.slide .dv-left{display:flex;flex-direction:column;justify-content:center;gap:16px;padding:0 48px 0 52px}
+.slide .dv-left h1{font-size:64px;line-height:1.02;margin:0;letter-spacing:-.02em}
+.slide .dv-src{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+.slide .dv-right{background:var(--clay);display:flex;align-items:flex-end;padding:0 56px 64px 48px}
+.slide .dv-right p{font-size:24px;line-height:1.35}
+.slide .st tr.own td{background:color-mix(in srgb, var(--clay) 22%, transparent);font-weight:800}
+.slide .st tr.muted td{color:var(--muted)}
+.slide .pyr{display:flex;flex-direction:column;gap:6px;width:100%}
+.slide .pyr-band{height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--clay)}
+.slide .pyr-band b{font-size:20px}
+.slide .pyr-band span{font-size:12px}
+.slide .pyr-band b,.slide .pyr-band span{color:inherit}
+.slide .pyr-band.b0{background:var(--ink);color:var(--paper)}
+.slide .pyr-band.b1{background:color-mix(in srgb, var(--ink) 65%, var(--clay));color:var(--paper)}
+.slide .pyr-band.b2{background:color-mix(in srgb, var(--ink) 30%, var(--clay))}
+.slide .pyr-band.b3{background:var(--clay)}
+.slide .pyr-band.b4,.slide .pyr-band.b5,.slide .pyr-band.b6{background:color-mix(in srgb, var(--clay) 45%, var(--paper))}
+.slide .sf{display:grid;gap:0}
+.slide .sf.n2{grid-template-columns:repeat(2,1fr)}.slide .sf.n3{grid-template-columns:repeat(3,1fr)}.slide .sf.n4{grid-template-columns:repeat(4,1fr)}.slide .sf.n5{grid-template-columns:repeat(5,1fr)}
+.slide .sf-step{display:flex;flex-direction:column;gap:3px;padding:10px 18px 10px 0;border-top:1px solid var(--ink);position:relative}
+.slide .sf-step + .sf-step{padding-left:22px}
+.slide .sf-step + .sf-step::before{content:"\\2192";position:absolute;left:0;top:30px;font-size:16px;color:var(--muted)}
+.slide .sf-lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+.slide .sf-step b{font-size:34px;line-height:1.1}
+.slide .sf-step i{font-style:normal;font-size:12px;color:var(--muted)}
+.slide .ar{display:flex;flex-direction:column}
+.slide .ar-row{display:grid;grid-template-columns:1fr 170px 110px;gap:20px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line)}
+.slide .ar-head{font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);border-bottom-color:var(--ink);padding:4px 0 8px}
+.slide .ar-what{display:flex;flex-direction:column;gap:3px}
+.slide .ar-what b{font-size:18px;line-height:1.25}
+.slide .ar-what span{font-size:13px;line-height:1.35;color:var(--slate)}
+.slide .ar-own,.slide .ar-due{font-size:13px}
+.slide .sp-brief{margin-top:10px;padding:10px 14px;border-left:4px solid var(--clay);background:var(--card);font-size:14px;line-height:1.4}
+.slide .sp-brief span{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:3px}
+.slide .sl-foot .src{color:var(--muted)}
 .vp-box{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center}
 .vp-in{display:flex;flex-direction:column;align-items:center;gap:12px}
 .vp-in iframe{height:min(78vh,720px);aspect-ratio:9/16;border:0;border-radius:18px;background:#000}
@@ -154,7 +202,7 @@ body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust
 }
 
 /** One slide's frame: header, body, footer with the client mark and page number. */
-export function slideFrame(opts: { eyebrow: string; title: string; sub?: string; body: string; cls?: string; bare?: boolean; n: number; total: number; brand: DocumentBrand; label: string }): string {
+export function slideFrame(opts: { eyebrow: string; title: string; sub?: string; body: string; cls?: string; bare?: boolean; n: number; total: number; brand: DocumentBrand; label: string; source?: string }): string {
   const cover = opts.cls === "cover";
   // the cover sits on the brand colour, where a navy mark would vanish: its logo goes on a paper chip and the footer uses the name
   const mark = opts.brand.logoSrc && !cover ? `<span class="mark"><img src="${opts.brand.logoSrc}" alt=""></span>` : `<b>${esc(opts.brand.name)}</b>`;
@@ -162,7 +210,7 @@ export function slideFrame(opts: { eyebrow: string; title: string; sub?: string;
   return `<section class="slide${opts.cls ? ` ${opts.cls}` : ""}" data-slide="${opts.n}"${cover && !opts.brand.logoSrc ? ` data-mark="${esc(opts.brand.name.toUpperCase())}"` : ""}>
 ${opts.bare ? "" : `<div class="sl-head"><div data-slot="title"><div class="sl-eyebrow">${esc(opts.eyebrow)}</div><h2 class="sl-title">${esc(opts.title)}</h2></div>${opts.sub ? `<div class="sl-sub" data-slot="sub">${esc(opts.sub)}</div>` : ""}</div>`}
 <div class="sl-body" data-slot="body">${coverLogo}${opts.body}</div>
-<div class="sl-foot"><span>${mark} &nbsp;&middot;&nbsp; ${esc(opts.label)}</span><span>${opts.n} / ${opts.total}</span></div>
+<div class="sl-foot"><span>${mark} &nbsp;&middot;&nbsp; ${esc(opts.label)}${opts.source ? ` &nbsp;&middot;&nbsp; <span class="src">Source: ${esc(opts.source)}</span>` : ""}</span><span>${opts.n} / ${opts.total}</span></div>
 </section>`;
 }
 

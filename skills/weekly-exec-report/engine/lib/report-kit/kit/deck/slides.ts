@@ -153,6 +153,10 @@ export interface Spotlight {
   video: VideoCard;
   overview: string;
   why: Array<{ title: string; body: string }>;
+  /** Optional: the one thing this video puts in the next creator brief. */
+  brief?: string;
+  /** Optional: the window the video's figures cover when it is not the report week, e.g. "Last 30 days". */
+  window?: string;
 }
 
 /** The single-video deep dive: phone and two stat chips on the left; overview and two "why it works" cards on the right. */
@@ -164,7 +168,7 @@ export function spotlightBody(s: Spotlight, where = "spotlight"): string {
 <div class="sp-right"><div class="sp-tag">${esc(capText(`${where}.tag`, s.tag, 40))} &middot; ${esc(capText(`${where}.handle`, s.video.handle, 30))}</div>
 <div class="sl-h3">Overview</div><p class="sp-ov" data-slot="${where}.overview">${esc(capText(`${where}.overview`, s.overview, 330))}</p>
 <div class="sl-h3">Why this works</div><div class="sp-why">${s.why.map((w) => `<div class="sp-card"><b>${esc(capText(`${where}.why.title`, w.title, 40))}</b><p>${esc(capText(`${where}.why.body`, w.body, 170))}</p></div>`).join("")}</div>
-<a class="sp-link" href="${esc(safeUrl(s.video.url))}">Watch on TikTok</a></div>
+${s.brief ? `<div class="sp-brief" data-slot="${where}.brief"><span>Next brief</span>${esc(capText(`${where}.brief`, s.brief, 140))}</div>` : ""}<a class="sp-link" href="${esc(safeUrl(s.video.url))}">Watch on TikTok</a></div>
 </div>`;
 }
 
@@ -297,5 +301,72 @@ export function miniTrends(items: Array<{ label: string; value: string; note?: s
   capList(where, items, 4);
   return `<div class="mt n${items.length}">${items
     .map((m) => `<div class="mt-c"><div class="mt-l">${esc(capText(`${where}.label`, m.label, 30))}</div><div class="mt-v">${esc(capText(`${where}.value`, m.value, 12))}</div>${m.note ? `<div class="mt-n">${esc(capText(`${where}.note`, m.note, 40))}</div>` : ""}${sparkline(m.values, { highlightFrom: m.highlightFrom })}</div>`)
+    .join("")}</div>`;
+}
+
+
+// ─── summary, category and action components ─────────────────────────────── //
+
+export interface TagCard {
+  /** A short action verb in a pill, e.g. "Double down", "Fix", "Confirm", "Watch". */
+  tag: string;
+  title: string;
+  body: string;
+}
+
+/** Tagged action cards: a pill, a serif title and one or two sentences. Max 4 (a 2x2 grid). */
+export function tagCards(items: TagCard[], where = "tagCards", max = 4): string {
+  capList(where, items, max);
+  return `<div class="tc-grid n${items.length}">${items
+    .map((c) => `<div class="tc"><span class="tc-tag">${esc(capText(`${where}.tag`, c.tag, 16))}</span><b>${esc(capText(`${where}.title`, c.title, 48))}</b><p>${esc(capText(`${where}.body`, c.body, 150))}</p></div>`)
+    .join("")}</div>`;
+}
+
+/** The at-a-glance page: one headline figure, a short read, then the tagged actions it asks for. */
+export function glanceBody(g: { figure: string; figureLabel: string; read: string; actions: TagCard[] }, where = "glance"): string {
+  return `<div class="gl"><div class="gl-left"><div class="gl-fig">${esc(capText(`${where}.figure`, g.figure, 14))}</div><div class="gl-lbl">${esc(capText(`${where}.figureLabel`, g.figureLabel, 60))}</div><p class="gl-read" data-slot="${where}.read">${esc(capText(`${where}.read`, g.read, 420))}</p></div><div class="gl-right"><div class="sl-h3">Decisions this week</div>${tagCards(g.actions, `${where}.actions`)}</div></div>`;
+}
+
+/** A section divider: the section name, what it answers, and its source. */
+export function dividerBody(d: { kicker: string; title: string; lead: string; source: string }, where = "divider"): string {
+  return `<div class="dv"><div class="dv-left"><div class="sl-eyebrow">${esc(capText(`${where}.kicker`, d.kicker, 30))}</div><h1>${esc(capText(`${where}.title`, d.title, 40))}</h1><div class="dv-src">Source: ${esc(capText(`${where}.source`, d.source, 80))}</div></div><div class="dv-right"><p>${esc(capText(`${where}.lead`, d.lead, 200))}</p></div></div>`;
+}
+
+/** A comparison table where one row is the client's own (highlighted). First column left, the rest right-aligned. */
+export function scoreTable(head: string[], rows: Array<{ cells: string[]; own?: boolean; muted?: boolean }>, opts: { maxRows: number; where: string }): string {
+  capList(opts.where, rows, opts.maxRows);
+  const th = head.map((h, i) => `<th${i ? ' class="num"' : ""}>${esc(capText(`${opts.where}.head`, h, 24))}</th>`).join("");
+  const body = rows
+    .map((r) => `<tr class="${r.own ? "own" : ""}${r.muted ? " muted" : ""}">${r.cells.map((c, i) => `<td${i ? ' class="num"' : ""}>${esc(capText(opts.where, c, 32))}</td>`).join("")}</tr>`)
+    .join("");
+  return `<div class="st">${tableWrap(`<table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`, { fit: true })}</div>`;
+}
+
+/** A level pyramid, top level first: each band narrower than the one below, darkest at the top. Max 7 bands. */
+export function pyramid(levels: Array<{ label: string; value: string }>, where = "pyramid"): string {
+  capList(where, levels, 7);
+  const n = levels.length;
+  return `<div class="pyr">${levels
+    .map((l, i) => {
+      const top = 34 + (i * 66) / n, bottom = 34 + ((i + 1) * 66) / n; // % widths
+      const inset = (w: number) => ((100 - w) / 2).toFixed(1);
+      return `<div class="pyr-band b${i}" style="clip-path:polygon(${inset(top)}% 0,${(100 - Number(inset(top))).toFixed(1)}% 0,${(100 - Number(inset(bottom))).toFixed(1)}% 100%,${inset(bottom)}% 100%)"><b>${esc(capText(`${where}.label`, l.label, 8))}</b><span>${esc(capText(`${where}.value`, l.value, 24))}</span></div>`;
+    })
+    .join("")}</div>`;
+}
+
+/** A left-to-right step funnel: each step's count, and the share carried from the step before. Max 5 steps. */
+export function stepFunnel(steps: Array<{ label: string; value: string; note?: string }>, where = "funnel"): string {
+  capList(where, steps, 5);
+  return `<div class="sf n${steps.length}">${steps
+    .map((s) => `<div class="sf-step"><span class="sf-lbl">${esc(capText(`${where}.label`, s.label, 30))}</span><b>${esc(capText(`${where}.value`, s.value, 12))}</b>${s.note ? `<i>${esc(capText(`${where}.note`, s.note, 40))}</i>` : ""}</div>`)
+    .join("")}</div>`;
+}
+
+/** The closing action list: what, why, owner and due date. Max 5 rows. */
+export function actionRows(items: Array<{ action: string; detail?: string; owner: string; due: string }>, where = "actions"): string {
+  capList(where, items, 5);
+  return `<div class="ar"><div class="ar-row ar-head"><span>Action</span><span>Owner</span><span>Due</span></div>${items
+    .map((a) => `<div class="ar-row"><div class="ar-what"><b>${esc(capText(`${where}.action`, a.action, 90))}</b>${a.detail ? `<span>${esc(capText(`${where}.detail`, a.detail, 110))}</span>` : ""}</div><span class="ar-own">${esc(capText(`${where}.owner`, a.owner, 24))}</span><span class="ar-due">${esc(capText(`${where}.due`, a.due, 16))}</span></div>`)
     .join("")}</div>`;
 }

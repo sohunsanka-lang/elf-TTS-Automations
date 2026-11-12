@@ -451,15 +451,8 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
       return [{ key: c.id, meta: { spend: c.spend, roi: c.roi, orders: c.orders }, videos: [v] }];
     });
   }
-  const compPath = dataDir ? resolve(dataDir, "competitor-videos.json") : null;
-  if (compPath && existsSync(compPath)) {
-    const comp = JSON.parse(readFileSync(compPath, "utf8")) as { brand?: string; handle?: string; gmv?: number; views?: number; hook?: string | null; url?: string }[];
-    videoBuckets.competitors = comp.flatMap((x) => {
-      const id = x.url ? videoIdOf(x.url) : null;
-      if (!id || !x.url) return [];
-      return [{ key: id, meta: { brand: x.brand ?? null, views: x.views ?? null, gmv: x.gmv ?? null }, videos: [{ id, handle: (x.handle ?? "").replace(/^@/, ""), url: canonicalUrl(x.url), gmv: x.gmv ?? 0, views: x.views ?? 0, posted: "", product: "", hook: x.hook ?? null, overview: null, points: [] }] }];
-    });
-  }
+  const comp = dataDir ? competitorBucket(dataDir) : null;
+  if (comp) videoBuckets.competitors = comp;
 
   const levels = creatorLevels(l30, W, rc.creator_levels ?? [10, 50]);
 
@@ -512,6 +505,18 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
       firstTimePostersStat: statsW.first_time_posters.total_count,
     },
   };
+}
+
+/** The competitor-video slots from the agent's competitor-videos.json (SKILL.md Step 3), or null when the file is absent. */
+export function competitorBucket(dataDir: string): Group[] | null {
+  const compPath = resolve(dataDir, "competitor-videos.json");
+  if (!existsSync(compPath)) return null;
+  const comp = JSON.parse(readFileSync(compPath, "utf8")) as { brand?: string; handle?: string; gmv?: number; views?: number; hook?: string | null; product?: string; url?: string }[];
+  return comp.flatMap((x) => {
+    const id = x.url ? videoIdOf(x.url) : null;
+    if (!id || !x.url) return [];
+    return [{ key: id, meta: { brand: x.brand ?? null, views: x.views ?? null, gmv: x.gmv ?? null, product: x.product ?? null }, videos: [{ id, handle: (x.handle ?? "").replace(/^@/, ""), url: canonicalUrl(x.url), gmv: x.gmv ?? 0, views: x.views ?? 0, posted: "", product: x.product ?? "", hook: x.hook ?? null, overview: null, points: [] }] }];
+  });
 }
 
 /**
@@ -921,6 +926,11 @@ if (import.meta.main) {
   let facts: Facts = argv.includes("--render-only") && existsSync(factsPath)
     ? JSON.parse(readFileSync(factsPath, "utf8"))
     : await gather(cfg, rc, end, console.log, dataDir);
+  // a re-render picks up a competitor-videos.json saved after the gather
+  if (facts.videoBuckets) {
+    const comp = competitorBucket(dataDir);
+    if (comp) facts.videoBuckets.competitors = comp;
+  }
   // Settle the video picks against the media ledger (empty before the media step) and persist them.
   const ledgerPath = resolve(dataDir, "media.json");
   const ledger: MediaLedger = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, "utf8")) : {};

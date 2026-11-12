@@ -46,6 +46,10 @@ export interface ReportConfig {
   creator_levels?: [number, number];
   /** Folder (repo-root relative) of product photos named <product_id>.webp|jpg|png, filled by product-images.ts. Absent = the product board shows no photos. */
   product_images?: string;
+  /** Phrases (case-insensitive substrings) that need a claims review before they go in a brief. A hook or selling point containing one is tagged on the What is working slides. */
+  claims_review?: string[];
+  /** Body care peers for the category slides: name and marketplace brand id. The agent pulls their rows into competitor-brands.json (SKILL.md step 3b). */
+  competitors?: Array<{ name: string; brand_id: string | null }>;
 }
 
 const REQUIRED = [
@@ -78,6 +82,8 @@ export function parseReportConfig(raw: unknown, where = "weekly-exec-report.json
   if (c.video_media !== undefined && typeof c.video_media !== "boolean") throw new Error(`${where}: "video_media" must be true or false`);
   if (c.creator_levels !== undefined && !(Array.isArray(c.creator_levels) && c.creator_levels.length === 2 && c.creator_levels.every((n) => Number.isInteger(n) && n > 0) && c.creator_levels[0] < c.creator_levels[1])) throw new Error(`${where}: "creator_levels" must be two increasing whole numbers, e.g. [10, 50]`);
   if (c.product_images !== undefined && !(typeof c.product_images === "string" && c.product_images && !c.product_images.startsWith("/") && !c.product_images.includes(".."))) throw new Error(`${where}: "product_images" must be a folder path relative to the repo root`);
+  if (c.claims_review !== undefined && !(Array.isArray(c.claims_review) && c.claims_review.every((x) => typeof x === "string" && x.trim()))) throw new Error(`${where}: "claims_review" must be a list of phrases`);
+  if (c.competitors !== undefined && !(Array.isArray(c.competitors) && c.competitors.every((x) => x && typeof x.name === "string" && x.name && (x.brand_id === null || (typeof x.brand_id === "string" && /^\d+$/.test(x.brand_id)))))) throw new Error(`${where}: "competitors" must be a list of {name, brand_id}`);
   if (typeof c.budget_sentinel !== "boolean") throw new Error(`${where}: "budget_sentinel" must be true or false`);
   return c as unknown as ReportConfig;
 }

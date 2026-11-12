@@ -76,7 +76,7 @@ describe("buckets: top N available", () => {
     expect(r.picks.l30.map((p) => p.video.id)).toEqual(["10000001", "10000002", "10000003"]);
     expect(r.unresolved).toBe(0);
   });
-  test("bucket sizes", () => expect(NEED).toEqual({ newW: 3, l30: 3, creators: 3, products: 3, ads: 3, competitors: 2 }));
+  test("bucket sizes", () => expect(NEED).toEqual({ newW: 3, l30: 3, creators: 3, products: 3, ads: 3, competitors: 3 }));
 });
 
 describe("mark: only the tool's own words mean unavailable", () => {

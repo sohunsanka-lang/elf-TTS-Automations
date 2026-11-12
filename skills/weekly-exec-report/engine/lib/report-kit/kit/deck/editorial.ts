@@ -113,6 +113,38 @@ ${S} .pb-cell b{font-family:var(--font-heading);font-weight:400;font-size:24px;c
 ${S} .pb-cell i{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:${SOFT}}
 ${S} .sp-link{font-family:var(--font-mono);font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#000000;border-bottom:1px solid #000000}
 
+/* summary, divider, comparison, pyramid, funnel, actions */
+${S} .tc{background:#FFFFFF;border-radius:2px;border-top:3px solid var(--ed-accent)}
+${S} .tc-tag{background:var(--ed-accent);color:#000000;font-family:var(--font-mono);font-weight:500;letter-spacing:.14em}
+${S} .tc b{font-family:var(--font-heading);font-weight:400;font-size:19px}
+${S} .gl-fig{font-family:var(--font-heading);font-weight:400;font-size:96px}
+${S} .gl-lbl{font-family:var(--font-mono);color:#000000;letter-spacing:.14em}
+${S} .gl-read{font-family:var(--font-heading);font-size:21px;line-height:1.35}
+${S} .dv{margin:-40px -72px 0}
+${S} .dv-left{padding:0 48px 0 72px}
+${S} .dv-left h1{font-family:var(--font-heading);font-weight:400;font-size:84px}
+${S} .dv-src{font-family:var(--font-mono);color:#000000;letter-spacing:.14em}
+${S} .dv-right{background:var(--ed-accent)}
+${S} .dv-right p{font-family:var(--font-heading);font-size:28px;color:#000000}
+${S} .st tr.own td{background:color-mix(in srgb, var(--ed-accent) 45%, transparent);font-weight:600}
+${S} .st tr.muted td{color:${SOFT}}
+${S} .pyr{--clay:var(--ed-accent)}
+${S} .pyr-band b{font-family:var(--font-heading);font-weight:400;font-size:22px}
+${S} .pyr-band span{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+${S} .sf-step{border-top-color:#000000}
+${S} .sf-lbl{font-family:var(--font-mono);font-weight:500;color:#000000;letter-spacing:.14em}
+${S} .sf-step b{font-family:var(--font-heading);font-weight:400;font-size:40px}
+${S} .sf-step i{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:${SOFT}}
+${S} .ar-head{font-family:var(--font-mono);font-weight:500;color:#000000;letter-spacing:.14em;border-bottom:1px solid #000000}
+${S} .ar-row{border-bottom:1px solid ${HAIR}}
+${S} .ar-what b{font-family:var(--font-heading);font-weight:400;font-size:20px}
+${S} .ar-what span{color:${SOFT}}
+${S} .ar-own,${S} .ar-due{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+${S} .sp-brief{background:#FFFFFF;border-left-color:var(--ed-accent);font-family:var(--font-heading);font-size:16px}
+${S} .sp-brief span{font-family:var(--font-mono);font-weight:500;color:#000000;letter-spacing:.14em}
+${S} .sl-foot .src{color:${SOFT}}
+${S}.divider{padding-bottom:0}
+
 /* cover: stone ground, a full-height brand-colour block on the right carrying the verdict */
 ${S}.cover{background:linear-gradient(90deg, ${STONE} 0 58%, var(--ed-accent) 58% 100%);color:#000000;padding:64px 72px 0}
 ${S}.cover::before{content:attr(data-mark);position:absolute;left:72px;top:58px;font-family:var(--font-body);font-weight:800;font-size:15px;letter-spacing:.42em;color:#000000}

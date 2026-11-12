@@ -57,6 +57,9 @@ ${S} table{font-size:17px}
 ${S} thead th{background:${HEAD_ROW};color:var(--card);border:0;font-size:13px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;padding:14px 18px}
 ${S} tbody td{border:0;border-top:1px solid ${RULE};padding:13px 18px;color:var(--clay-deep);font-weight:600}
 ${S} tbody tr:first-child td{border-top:0}
+${S} .st thead th{padding-top:7px;padding-bottom:7px}
+${S} .st tbody td{padding:6px 16px;font-size:15px}
+${S} .tc{padding:10px 12px;gap:4px}
 ${S} tbody td:first-child{color:var(--clay);font-weight:900;text-transform:uppercase;letter-spacing:-.005em}
 
 /* charts: flat fills, no ink outline */

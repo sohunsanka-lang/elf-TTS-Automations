@@ -138,7 +138,10 @@ zero-fill or invent a file.
 COMPUTE
 Variant A (MCP compute) is not shipped in this repo, which is Bun-only: use Variant B below. Its engine prints the cross-check line. If
 active handles and the "Creators With Posts" stat differ by more than 3 percent, stop and send the
-failure note. Read {{WORKDIR}}/messages.md for the numbers and the open [[AGENT: ...]] slots.
+failure note.
+Then bun skills/weekly-exec-report/engine/tiers.ts --config {{CONFIG}} --client {{CLIENT}} --end <END>
+(the L3+ pyramid and the sample funnel). If its shipped count and "stat shipped" differ by more than 3
+percent, add one line saying so to the delivery message and carry on; the slide is still built. Read {{WORKDIR}}/messages.md for the numbers and the open [[AGENT: ...]] slots.
 
 INSIGHTS
 Write {{WORKDIR}}/insights.json:
@@ -221,6 +224,12 @@ FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches eve
    product search itself fails, write {{WORKDIR}}/trending.json yourself: {"query": "{{TRENDING_QUERY}}", "window":
    {"from": W start, "to": END}, "products": [], "note": "Trending: marketplace data unavailable this run"}.
    The deck shows that note; without a trending.json it would stop at --final with an open marker.
+3. Category peers, only when the config has "competitors" (SKILL.md Step 3b): search_marketplace_brands
+   for {{TIKTOK_BRAND_ID}} and each competitor brand_id, for W and for L30, never more than 3 calls at once.
+   Write {{WORKDIR}}/competitor-brands.json in the SKILL.md shape (creators = cumulative roster). Then
+   list_marketplace_brand_videos for the peers over W, sort by GMV, and write the top 3 as
+   {{WORKDIR}}/competitor-videos.json with "product". If the brand search fails, skip both files: the
+   deck then has no category section, which is a visible gap, not a failure.
 
 COMPUTE
 bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config {{CONFIG}} --client {{CLIENT}} --end <END>.
