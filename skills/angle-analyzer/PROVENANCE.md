@@ -36,3 +36,5 @@ Nothing imports from either client repo. A fix there must be ported by hand.
 brand (`engine/tests/fixtures/config.json`), plus brief mode: verdict stored per month, a brief that
 arrives later re-judges from stored text without a download and is stable afterwards, caption cap,
 confirm pass charged twice, verdict validation, brief loading, and the version hashes.
+
+- 2026-11-13: TikTok page check + `playAddr` backup download ported from Cakesbody-TTS-Automations content-analyzer PR #36 (0aae89e): `engine/lib/media/tiktok-page.ts` verbatim, wired in `angle-analyzer.ts`'s `download()`.

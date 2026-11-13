@@ -13,6 +13,7 @@
 
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { checkPage, fetchPlayAddr, PlayAddrError } from "./tiktok-page.ts";
 
 export const MIN_BYTES = 100 * 1024;             // 100 KB
 export const MAX_BYTES = 10 * 1024 * 1024;       // 10 MB
@@ -42,16 +43,21 @@ export interface DownloadArgs {
   destDir: string;
   fetcher?: Fetcher;
   spawner?: Spawner;
+  /** Fetcher for the TikTok page check and its playAddr backup (tests pass a fake). Defaults to fetch. */
+  pageFetcher?: Fetcher;
 }
 
 export interface DownloadResult {
   filePath: string;
   bytes: number;
-  source: "mp4Url" | "yt-dlp" | "cache";
+  source: "mp4Url" | "yt-dlp" | "page" | "cache";
 }
 
+/** restricted: the TikTok page says the post is gone (deleted, private). too_large: over the cap. */
+export type DownloadFailureKind = "restricted" | "too_large" | "unknown";
+
 export class DownloadError extends Error {
-  constructor(msg: string) {
+  constructor(msg: string, readonly kind: DownloadFailureKind = "unknown") {
     super(`DownloadError: ${msg}`);
   }
 }
@@ -83,6 +89,31 @@ export async function downloadVideo(args: DownloadArgs): Promise<DownloadResult>
     throw new DownloadError(`no mp4Url or tiktokUrl for ${args.videoId}`);
   }
 
+  // The TikTok page first (Sam at Cruva's method, 2026-11-12): yt-dlp reports a deleted post as "IP address is
+  // blocked", so a post the page calls gone fails at once as restricted. A live page also gives playAddr, the
+  // backup download when yt-dlp fails. See tiktok-page.ts.
+  const pageUrl = args.tiktokUrl.replace(/^https?:\/\/(?:m\.)?tiktok\.com\//i, "https://www.tiktok.com/");
+  const page = await checkPage(pageUrl, args.pageFetcher ?? fetch);
+  if (page.status === "gone") throw new DownloadError(`TikTok page says the post is gone (${page.code} ${page.msg}) for ${args.tiktokUrl}`, "restricted");
+  try {
+    return await ytDlpDownload(args, filePath, maxBytes);
+  } catch (e) {
+    if (!(e instanceof DownloadError) || e.kind === "too_large") throw e;
+    if (page.status !== "live" || !page.playAddr) throw e;
+    let bytes: Uint8Array;
+    try {
+      bytes = await fetchPlayAddr({ playAddr: page.playAddr, cookie: page.cookie, maxBytes, fetcher: args.pageFetcher ?? fetch });
+    } catch (e2) {
+      if (e2 instanceof PlayAddrError && e2.kind === "too_large") throw new DownloadError(e2.message, "too_large");
+      throw e; // both ways failed: yt-dlp's error stands
+    }
+    await Bun.write(filePath, bytes);
+    assertSize(bytes.length, maxBytes);
+    return { filePath, bytes: bytes.length, source: "page" };
+  }
+}
+
+async function ytDlpDownload(args: DownloadArgs, filePath: string, maxBytes: number): Promise<DownloadResult> {
   const spawn = args.spawner ?? ytDlpSpawner;
   const out = await spawn([
     "yt-dlp",
@@ -91,7 +122,7 @@ export async function downloadVideo(args: DownloadArgs): Promise<DownloadResult>
     "--quiet",
     "--max-filesize",
     `${Math.floor(maxBytes / (1024 * 1024))}M`,
-    args.tiktokUrl,
+    args.tiktokUrl!,
   ]);
   if (out.exitCode !== 0) {
     throw new DownloadError(
@@ -166,7 +197,7 @@ function assertSize(bytes: number, maxBytes: number): void {
     throw new DownloadError(`file too small (${bytes} bytes < ${MIN_BYTES})`);
   }
   if (bytes > maxBytes) {
-    throw new DownloadError(`file too large (${bytes} bytes > ${maxBytes})`);
+    throw new DownloadError(`file too large (${bytes} bytes > ${maxBytes})`, "too_large");
   }
 }
 

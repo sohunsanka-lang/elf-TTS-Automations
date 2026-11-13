@@ -33,7 +33,8 @@ import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { loadCruvaConfig, ymd } from "./lib/cruva/client.ts";
 import { loadSupabaseConfig } from "./lib/db/supabase.ts";
-import { downloadVideo } from "./lib/media/video-download.ts";
+import { canonicalTikTokUrl, downloadVideo } from "./lib/media/video-download.ts";
+import { downloadWithFallback } from "./lib/media/tiktok-page.ts";
 import { cruvaFetcher, cruvaSources } from "./lib/fetch.ts";
 import { angleRollupCsv, buildAngleRollup, buildRollup, join as joinRows, rollupCsv, summaryMd, videosCsv } from "./lib/rollup.ts";
 import { checkThemes } from "./lib/prompt.ts";
@@ -185,9 +186,20 @@ async function main() {
       onVideoDone: flush,
       halt: () => recorder?.haltReason() ?? null,
       async download({ id, url }) {
+        const maxBytes = config.maxVideoMiB * 1024 * 1024;
         try {
-          const r = await downloadVideo({ videoId: id, tiktokUrl: url, destDir: tmp, maxBytes: config.maxVideoMiB * 1024 * 1024 });
-          return new Uint8Array(await Bun.file(r.filePath).arrayBuffer());
+          // The TikTok page first (a deleted post is restricted, not retried), then yt-dlp, then the page's playAddr.
+          // Same as Cakesbody-TTS-Automations content-analyzer (PR #36, 2026-11-12).
+          return await downloadWithFallback({
+            url: canonicalTikTokUrl(url),
+            maxBytes,
+            videoId: id,
+            log,
+            ytDlp: async () => {
+              const r = await downloadVideo({ videoId: id, tiktokUrl: url, destDir: tmp, maxBytes });
+              return new Uint8Array(await Bun.file(r.filePath).arrayBuffer());
+            },
+          });
         } finally {
           // Success or failure, nothing of this video stays on disk, partial files included.
           try {

@@ -97,6 +97,7 @@ access. Interpret the engine's output; don't re-derive its math.
 - **The Cruva internal `shop_id`** — `cruva.com/dashboard/my-shops` → the shop → View Info → "Shop
   ID". The Cruva internal id, **not** the TikTok shop code (the engine hard-fails on a placeholder).
 - **Bun** on PATH. **`yt-dlp`** on PATH for the download fallback when Cruva returns no direct mp4.
+  Before yt-dlp, `downloadVideo()` reads the TikTok page (`engine/lib/tiktok-page.ts`, 2026-11-13). A post the page calls gone (deleted, private) fails at once as restricted, because yt-dlp mislabels deleted posts "IP address is blocked". When yt-dlp fails on a live page, the page's `playAddr` is downloaded instead (`via page`). A cloud run needs `*.tiktok.com` on its allowlist for that backup.
 - **Nothing extra for the render** — `scripts/render-brief.ts` is offline and needs only
   `brief-data.json`, a logo, a product photo, and the client's `configs/brand-tokens.json`.
 - **Endpoints & quirks:** don't re-document them — the Cruva base URL, paths, and workarounds live
