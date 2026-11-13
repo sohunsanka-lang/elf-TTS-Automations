@@ -50,5 +50,10 @@
     "remove it immediately",
     "neutralizes all odor"
   ],
-  "_claims_review_comment": "Flagged by e.l.f. 2026-11-11: hooks with these phrases need a claims review before they go in a brief."
+  "_claims_review_comment": "Flagged by e.l.f. 2026-11-11: hooks with these phrases need a claims review before they go in a brief.",
+  "campaign_names": {
+    "Rest of PIDs - new": "All other products",
+    "Remaining Single PIDs": "All other products (older campaign)"
+  },
+  "_campaign_names_comment": "Display names for GMV Max campaigns (e.l.f. review 2026-11-11 asked for friendly names). Keys are Cruva campaign names."
 }

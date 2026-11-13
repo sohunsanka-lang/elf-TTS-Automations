@@ -209,7 +209,7 @@ ffmpeg cuts the video frames: `command -v ffmpeg && command -v ffprobe || (apt-g
 If that fails: `mkdir -p $HOME/bin && curl -sfL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar -xJ -C /tmp && cp /tmp/ffmpeg-*-static/ffmpeg /tmp/ffmpeg-*-static/ffprobe $HOME/bin/`.
 If both fail, carry on: availability is still checked and the deck shows linked cards without frames.
 
-FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches everything else itself)
+FETCH (read-only, on the Cruva connector; the engine fetches everything else itself)
 1. list_gmv_max_creatives(shop_id {{SHOP_ID}}, performance_from/performance_to = L30, as_csv:true). The
    tool returns a presigned link: download it immediately with curl -sf -o
    {{WORKDIR}}/gmvmax-creatives-L30.csv '<link>' (links expire in an hour) and check the file is
@@ -230,6 +230,11 @@ FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches eve
    list_marketplace_brand_videos for the peers over W, sort by GMV, and write the top 3 as
    {{WORKDIR}}/competitor-videos.json with "product". If the brand search fails, skip both files: the
    deck then has no category section, which is a visible gap, not a failure.
+   Lead the category copy with GMV per video (brand GMV ÷ videos posted), then volume. Before naming a
+   peer as missing, search it by name over 180 days.
+4. Checks before writing insights: list_gmv_max_campaigns for W end+1 through yesterday (is spend still
+   $0?) and, for any top product that fell, search_brand_skus for its stock. Use what they return in
+   "paidTitle", "productTakeaway" and the actions; never say a figure is unavailable without the call.
 
 COMPUTE
 bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config {{CONFIG}} --client {{CLIENT}} --end <END>.

@@ -234,6 +234,8 @@ interface AdsDetail {
   topBySpend: AdCreative[] | null;
   topByRoi: AdCreative[] | null;
   creativesL30Count: number | null;
+  /** Every L30 creative with at least ROI_FLOOR spend, ranked by ROI (top 5), and how many cleared the floor. Absent in facts written before 2026-11-12. */
+  roiRanked?: { rows: Array<{ id: string; handle: string; roi: number; spend: number; orders: number }>; qualify: number } | null;
 }
 
 interface Creative {
@@ -384,6 +386,7 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
       topBySpend: bySpend ? bySpend.map(toAd) : null,
       topByRoi: byRoi ? byRoi.map(toAd) : null,
       creativesL30Count: spent ? spent.length : null,
+      roiRanked: csvPath ? roiRanking(dataDir!) : null,
     };
   }
   const ads = { campaigns: campW.total_count, creatives: creativeCount, adSpendStat: statsW.ad_spend.total_count, detail };
@@ -508,6 +511,16 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
 }
 
 /** The competitor-video slots from the agent's competitor-videos.json (SKILL.md Step 3), or null when the file is absent. */
+/** Spend floor for the ROI ranking: below it one or two orders swing ROI wildly. */
+export const ROI_FLOOR = 50;
+/** The whole L30 creative export ranked by ROI, spend at least ROI_FLOOR. null when the export is missing. */
+export function roiRanking(dataDir: string): NonNullable<AdsDetail["roiRanked"]> | null {
+  const p = resolve(dataDir, "gmvmax-creatives-L30.csv");
+  if (!existsSync(p)) return null;
+  const q = readCreativesCsv(p).filter((c) => c.ad_spend >= ROI_FLOOR && c.roi != null).sort((a, b) => (b.roi ?? 0) - (a.roi ?? 0));
+  return { rows: q.slice(0, 5).map((c) => ({ id: c.video_id, handle: c.handle, roi: c.roi!, spend: c.ad_spend, orders: c.orders })), qualify: q.length };
+}
+
 export function competitorBucket(dataDir: string): Group[] | null {
   const compPath = resolve(dataDir, "competitor-videos.json");
   if (!existsSync(compPath)) return null;
@@ -931,6 +944,8 @@ if (import.meta.main) {
     const comp = competitorBucket(dataDir);
     if (comp) facts.videoBuckets.competitors = comp;
   }
+  // and the ROI ranking from the creative export (added 2026-11-12)
+  if (facts.ads.detail && !facts.ads.detail.roiRanked) facts.ads.detail.roiRanked = roiRanking(dataDir);
   // Settle the video picks against the media ledger (empty before the media step) and persist them.
   const ledgerPath = resolve(dataDir, "media.json");
   const ledger: MediaLedger = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, "utf8")) : {};

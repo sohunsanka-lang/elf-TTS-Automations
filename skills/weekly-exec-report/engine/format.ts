@@ -40,6 +40,8 @@ export interface Insights {
   spotlights?: { why: { title: string; body: string }[]; brief?: string }[];
   /** One sentence under the products slide. */
   productTakeaway?: string;
+  /** Paid slide title when the agent re-checked GMV Max after the pull (e.g. spend still $0 to the run day); under 70 characters. */
+  paidTitle?: string;
   /** At-a-glance page: the headline figure, a short read, up to four tagged decisions. */
   glance?: { figure: string; figureLabel: string; read: string; actions: { tag: string; title: string; body: string }[] };
   /** Category context: the divider lead, up to two tagged actions under the peer table, and one caption per peer video (by video id). */

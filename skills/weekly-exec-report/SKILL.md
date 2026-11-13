@@ -129,6 +129,14 @@ The category section (divider, peer table, peer videos) renders only when `compe
 Marketplace figures are estimates and will not match the shop's own GMV; the table legend says so and
 prints the shop-reported figure beside it.
 
+The peer table leads with **GMV per video** (brand GMV ÷ videos posted, for W and L30) as the conversion
+read, then videos and GMV for scale; brands with under 10 videos in W are listed muted and not ranked.
+Write the `category` lead and cards around that read (who converts, who wins on volume, and what the top
+peer videos show), from `competitor-brands.json` and the peer video rows only.
+
+Before calling a peer missing, search it again by name over the full 180-day window. Byoma had no US
+TikTok Shop brand on 2026-11-12 (checked twice).
+
 ### Step 3c: creator levels and the sample funnel (REST, after Step 2)
 
 `bun skills/weekly-exec-report/engine/tiers.ts --client <slug> --end <W end>` writes `tiers.json`
@@ -137,6 +145,13 @@ creator's 30-day GMV across all shops, read from `med_gmv_revenue` on each CRM a
 (L3 $25,000, L4 $60,000, L5 $150,001, L6 $400,001, L7 $1,500,001; `get_creator_tiers`, checked
 2026-11-12). The rows' `med_gmv_revenue_range` is a different bucket index: never read it as the level.
 The script prints "stat shipped" next to its own count; they should match.
+
+The pyramid follows e.l.f.'s template (2026-11-11): per level, creators (L3+ in the shop's CRM, prospects
+included), ever posted for the shop, posted in W, **affiliate GMV in W** and samples shipped in W, plus a
+"Below L3" row. Affiliate GMV comes from REST `/affiliate/orders/list` for W in the shop's timezone,
+cancelled/refunded lines dropped, summed by creator handle; sellers outside the L3+ list fall in "Below
+L3". The script prints `eligible = levels`; the two must be equal. When last week's `tiers.json` exists,
+the creators column adds the change since then; a first run shows none (never back-filled).
 
 ## Step 4 — the GMV Max creative export
 
@@ -178,7 +193,12 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
 - `spotlights`: one entry per "Spotlight N" in the Video deep dives message, in order, each with exactly
   two "why this works" cards (title under 40 characters, body under 170). Ground each card in that
   video's printed hook, overview and selling points only. No numbers that are not printed there.
-- `productTakeaway`: one sentence under 140 characters on the top products (growth, units, ads, daily trend, best video).
+- `productTakeaway`: one sentence under 200 characters on the top products (growth, units, ads, daily trend, best video).
+  When a product falls, check it in the Cruva MCP before saying why: `search_brand_skus` for stock and
+  `list_gmv_max_campaigns` for its campaign's spend. Never write "not in this data" without that check.
+- `paidTitle` (optional, under 70): the paid slide title when GMV Max was re-checked after the pull, e.g.
+  "GMV Max: $0 spend Nov 3 to 11, after $22.2K the 9 days before" (`list_gmv_max_campaigns` through the
+  day before the run; its `prev` block is the comparison).
 - `spotlights[i].brief` (optional): the one thing that video puts in the next creator brief, under 140
   characters, grounded in its printed hook and overview.
 - `glance`: the at-a-glance page. `figure` under 14 characters, `figureLabel` under 60, `read` under

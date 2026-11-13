@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { renderDeck } from "../lib/report-kit/kit/deck.ts";
 import { assertDeckFits, findChrome } from "../lib/report-kit/kit/render-probe.ts";
 import deck from "../lib/report-kit/decks/weekly-exec-deck.ts";
-import { toDeckData, headlineText, logoFromConfig } from "../deck.ts";
+import { toDeckData, headlineText, logoFromConfig, friendlyCampaign } from "../deck.ts";
 import { facts, trending, rc } from "./fixture.ts";
 
 const insights = {
@@ -156,5 +156,43 @@ describe("shop performance score", () => {
     expect(toDeckData({ config: rc, facts: f, trending, insights }).read).toContain("unavailable");
     f.sps = 3.1;
     expect(toDeckData({ config: rc, facts: f, trending, insights }).read).toContain("below the 3.5 floor");
+  });
+});
+
+describe("e.l.f. round 2 (2026-11-12)", () => {
+  const row = (level: string, creators: number, orderGmvW: number) => ({ level, creators, everPosted: 1, postedW: 1, gmvW: 0, orderGmvW, earnersW: 1, samplesW: 1 });
+  const tiersFile = (prev?: number) => ({
+    pulledAt: "2026-11-12T20:00:00Z",
+    window: { from: "2026-11-02", to: "2026-11-08" },
+    basis: "test",
+    rows: [{ ...row("L7", 0, 0) }, { ...row("L6", 2, 100), ...(prev != null ? { creatorsPrev: prev } : {}) }, row("L5", 3, 200), row("L4", 4, 300), row("L3", 5, 400)],
+    total: row("L3+ total", 14, 1000),
+    belowL3: { samplesW: 2, postedW: 9, orderGmvW: 3000, earnersW: 5 },
+    levelsAsOf: "2026-11-12",
+    funnel: { shipped: 10, posted: 4, earning: 1, asOf: "2026-11-12" },
+    check: { shippedRows: 10, shippedStat: 10, orderLines: 20, orderGmvEligible: 4000, orderGmvSummary: 4100, ineligibleGmv: 100 },
+  });
+
+  test("the pyramid shows affiliate order GMV per level, a below-L3 row, and reconciles to the week", () => {
+    const data = toDeckData({ config: rc, facts: facts(), trending, insights, tiers: tiersFile() as any });
+    const t = data.tiers!;
+    expect(t.head).toEqual(["Level", "Creators", "Ever posted", expect.stringMatching(/^Posted /), "Affiliate GMV", "Samples"]);
+    expect(t.rows.at(-1)![0]).toBe("Below L3");
+    expect(t.title).toContain("of $4K affiliate GMV");
+    expect(t.title).toContain("25.0%");
+    expect(t.legend).toContain("prospects included");
+  });
+
+  test("level movement shows only when a prior week exists", () => {
+    const first = toDeckData({ config: rc, facts: facts(), trending, insights, tiers: tiersFile() as any }).tiers!;
+    expect(first.rows[1]![1]).toBe("2");
+    const next = toDeckData({ config: rc, facts: facts(), trending, insights, tiers: tiersFile(1) as any }).tiers!;
+    expect(next.rows[1]![1]).toBe("2 (+1)");
+  });
+
+  test("campaign display names come from the config", () => {
+    expect(friendlyCampaign("Rest of PIDs - new", { "Rest of PIDs - new": "All other products" })).toBe("All other products");
+    expect(friendlyCampaign("Mandelic Body Wash_1729742754012369302_20260301", { "mandelic body wash": "Mandelic Body Wash 500ml" })).toBe("Mandelic Body Wash 500ml");
+    expect(friendlyCampaign("Mandelic Body Wash_1729742754012369302_20260301")).toBe("Mandelic Body Wash");
   });
 });

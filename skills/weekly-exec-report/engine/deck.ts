@@ -134,7 +134,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
               { label: "ROAS", value: roas(d.totalsW.ad_roi), delta: chg(d.totalsW.ad_roi, d.totalsW.prev.ad_roi) },
               { label: "Orders, listed campaigns", value: countShort(d.listedOrdersW), delta: chg(d.listedOrdersW, d.listedOrdersP) },
             ],
-        campaigns: d.lines.slice(0, 8).map((c) => ({ name: clip(friendlyCampaign(c.name), 40), spend: c.spend, revenue: c.revenue, roi: c.roi, orders: c.orders })),
+        campaigns: d.lines.slice(0, 8).map((c) => ({ name: clip(friendlyCampaign(c.name, rc.campaign_names), 40), spend: c.spend, revenue: c.revenue, roi: c.roi, orders: c.orders })),
       }
     : null;
 
@@ -329,11 +329,16 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const comp = inp.competitors;
   let category: WeeklyExecData["category"] = null;
   if (comp?.brands.length) {
-    const rows = [...comp.brands].sort((a, b) => b.week.gmv - a.week.gmv);
+    // GMV per video posted (brand GMV ÷ videos posted in the window) is the conversion read e.l.f. asked to lead with;
+    // GMV and video counts stay beside it for scale. Brands under 10 videos are listed muted and left out of the ranking.
+    const gpv = (w: { gmv: number; videos: number }) => (w.videos ? w.gmv / w.videos : 0);
+    const rows = [...comp.brands].sort((a, b) => gpv(b.week) - gpv(a.week));
+    const ranked = rows.filter((r) => r.week.videos >= 10);
     const own = rows.find((r) => r.own);
-    const rank = own ? rows.indexOf(own) + 1 : null;
-    const gpv = (r: (typeof rows)[number]) => (r.week.videos ? r.week.gmv / r.week.videos : 0);
-    const gpvRank = own ? [...rows].sort((a, b) => gpv(b) - gpv(a)).indexOf(own) + 1 : null;
+    const gpvRank = own && ranked.includes(own) ? ranked.indexOf(own) + 1 : null;
+    const gmvRank = own ? [...ranked].sort((a, b) => b.week.gmv - a.week.gmv).indexOf(own) + 1 : null;
+    const lead = ranked[0];
+    const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
     const wk = `${dayLabel(comp.windows.week.from)} to ${dayLabel(comp.windows.week.to)}`;
     const missing = (comp.missing ?? []).map((m) => m.name);
     const pulledComp = inp.competitorsPulled;
@@ -347,11 +352,14 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
         source: compSource,
       },
       table: {
-        title: own && rank ? `${rc.brand} ranks ${rank} of ${rows.length} on GMV, at ${moneyShort(own.week.gmv)} this week` : "Body care peers this week",
-        sub: clip(`${wk} and 30 days to ${dayLabel(comp.windows.l30.to)}${gpvRank ? `. ${rc.brand} ranks ${gpvRank} of ${rows.length} on GMV per video` : ""}`, 90),
-        head: ["Brand", "GMV, week", "GMV, 30 days", "Videos, week", "GMV per video", "Affiliate roster"],
-        rows: rows.map((r) => ({ cells: [r.name, moneyShort(r.week.gmv), moneyShort(r.l30.gmv), int(r.week.videos), "$" + Math.round(gpv(r)).toLocaleString("en-US"), int(r.creators)], ...(r.own ? { own: true } : {}), ...(r.week.videos < 10 ? { muted: true } : {}) })),
-        legend: `Marketplace estimates; shop-reported GMV was ${moneyShort(s.total_gmv.total_count)}. Roster = all-time affiliates.${missing.length ? ` ${missing.join(", ")}: no US shop sales found.` : ""}`,
+        title:
+          own && lead && gpvRank
+            ? `${rc.brand}: ${usd(gpv(own.week))} per video, ${gpvRank} of ${ranked.length}.${lead.own ? " Best in the set" : ` ${lead.name} leads, ${usd(gpv(lead.week))}`}`
+            : "Body care peers this week, by GMV per video",
+        sub: clip(`${wk}. GMV per video = brand GMV ÷ videos posted${gmvRank ? `. ${rc.brand} is ${gmvRank} of ${ranked.length} on GMV` : ""}`, 90),
+        head: ["Brand", "GMV per video, week", "GMV per video, 30 days", "Videos, week", "GMV, week", "GMV, 30 days"],
+        rows: rows.map((r) => ({ cells: [r.name, usd(gpv(r.week)), usd(gpv(r.l30)), int(r.week.videos), moneyShort(r.week.gmv), moneyShort(r.l30.gmv)], ...(r.own ? { own: true } : {}), ...(r.week.videos < 10 ? { muted: true } : {}) })),
+        legend: `Marketplace estimates; shop-reported GMV ${moneyShort(s.total_gmv.total_count)}. Under 10 videos: not ranked.${missing.length ? ` ${missing.join(", ")}: no US sales in 180 days.` : ""}`,
         actions: ins?.category?.actions ?? [],
         source: compSource,
       },
@@ -375,16 +383,36 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
 
   const t = inp.tiers;
   const asOf = t ? dayLabel(t.funnel.asOf) : "";
+  // the pyramid follows e.l.f.'s template slide (2026-11-11): creators, posted, affiliate GMV and samples, all in W
+  const tierGmv = (r: { orderGmvW?: number; gmvW: number }) => r.orderGmvW ?? r.gmvW;
+  const withOrders = t ? t.total.orderGmvW != null : false;
+  const levelsAsOf = t ? dayLabel(t.levelsAsOf ?? t.funnel.asOf) : "";
+  const moved = (r: { creators: number; creatorsPrev?: number }) => (r.creatorsPrev == null ? int(r.creators) : `${int(r.creators)} (${r.creators - r.creatorsPrev >= 0 ? "+" : ""}${int(r.creators - r.creatorsPrev)})`);
+  const allGmv = t && withOrders ? t.total.orderGmvW + (t.belowL3.orderGmvW ?? 0) : 0;
   const tiers: WeeklyExecData["tiers"] = t
-    ? {
-        title: `${int(t.total.postedW)} of ${int(t.total.creators)} L3+ creators posted this week, ${moneyShort(t.total.gmvW)} GMV`,
-        sub: `${span(t.window)}. GMV to ${asOf} from videos posted in the week`,
-        bands: t.rows.map((r) => ({ label: r.level, value: `${int(r.creators)} creators` })),
-        head: ["Level", "Creators", "Posted", "GMV", "Samples shipped"],
-        rows: [...t.rows, t.total].map((r) => [r.level === "L3+ total" ? "L3+ total" : r.level, int(r.creators), int(r.postedW), moneyShort(r.gmvW), int(r.samplesW)]),
-        legend: `Level = TikTok affiliate level by the creator's 30-day GMV across all shops (L3 from $25K). Creators = all who have worked with the shop. Below L3 this week: ${int(t.belowL3.postedW)} posted, ${int(t.belowL3.samplesW)} samples shipped.`,
-        source: `TikTok Shop affiliate levels, pulled ${asOf}`,
-      }
+    ? withOrders
+      ? {
+          title: `L3+ creators drove ${moneyShort(t.total.orderGmvW)} of ${moneyShort(allGmv)} affiliate GMV (${pct(allGmv ? (t.total.orderGmvW / allGmv) * 100 : null)})`,
+          sub: `${span(t.window)} · levels as of ${levelsAsOf}. GMV = affiliate orders placed in the week`,
+          bands: t.rows.map((r) => ({ label: r.level, value: `${int(r.creators)} creators` })),
+          head: ["Level", "Creators", "Ever posted", `Posted ${span(t.window)}`, "Affiliate GMV", "Samples"],
+          rows: [
+            ...t.rows.map((r) => [r.level, moved(r), int(r.everPosted), int(r.postedW), moneyShort(tierGmv(r)), int(r.samplesW)]),
+            [ "L3+ total", moved(t.total), int(t.total.everPosted), int(t.total.postedW), moneyShort(tierGmv(t.total)), int(t.total.samplesW)],
+            ["Below L3", "", "", int(t.belowL3.postedW), moneyShort(t.belowL3.orderGmvW ?? 0), int(t.belowL3.samplesW)],
+          ],
+          legend: `Level = TikTok affiliate level by 30-day GMV across all shops (L3 from $25K). Creators = L3+ in the shop's Cruva CRM, prospects included. Below L3 includes sellers not in the CRM. Cancelled orders excluded.`,
+          source: `Cruva: creator levels, affiliate orders and samples, pulled ${levelsAsOf}`,
+        }
+      : {
+          title: `${int(t.total.postedW)} of ${int(t.total.creators)} L3+ creators posted this week, ${moneyShort(t.total.gmvW)} GMV`,
+          sub: `${span(t.window)}. GMV to ${asOf} from videos posted in the week`,
+          bands: t.rows.map((r) => ({ label: r.level, value: `${int(r.creators)} creators` })),
+          head: ["Level", "Creators", "Posted", "GMV", "Samples shipped"],
+          rows: [...t.rows, t.total].map((r) => [r.level, int(r.creators), int(r.postedW), moneyShort(r.gmvW), int(r.samplesW)]),
+          legend: `Level = TikTok affiliate level by the creator's 30-day GMV across all shops (L3 from $25K). Creators = L3+ in the shop's Cruva CRM, prospects included. Below L3 this week: ${int(t.belowL3.postedW)} posted, ${int(t.belowL3.samplesW)} samples shipped.`,
+          source: `Cruva creator levels, pulled ${asOf}`,
+        }
     : null;
   const funnel: WeeklyExecData["funnel"] = t
     ? {
@@ -398,10 +426,10 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
       }
     : null;
 
-  // creatives by return: the same 30-day ad creatives, re-ranked by ROI (min $50 spend so one-order flukes do not lead)
-  const roiPool = d?.topBySpend ? [...new Map([...d.topBySpend, ...(d.topByRoi ?? [])].map((c) => [c.id ?? c.handle, c])).values()].filter((c) => c.roi != null && c.spend >= 50).sort((a, b) => (b.roi ?? 0) - (a.roi ?? 0)) : [];
-  const creativesByRoi: WeeklyExecData["creativesByRoi"] = adsPicked && roiPool.length
-    ? { title: "Ranked by ROI", rows: roiPool.slice(0, 5).map((c) => [clip(at(c.handle), 26), roas(c.roi), moneyShort(c.spend), int(c.orders)]), note: `Ad creatives with $50+ spend, last 30 days (${roiPool.length} qualify).` }
+  // creatives by return: the whole 30-day ad export re-ranked by ROI (engine roiRanking, spend floor $50 so one-order flukes do not lead)
+  const rr = d?.roiRanked;
+  const creativesByRoi: WeeklyExecData["creativesByRoi"] = adsPicked && rr?.rows.length
+    ? { title: "Ranked by ROI", rows: rr.rows.map((c) => [clip(at(c.handle), 26), roas(c.roi), moneyShort(c.spend), int(c.orders)]), note: `All ad creatives with $50+ spend, last 30 days (${int(rr.qualify)} qualify).` }
     : null;
 
   const actions: WeeklyExecData["actions"] = ins?.actions?.length ? { title: `${ins.actions.length} actions for next week`, items: ins.actions } : null;
@@ -456,15 +484,20 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     category,
     tiers,
     funnel,
-    ...(stale ? { adsTitle: `GMV Max, through ${dayLabel(stale.lastSpendDay)}` } : {}),
+    ...(ins?.paidTitle ? { adsTitle: ins.paidTitle } : stale ? { adsTitle: `GMV Max, through ${dayLabel(stale.lastSpendDay)}` } : {}),
     creativesByRoi,
     actions,
   };
 }
 
 /** A GMV Max campaign name without the product-id list and date suffix TikTok appends ("Glow All Out_1729…_20260301" → "Glow All Out"). */
-export function friendlyCampaign(name: string): string {
-  return shortName(name.replace(/_\d{6,}.*$/, "").trim()) || name;
+export function friendlyCampaign(name: string, names?: Record<string, string>): string {
+  const short = shortName(name.replace(/_\d{6,}.*$/, "").trim()) || name;
+  if (names) {
+    const hit = Object.entries(names).find(([k]) => k.toLowerCase() === name.toLowerCase() || k.toLowerCase() === short.toLowerCase());
+    if (hit) return hit[1];
+  }
+  return short;
 }
 function usd2(n: number): string { return "$" + n.toFixed(2); }
 

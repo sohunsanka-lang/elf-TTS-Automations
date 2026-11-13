@@ -50,6 +50,8 @@ export interface ReportConfig {
   claims_review?: string[];
   /** Body care peers for the category slides: name and marketplace brand id. The agent pulls their rows into competitor-brands.json (SKILL.md step 3b). */
   competitors?: Array<{ name: string; brand_id: string | null }>;
+  /** Display names for GMV Max campaigns, keyed by the campaign's name as Cruva lists it (or its short form, case-insensitive). */
+  campaign_names?: Record<string, string>;
 }
 
 const REQUIRED = [
@@ -84,6 +86,7 @@ export function parseReportConfig(raw: unknown, where = "weekly-exec-report.json
   if (c.product_images !== undefined && !(typeof c.product_images === "string" && c.product_images && !c.product_images.startsWith("/") && !c.product_images.includes(".."))) throw new Error(`${where}: "product_images" must be a folder path relative to the repo root`);
   if (c.claims_review !== undefined && !(Array.isArray(c.claims_review) && c.claims_review.every((x) => typeof x === "string" && x.trim()))) throw new Error(`${where}: "claims_review" must be a list of phrases`);
   if (c.competitors !== undefined && !(Array.isArray(c.competitors) && c.competitors.every((x) => x && typeof x.name === "string" && x.name && (x.brand_id === null || (typeof x.brand_id === "string" && /^\d+$/.test(x.brand_id)))))) throw new Error(`${where}: "competitors" must be a list of {name, brand_id}`);
+  if (c.campaign_names !== undefined && !(c.campaign_names && typeof c.campaign_names === "object" && !Array.isArray(c.campaign_names) && Object.values(c.campaign_names).every((v) => typeof v === "string" && v.trim()))) throw new Error(`${where}: "campaign_names" must map campaign names to display names`);
   if (typeof c.budget_sentinel !== "boolean") throw new Error(`${where}: "budget_sentinel" must be true or false`);
   return c as unknown as ReportConfig;
 }
