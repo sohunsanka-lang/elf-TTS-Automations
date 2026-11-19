@@ -206,6 +206,8 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
   title under 48, body under 150). Numbers from `messages.md`, `tiers.json` and `competitor-brands.json` only.
 - `category` (only with Step 3b): `lead` under 200 for the divider, up to 2 tagged actions under the
   peer table, and one caption per peer video id (under 110) saying only what its frames and caption show.
+- `checked` (when needed): numbers from a Cruva MCP re-check that are not in the pulled files, each
+  with its source. Step 6b accepts no other untraced number.
 - `actions`: 3 to 5 rows for next week (action under 90, detail under 110, due under 16). Owners are
   never invented: write `[owner]` until the account team names one.
 - Hooks or selling points containing a config `claims_review` phrase are tagged "claims review" on the
@@ -255,6 +257,30 @@ bun skills/weekly-exec-report/engine/deck.ts --config clients/<client>/configs/w
 agent typed it into `insights.json`, and while any slide clips its content (it measures every slide in a
 real browser). `--pdf` checks the page count equals the slide count and deletes the PDF if not.
 
+## Step 6b — check the numbers and the headlines
+
+Every build runs `engine/check-numbers.ts` and writes `checks.md` and `checks.json` beside the deck.
+`--final` refuses while any check fails. It proves:
+
+- **Sums**: new + returning = active, retained + reactivated = returning, retained + churned = last
+  week's active, the chart's last bar = the table, pyramid levels + below L3 = eligible order GMV,
+  posted ≤ shipped and earning ≤ posted, the products title = the sum of its rows.
+- **Deltas**: each KPI tile's % equals (W - P) / P from the raw stats.
+- **Direction words**: "up / rose / more" or "down / fell / less" beside a metric agrees with that
+  metric's change, in every title and every passage you wrote. A clause about one product, peer or
+  creator is not read against shop totals.
+- **Same name, same number**: "affiliate GMV $X" or "shop GMV $X" equals the tile unless the clause
+  names its other basis ("affiliate order GMV", "marketplace").
+- **Traced numbers**: every number in a title or passage is in facts.json, tiers.json,
+  competitor-brands.json, competitor-videos.json or the engine's own slide data. A number you got from a
+  Cruva MCP re-check after the pull (stock from `search_brand_skus`, spend from `list_gmv_max_campaigns`)
+  goes in `insights.json` as `"checked": [{"value": "10,979", "source": "search_brand_skus, Mandelic 500ml, pulled Nov 12"}]`.
+- **Dates**: each action's due day matches its date and falls after W (a date before the run date warns).
+
+Then read the deck slide by slide yourself: does the title say what the chart and table on that slide
+show? A WARN is yours to judge; say what you decided in the delivery note. Fix copy in `insights.json`,
+never by editing the check.
+
 ## Step 7 — deliver, only when told to
 
 Never post to a client channel without an explicit go-ahead from a person. Preview into a private
@@ -297,9 +323,13 @@ colour with the logo on a paper chip, fonts embedded, no external requests. In o
 
 Every video frame links to its TikTok video. A slide with no available video drops it.
 
-Copy rules: number-led titles, no metaphors, no em-dashes. The retention title says what it measures
-("Newer creator cohorts are posting again more/less", "Cohort retention is mixed"); it never says
-"improving" while active creators fall. Exec framing on What's Working: only what is working, never "vs the rest".
+Copy rules: number-led titles, no metaphors, no em-dashes. A title states what its own slide's chart and
+table show. The retention title leads with the week's active creators against last week ("322 active
+creators, up 4.2% on the prior week; 77 also posted last week"); the cohort read sits under the cohort
+table and names the months it compares, using only the rows shown and month 1 only where that month is
+finished (e.l.f. review 2026-11-18: "posting again less" sat over a week that improved).
+One metric name means one number: when two bases differ (shop-stat affiliate GMV vs affiliate order
+GMV; shop GMV per video vs marketplace GMV per video), the label names the basis. Exec framing on What's Working: only what is working, never "vs the rest".
 
 ## Data-basis rules
 

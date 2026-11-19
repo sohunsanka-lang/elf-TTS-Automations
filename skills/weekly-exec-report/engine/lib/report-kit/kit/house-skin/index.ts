@@ -193,7 +193,7 @@ export function houseFontCss(s: HouseSkin): string {
  * font-display is block: a data URI has no fetch to wait on, so there is nothing
  * to swap in later, and block avoids a flash of fallback text.
  */
-export function houseFontFace(extraFaces: Array<{ family: string; base64: string; format: "woff2" | "woff" | "truetype" | "opentype" }> = []): string {
+export function houseFontFace(extraFaces: Array<{ family: string; base64: string; format: "woff2" | "woff" | "truetype" | "opentype"; weight?: string }> = []): string {
   const { readFileSync, existsSync } = require("node:fs") as typeof import("node:fs");
   const { join } = require("node:path") as typeof import("node:path");
   const dir = join(__dirname, "fonts");
@@ -208,14 +208,15 @@ export function houseFontFace(extraFaces: Array<{ family: string; base64: string
     const b64 = readFileSync(p).toString("base64");
     out.push(face(family, b64, "woff2"));
   }
-  for (const f of extraFaces) out.push(face(f.family, f.base64, f.format));
+  for (const f of extraFaces) out.push(face(f.family, f.base64, f.format, f.weight));
   return out.join("\n");
 }
 
 const FONT_MIME = { woff2: "font/woff2", woff: "font/woff", truetype: "font/ttf", opentype: "font/otf" } as const;
 
-function face(family: string, b64: string, format: keyof typeof FONT_MIME): string {
-  return `@font-face{font-family:'${family.replace(/'/g, "")}';font-style:normal;font-weight:100 900;font-display:block;` +
+function face(family: string, b64: string, format: keyof typeof FONT_MIME, weight = "100 900"): string {
+  const w = /^\d{3}( \d{3})?$/.test(weight) ? weight : "100 900";
+  return `@font-face{font-family:'${family.replace(/'/g, "")}';font-style:normal;font-weight:${w};font-display:block;` +
     `src:url(data:${FONT_MIME[format]};base64,${b64}) format('${format}')}`;
 }
 

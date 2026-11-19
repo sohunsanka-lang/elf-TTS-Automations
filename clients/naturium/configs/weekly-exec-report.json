@@ -16,7 +16,20 @@
   "product_images": "clients/naturium/brand/products",
   "_product_images_comment": "Product board photos, <product_id>.webp, from each product's TikTok Shop page via engine/product-images.ts (Cruva has no product image field, checked 2026-11-10). Committed, so weekly runs read files only.",
   "_trending_comment": "body care since 2026-11-12 (e.l.f. review asked for body care comps in place of serums). [VERIFY] with the brand.",
-  "_deck_theme_comment": "editorial since 2026-11-09 (user: the brandbook look had none of Naturium's design and read like CAKES): stone ground, Canela-style serif sentence-case titles, mono pill eyebrows, true Brand Coral #FD8F7D as fill only with black type, per the Naturium Brand Guide 2026.",
+  "_deck_theme_comment": "editorial since 2026-11-09; v2 since 2026-11-19 from e.l.f.'s design team's adjusted deck (tts_report_writeradjusted_2.pptx): stone #F1EFEB ground, Canela titles, Averta labels, Brand Coral #FD8F7D for fills AND the small tracked labels (eyebrows, card tags) as the design team set them, white cards with a coral top bar, photo cover.",
+  "cover_image": "clients/naturium/brand/cover.jpg",
+  "cover_mark": "N",
+  "_cover_comment": "Cover photo from the design team's deck (2026-11-19), resized to 1920x1080.",
+  "heading_font": "'Canela','Canela Regular','Playfair Display',Georgia,serif",
+  "body_font": "'Averta Std','Averta','Figtree',Helvetica,Arial,sans-serif",
+  "fonts": [
+    {
+      "family": "Figtree",
+      "file": "clients/naturium/brand/fonts/figtree.woff2",
+      "weight": "300 900"
+    }
+  ],
+  "_fonts_comment": "The design spec uses Canela and Averta Std (commercial faces, licensed to e.l.f., not to us). The deck embeds open-licence stand-ins: Figtree (SIL OFL) for Averta, Playfair Display (house, OFL) for Canela. When e.l.f. sends font files they are licensed to embed, add them to fonts and they take over.",
   "_logo_comment": "Add \"logo\": \"clients/naturium/brand/logo.png\" once the PNG exists (not in the repo yet); the deck renders without it.",
   "_slack_comment": "Delivered by the Clankers Slack app (engine/lib/slack.ts). #elf-automations; failure notes DM Sohun.",
   "competitors": [

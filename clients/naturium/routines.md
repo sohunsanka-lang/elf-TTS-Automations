@@ -136,6 +136,14 @@ BUILD
 exit 0 and write clients/naturium/data/weekly-exec-report/<END>/deck.pdf and clients/naturium/data/weekly-exec-report/<END>/headline.txt. A cap error names the field: shorten
 that passage and rerun, at most 3 attempts, then send the failure note and end.
 
+CHECK
+The build also writes clients/naturium/data/weekly-exec-report/<END>/checks.md (numbers and claims check, SKILL.md Step 6b); --final
+stops on any FAIL. Read every FAIL line: a direction word that disagrees with its number, a figure not
+in the data, a sum that does not add up. Fix your wording in insights.json and rebuild (counts toward
+the 3 attempts). A number you took from a Cruva re-check goes in insights.json "checked" with its source.
+A FAIL in Sums or Deltas is a data problem, not a wording one: send the failure note and end. Then read
+each slide title against its chart and table once more before delivery.
+
 DELIVERY
 cp clients/naturium/data/weekly-exec-report/<END>/deck.pdf clients/naturium/data/weekly-exec-report/<END>/naturium-weekly-<END>.pdf, then one command:
   bun skills/weekly-exec-report/engine/lib/slack.ts post --channel C0CFRUK6VU3 \

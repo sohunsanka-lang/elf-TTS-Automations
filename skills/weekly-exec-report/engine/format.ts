@@ -48,6 +48,8 @@ export interface Insights {
   category?: { lead?: string; actions?: { tag: string; title: string; body: string }[]; captions?: Record<string, string> };
   /** The closing action list, 3 to 5 rows. Owner is left as a placeholder for the account team to fill. */
   actions?: { action: string; detail?: string; owner: string; due: string }[];
+  /** Numbers the agent used that are not in the pulled data (a Cruva MCP re-check after the pull), each with where it came from. check-numbers.ts accepts only these. */
+  checked?: { value: string; source: string }[];
 }
 
 /** Cohort rows to show: settled plus still-filling cohorts. Facts without the full cohort list fall back to the settled ones. */
@@ -60,15 +62,44 @@ export const cohortCell = (c: CohortRow, kind: "posted" | "earned", k: number): 
   return c.partial.includes(k) ? `${pct(v)} so far` : pct(v);
 };
 
-/** The retention direction sentence, shared by the Slack renderer and the deck. */
-export function retentionRead(settled: CohortRow[]): string {
-  return settled.length >= 2
-    ? settled.every((c, i) => i === 0 || ((c.posted[1] ?? 0) >= (settled[i - 1]!.posted[1] ?? 0)))
-      ? "improving: month+1 posting retention rose with each newer cohort"
-      : settled.every((c, i) => i === 0 || ((c.posted[1] ?? 0) <= (settled[i - 1]!.posted[1] ?? 0)))
-        ? "declining: month+1 posting retention fell with each newer cohort"
-        : "mixed: month+1 posting retention did not move in one direction across these cohorts"
-    : "not enough settled cohorts to call a direction";
+/** Cohorts whose month 1 is finished (a share, not "so far"), oldest first. */
+const m1Settled = (rows: CohortRow[]): CohortRow[] => rows.filter((c) => c.posted[1] != null && !c.partial.includes(1));
+
+/**
+ * The retention direction sentence, shared by the Slack renderer and the deck. It reads the cohorts the
+ * slide shows (pass the same rows), on month-1 posting only where month 1 is finished, and names the months
+ * so the sentence can be checked against the table beside it.
+ */
+export function retentionRead(rows: CohortRow[]): string {
+  const r = m1Settled(rows);
+  if (r.length < 2) return "not enough finished cohorts to call a direction";
+  const list = r.map((c) => `${monthName(c.cohort)} ${pct(c.posted[1])}`).join(", ");
+  const up = r.every((c, i) => i === 0 || (c.posted[1] ?? 0) >= (r[i - 1]!.posted[1] ?? 0));
+  const down = r.every((c, i) => i === 0 || (c.posted[1] ?? 0) <= (r[i - 1]!.posted[1] ?? 0));
+  return up
+    ? `improving: the share posting again in month 1 rose with each newer cohort (${list})`
+    : down
+      ? `declining: the share posting again in month 1 fell with each newer cohort (${list})`
+      : `mixed: the share posting again in month 1 moved both ways across cohorts (${list})`;
+}
+
+/** The retention slide title: led by what its chart and table show, active creators this week against last week. */
+export function retentionTitle(rw: { active: number; activePrevious: number; retained: number }): string {
+  const p = rw.activePrevious ? ((rw.active - rw.activePrevious) / rw.activePrevious) * 100 : null;
+  const move = p == null ? "" : Math.abs(p) < 0.05 ? ", flat on the prior week" : `, ${p > 0 ? "up" : "down"} ${Math.abs(p).toFixed(1)}% on the prior week`;
+  return `${int(rw.active)} active creators${move}; ${int(rw.retained)} also posted last week`;
+}
+
+/** One line under the cohort table: the newest finished month-1 share against the one before, by name; a still-filling cohort is called that. */
+export function cohortRead(rows: CohortRow[]): string | undefined {
+  const r = m1Settled(rows);
+  const last = r.at(-1), prev = r.at(-2);
+  const filling = rows.filter((c) => c.partial.includes(1) && c.posted[1] != null).at(-1);
+  const tail = filling ? ` ${monthName(filling.cohort)} is still in month 1 (${pct(filling.posted[1])} so far).` : "";
+  if (!last || !prev) return tail.trim() || undefined;
+  const a = last.posted[1]!, b = prev.posted[1]!;
+  const verb = Math.abs(a - b) < 0.05 ? "level with" : a > b ? "up from" : "down from";
+  return `Posted again in month 1: ${pct(a)} of the ${monthName(last.cohort)} cohort, ${verb} ${pct(b)} for ${monthName(prev.cohort)}.${tail}`;
 }
 
 

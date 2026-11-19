@@ -38,6 +38,8 @@ export interface WeeklyExecData {
   period: string;
   compare: string;
   verdict: string;
+  /** Optional photo cover (editorial theme): a full-bleed image as a data:image URI and a short monogram. The verdict then moves to the at-a-glance page. */
+  coverPhoto?: { image: string; mark?: string } | null;
   kpis: Array<{ label: string; value: string; delta: number | null; note?: string; goodWhen?: "up" | "down" }>;
   read?: string;
   topCreators: Array<{ handle: string; gmv: number; videos: number }>;
@@ -45,6 +47,8 @@ export interface WeeklyExecData {
     label: string;
     weeks: Array<{ week: string; active: number; fresh: number; gmv: number }>;
     window: Array<{ label: string; value: string }>;
+    /** One sentence on the cohort table, naming the months it compares. */
+    cohortRead?: string;
   };
   cohorts: Array<{ cohort: string; size: number; posted: string; earned: string }>;
   bottleneck?: string;
@@ -116,10 +120,11 @@ const deck: Deck<WeeklyExecData> = {
     period: "string",
     compare: "string",
     verdict: "string",
+    coverPhoto: { "?": "optional", image: "string", mark: "string?" },
     kpis: [KPI],
     read: "string?",
     topCreators: [{ handle: "string", gmv: "number", videos: "number" }],
-    retention: { label: "string", weeks: [{ week: "string", active: "number", fresh: "number", gmv: "number" }], window: [{ label: "string", value: "string" }] },
+    retention: { label: "string", weeks: [{ week: "string", active: "number", fresh: "number", gmv: "number" }], window: [{ label: "string", value: "string" }], cohortRead: "string?" },
     cohorts: [{ cohort: "string", size: "number", posted: "string", earned: "string" }],
     bottleneck: "string?",
     ads: { "?": "optional", kpis: [KPI], campaigns: [{ name: "string", spend: "number", revenue: "number", roi: "number", orders: "number" }] },
@@ -360,9 +365,11 @@ const deck: Deck<WeeklyExecData> = {
       cls: "cover",
       eyebrow: "Weekly executive report",
       title: d.brand,
-      body: `<div class="sl-eyebrow">Weekly executive report</div><h1>${esc(capText("brand", d.brand, 40))} TikTok Shop</h1><div class="cv-period">${esc(d.period)} &nbsp;&middot;&nbsp; vs ${esc(d.compare)}</div><div class="cv-verdict" data-slot="verdict">${esc(capText("verdict", d.verdict, 200))}</div>`,
+      body: d.coverPhoto && /^data:image\/(png|jpe?g|webp);base64,/.test(d.coverPhoto.image)
+        ? `<img class="cv-photo" src="${d.coverPhoto.image}" alt="">${d.coverPhoto.mark ? `<div class="cv-mono">${esc(capText("coverPhoto.mark", d.coverPhoto.mark, 2))}</div>` : ""}<h1>${esc(capText("brand", d.brand, 40))} TikTok Shop</h1><div class="cv-period">Weekly executive report &nbsp;|&nbsp; ${esc(d.period)}</div>`
+        : `<div class="sl-eyebrow">Weekly executive report</div><h1>${esc(capText("brand", d.brand, 40))} TikTok Shop</h1><div class="cv-period">${esc(d.period)} &nbsp;&middot;&nbsp; vs ${esc(d.compare)}</div><div class="cv-verdict" data-slot="verdict">${esc(capText("verdict", d.verdict, 200))}</div>`,
     });
-    if (d.glance) push({ eyebrow: "At a glance", title: "The week in one page", sub: `${d.period} vs ${d.compare}`, body: glanceBody(d.glance) });
+    if (d.glance) push({ eyebrow: "At a glance", title: "The week in one page", sub: `${d.period} vs ${d.compare}`, body: glanceBody(d.coverPhoto ? { ...d.glance, lead: d.verdict } : d.glance) });
     push({ eyebrow: "Program performance", title: "Where the week landed", sub: `${d.period} vs ${d.compare}`, body: kpiGrid(d.kpis) + (d.read ? `<p class="legend">${esc(capText("read", d.read, 160))}</p>` : "") });
     if (d.daily) {
       const dl = d.daily;
@@ -460,6 +467,7 @@ const deck: Deck<WeeklyExecData> = {
         ) +
         heading("Monthly cohorts: share posting and earning again in months 1 and 2") +
         simpleTable(["Cohort", "Creators", "Posted again (m1 / m2)", "Earned again (m1 / m2)"], d.cohorts.slice(-3).map((c) => [c.cohort, compact(c.size), c.posted, c.earned]), { maxRows: 3, where: "cohorts" }) +
+        (d.retention.cohortRead ? `<p class="legend">${esc(capText("retention.cohortRead", d.retention.cohortRead, 160))}</p>` : "") +
         (d.bottleneck ? `<p class="legend">${esc(capText("bottleneck", d.bottleneck, 200))}</p>` : ""),
     });
     if (d.ads) {
@@ -510,6 +518,8 @@ deck.stress = {
   topCreators: nth(10, (i) => ({ handle: `@creator_with_a_long_handle_${i + 1}`, gmv: 20000 - i * 1500, videos: 3 + i })),
   cohorts: nth(8, (i) => ({ cohort: `Month ${i + 1}`, size: 900 + i, posted: "61% / 44%", earned: "38% / 27%" })),
   bottleneck: near(160),
+  coverPhoto: { image: PX, mark: "E" },
+  retention: { ...ex.retention, label: near(80), cohortRead: near(160) },
   ads: { kpis: ex.ads!.kpis, campaigns: nth(8, (i) => ({ name: `Campaign name that runs fairly long ${i + 1}`, spend: 9000 - i * 500, revenue: 30000 - i * 1000, roi: 3.1, orders: 600 - i * 10 })) },
   creatives: nth(6, (i) => ({ handle: `@creator_handle_${i + 1}`, figs: "$4,120 spend · 3.9x ROI · 210 orders and more", hook: near(120), url: "https://www.tiktok.com/@creator/video/1" })),
   newIn: nth(6, (i) => ({ handle: `@new_creator_${i + 1}`, gmv: 5200 - i * 300 })),

@@ -90,3 +90,26 @@ ${S}.cover .sl-foot{visibility:hidden}
 .deck.bb .slide .pb-row{padding:2px 0}.deck.bb .slide .pb-img{width:50px;height:50px}.deck.bb .slide .pb .pb-vid .vc-phone.sm{height:50px}.deck.bb .slide .pb-cell b{font-size:16px}.deck.bb .slide .pb-name b{font-size:13px;line-height:1.2}.deck.bb .slide .pb-name span{font-size:11px}.deck.bb .slide .pb-cell{gap:0}
 `;
 }
+
+/**
+ * Optional brand-book surface layer: when the brand kit carries a soft `surface` colour (a signature
+ * pale tint from its brand book), cards, chips, KPI tiles and the slide ground use it in place of
+ * accent mixes, and pull-quote lines use the heading face in italic sentence case. Status tones
+ * are untouched. Nothing here names a client.
+ */
+export function brandbookSurfaceCss(surface: string): string {
+  const S = ".deck.bb .slide";
+  const SOFT = "color-mix(in srgb, var(--bb-surface) 45%, #FFFFFF)";
+  return `
+/* theme: brandbook surface */
+.deck.bb{--bb-surface:${surface}}
+${S} .kpi,${S} .panel,${S} .card,${S} .sl-card,${S} .tc,${S} .sp-card,${S} .sp-chip{background:${SOFT}}
+${S} .sp-chip.alt{background:var(--bb-surface)}
+${S} .pb-img,${S} .vc-phone{background:${SOFT}}
+${S} .card.summary,${S} .gl-read,${S} .sp-ov{font-family:var(--font-heading);font-style:italic;font-weight:500;text-transform:none}
+${S} .cbar-track{background:${SOFT}}
+${S} .dv-right{background:var(--bb-surface)}
+${S} .pyr-band.b4,${S} .pyr-band.b5,${S} .pyr-band.b6{background:var(--bb-surface)}
+${S} .st tr.own td{background:var(--bb-surface)}
+`;
+}

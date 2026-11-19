@@ -50,6 +50,13 @@ export interface ReportConfig {
   claims_review?: string[];
   /** Body care peers for the category slides: name and marketplace brand id. The agent pulls their rows into competitor-brands.json (SKILL.md step 3b). */
   competitors?: Array<{ name: string; brand_id: string | null }>;
+  /** Photo cover (editorial theme): a repo-root relative jpg/png/webp shown full bleed, plus a one or two letter monogram. The verdict then opens the at-a-glance page. */
+  cover_image?: string;
+  cover_mark?: string;
+  /** Brand type: CSS font stacks for headings and body, and the font files to embed (repo-root relative woff2/woff/ttf/otf). Only files the brand is licensed to embed. */
+  heading_font?: string;
+  body_font?: string;
+  fonts?: Array<{ family: string; file: string; weight?: string }>;
   /** Display names for GMV Max campaigns, keyed by the campaign's name as Cruva lists it (or its short form, case-insensitive). */
   campaign_names?: Record<string, string>;
 }
@@ -87,6 +94,11 @@ export function parseReportConfig(raw: unknown, where = "weekly-exec-report.json
   if (c.claims_review !== undefined && !(Array.isArray(c.claims_review) && c.claims_review.every((x) => typeof x === "string" && x.trim()))) throw new Error(`${where}: "claims_review" must be a list of phrases`);
   if (c.competitors !== undefined && !(Array.isArray(c.competitors) && c.competitors.every((x) => x && typeof x.name === "string" && x.name && (x.brand_id === null || (typeof x.brand_id === "string" && /^\d+$/.test(x.brand_id)))))) throw new Error(`${where}: "competitors" must be a list of {name, brand_id}`);
   if (c.campaign_names !== undefined && !(c.campaign_names && typeof c.campaign_names === "object" && !Array.isArray(c.campaign_names) && Object.values(c.campaign_names).every((v) => typeof v === "string" && v.trim()))) throw new Error(`${where}: "campaign_names" must map campaign names to display names`);
+  const relPath = (v: unknown) => typeof v === "string" && !!v && !v.startsWith("/") && !v.includes("..");
+  if (c.cover_image !== undefined && !(relPath(c.cover_image) && /\.(jpe?g|png|webp)$/i.test(c.cover_image as string))) throw new Error(`${where}: "cover_image" must be a jpg, png or webp path relative to the repo root`);
+  if (c.cover_mark !== undefined && !(typeof c.cover_mark === "string" && c.cover_mark.trim().length >= 1 && c.cover_mark.trim().length <= 2)) throw new Error(`${where}: "cover_mark" must be one or two letters`);
+  for (const k of ["heading_font", "body_font"] as const) if (c[k] !== undefined && !(typeof c[k] === "string" && (c[k] as string).trim() && !/[;{}<>]/.test(c[k] as string))) throw new Error(`${where}: "${k}" must be a CSS font stack`);
+  if (c.fonts !== undefined && !(Array.isArray(c.fonts) && c.fonts.every((f) => f && typeof f.family === "string" && f.family && !/['";{}<>]/.test(f.family) && relPath(f.file) && /\.(woff2?|ttf|otf)$/i.test(f.file) && (f.weight === undefined || /^\d{3}( \d{3})?$/.test(f.weight))))) throw new Error(`${where}: "fonts" must be a list of {family, file (woff2/woff/ttf/otf, repo-root relative), weight?}`);
   if (typeof c.budget_sentinel !== "boolean") throw new Error(`${where}: "budget_sentinel" must be true or false`);
   return c as unknown as ReportConfig;
 }

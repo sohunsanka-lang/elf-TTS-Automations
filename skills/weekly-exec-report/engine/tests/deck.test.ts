@@ -9,7 +9,7 @@ import { renderDeck } from "../lib/report-kit/kit/deck.ts";
 import { assertDeckFits, findChrome } from "../lib/report-kit/kit/render-probe.ts";
 import deck from "../lib/report-kit/decks/weekly-exec-deck.ts";
 import { toDeckData, headlineText, logoFromConfig, friendlyCampaign } from "../deck.ts";
-import { facts, trending, rc } from "./fixture.ts";
+import { consistentFacts, facts, trending, rc } from "./fixture.ts";
 
 const insights = {
   hookClusters: "Result-first openings recur. Direct questions to the viewer recur.",
@@ -37,10 +37,11 @@ describe("weekly-exec deck adapter", () => {
 
   test("cohort table shows settled rows plus still-filling ones, running months marked so far", () => {
     const data = toDeckData({ config: rc, facts: facts(), trending, insights });
-    expect(data.cohorts.map((c) => c.cohort)).toEqual(["May 2026", "Jun 2026", "Jul 2026", "Aug 2026"]);
-    expect(data.cohorts[1]).toMatchObject({ posted: "21.4% / 21.6%", earned: "1.8% / 1.4%" });
-    expect(data.cohorts[2]).toMatchObject({ posted: "24.5% / 10.3% so far", earned: "1.6% / 0.9% so far" });
-    expect(data.cohorts[3]).toMatchObject({ posted: "13.5% so far / -", earned: "0.7% so far / -" });
+    expect(data.cohorts.map((c) => c.cohort)).toEqual(["Jun 2026", "Jul 2026", "Aug 2026"]); // the slide shows the last 3; the read uses the same rows
+    expect(data.cohorts[0]).toMatchObject({ posted: "21.4% / 21.6%", earned: "1.8% / 1.4%" });
+    expect(data.cohorts[1]).toMatchObject({ posted: "24.5% / 10.3% so far", earned: "1.6% / 0.9% so far" });
+    expect(data.cohorts[2]).toMatchObject({ posted: "13.5% so far / -", earned: "0.7% so far / -" });
+    expect(data.retention.cohortRead).toContain("24.5% of the Jul 2026 cohort, up from 21.4% for Jun 2026");
   });
 
   test("facts without the full cohort list fall back to the settled rows", () => {
@@ -85,7 +86,8 @@ describe("weekly-exec deck adapter", () => {
 
   test("deck.ts CLI writes deck.html and headline.txt from a folder, and --final refuses open slots", () => {
     const dir = mkdtempSync(join(tmpdir(), "wer-deck-"));
-    writeFileSync(join(dir, "facts.json"), JSON.stringify(facts()));
+    // --final also runs the numbers check, which refuses the shared fixture's synthetic % changes
+    writeFileSync(join(dir, "facts.json"), JSON.stringify(consistentFacts()));
     writeFileSync(join(dir, "trending.json"), JSON.stringify(trending));
     const script = resolve(import.meta.dir, "../deck.ts");
     const draft = Bun.spawnSync(["bun", script, "--config", cfgFile(dir), "--dir", dir, "--final"], { stdout: "pipe", stderr: "pipe" });
@@ -191,7 +193,7 @@ describe("e.l.f. round 2 (2026-11-12)", () => {
     const t = data.tiers!;
     expect(t.head).toEqual(["Level", "Creators", "Ever posted", expect.stringMatching(/^Posted /), "Affiliate GMV", "Samples"]);
     expect(t.rows.at(-1)![0]).toBe("Below L3");
-    expect(t.title).toContain("of $4K affiliate GMV");
+    expect(t.title).toContain("of $4K affiliate order GMV");
     expect(t.title).toContain("25.0%");
     expect(t.legend).toContain("prospects included");
   });

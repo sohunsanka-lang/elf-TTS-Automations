@@ -668,7 +668,7 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
   const t0 = f.weeks[0], tn = f.weeks[f.weeks.length - 1];
   const peak = f.weeks.reduce((a, b) => (b.active > a.active ? b : a), f.weeks[0]!);
   const settled = f.settled;
-  const improving = retentionRead(settled);
+  const improving = retentionRead(shownCohorts(f).slice(-3)); // the same rows the deck shows
   const shown = shownCohorts(f);
   const filling = shown.length - settled.length;
   const overdue = f.funnel.by_status.find((b) => /overdue/i.test(b.status));

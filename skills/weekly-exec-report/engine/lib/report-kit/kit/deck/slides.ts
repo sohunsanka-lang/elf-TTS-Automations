@@ -322,9 +322,9 @@ export function tagCards(items: TagCard[], where = "tagCards", max = 4): string 
     .join("")}</div>`;
 }
 
-/** The at-a-glance page: one headline figure, a short read, then the tagged actions it asks for. */
-export function glanceBody(g: { figure: string; figureLabel: string; read: string; actions: TagCard[] }, where = "glance"): string {
-  return `<div class="gl"><div class="gl-left"><div class="gl-fig">${esc(capText(`${where}.figure`, g.figure, 14))}</div><div class="gl-lbl">${esc(capText(`${where}.figureLabel`, g.figureLabel, 60))}</div><p class="gl-read" data-slot="${where}.read">${esc(capText(`${where}.read`, g.read, 420))}</p></div><div class="gl-right"><div class="sl-h3">Decisions this week</div>${tagCards(g.actions, `${where}.actions`)}</div></div>`;
+/** The at-a-glance page: one headline figure, an optional lead line (the verdict, when the cover does not carry it), a short read, then the tagged actions it asks for. */
+export function glanceBody(g: { figure: string; figureLabel: string; read: string; actions: TagCard[]; lead?: string }, where = "glance"): string {
+  return `<div class="gl"><div class="gl-left"><div class="gl-fig">${esc(capText(`${where}.figure`, g.figure, 14))}</div><div class="gl-lbl">${esc(capText(`${where}.figureLabel`, g.figureLabel, 60))}</div>${g.lead ? `<p class="gl-lead">${esc(capText(`${where}.lead`, g.lead, 200))}</p>` : ""}<p class="gl-read" data-slot="${where}.read">${esc(capText(`${where}.read`, g.read, 420))}</p></div><div class="gl-right"><div class="sl-h3">Decisions this week</div>${tagCards(g.actions, `${where}.actions`)}</div></div>`;
 }
 
 /** A section divider: the section name, what it answers, and its source. */

@@ -23,10 +23,11 @@ import { assertDeckFits } from "./lib/report-kit/kit/render-probe.ts";
 import deck, { type WeeklyExecData, type WorkingTrend } from "./lib/report-kit/decks/weekly-exec-deck.ts";
 import { dayLabel } from "./lib/report-kit/kit/deck/slides.ts";
 import { productImageUri } from "./lib/media/product-images.ts";
-import { cohortCell, int, md, monthName, pct, retentionRead, shownCohorts, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
+import { cohortCell, cohortRead, retentionTitle, int, md, monthName, pct, retentionRead, shownCohorts, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
 import type { Facts, VideoRef } from "./weekly-exec-report.ts";
 import type { PatternBlock } from "./lib/cruva/patterns.ts";
 import type { TiersFile } from "./tiers.ts";
+import { checkNumbers, checksMarkdown } from "./check-numbers.ts";
 
 /** competitor-brands.json, written by the agent from the marketplace brand search (SKILL.md step 3b). Estimates, not shop-reported. */
 export interface CompetitorBrands {
@@ -103,7 +104,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     stat("Affiliate GMV", "affiliate_gmv", moneyShort),
     stat("Units sold", "total_units_sold", countShort),
     stat("Video views", "video_views", countShort),
-    { label: "GMV per video", value: "$" + gpvW.toFixed(gpvW < 100 ? 2 : 0), delta: chg(gpvW, gpvP), note: "affiliate videos posted" },
+    { label: "GMV per video", value: "$" + gpvW.toFixed(gpvW < 100 ? 2 : 0), delta: chg(gpvW, gpvP), note: `affiliate GMV ÷ ${int(s.affiliate_videos_posted.total_count)} videos posted` },
     stat("Active creators", "distinct_creators", countShort, "posted this week"),
     stat("First-time posters", "first_time_posters", countShort),
     stat("Samples shipped", "samples_shipped", countShort),
@@ -113,8 +114,8 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const verdict = `Affiliate GMV ${moneyShort(s.affiliate_gmv.total_count)}, ${signed(aff)} on the prior week, from ${int(s.distinct_creators.total_count)} active creators (${signed(s.distinct_creators.percent_change)}).`;
 
   const rw = f.retentionW;
-  const read = retentionRead(f.settled);
-  const dir = read.startsWith("improving") ? "improving" : read.startsWith("declining") ? "declining" : read.startsWith("mixed") ? "mixed" : null;
+  // the cohort table shows the last 3 cohorts; the read and the title use exactly those rows
+  const cohortRows = shownCohorts(f).slice(-3);
 
   const d = f.ads.detail;
   const roas = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "n/a" : `${x.toFixed(1)}x`);
@@ -177,7 +178,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
       value: t.kind === "attr" ? clip(`${t.value} (${pct(t.win! * 100)} of top)`, 40) : t.kind === "flag" ? `${pct(t.win! * 100)} of top performers` : `${t.sec}s at the median`,
     }));
     return {
-      coverage: `Top half of ${b.analysed} analysed ${kind} (${b.total} in the window)${b.analysed < 30 ? `; n = ${b.analysed}, a small sample` : ""}. Last 30 days.`,
+      coverage: `Top half of ${b.analysed} analysed ${kind} (of ${b.total} ${kind === "ad creatives" ? "with $100+ ad spend" : "with sales"})${b.analysed < 30 ? `; n = ${b.analysed}, a small sample` : ""}. Last 30 days.`,
       lead: lead ?? slot(`${kind}: one or two sentences on what is working and what to brief next`),
       traits: traits.length ? traits.slice(0, nT) : [{ label: "Style", value: "No single trait stands out" }],
       // shorten the quote, never the credit: the handle and score always print whole
@@ -211,7 +212,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     };
   });
   const creatorCards = (f.creatorCards ?? []).filter((c) => c.best).map((c) =>
-    card(c.best!, [{ value: moneyShort(c.gmv), label: "GMV this week" }, { value: String(c.videos), label: `videos, ${c.earning} earning` }], { caption: c.best!.hook ? `Best video: "${c.best!.hook}"` : undefined }),
+    card(c.best!, [{ value: moneyShort(c.gmv), label: "GMV to date" }, { value: String(c.videos), label: `videos, ${c.earning} earning` }], { caption: c.best!.hook ? `Best video: "${c.best!.hook}"` : undefined }),
   );
   const products = (f.productsW ?? []).filter((x) => x.best).map((x) =>
     card(x.best!, [
@@ -354,9 +355,9 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
       table: {
         title:
           own && lead && gpvRank
-            ? `${rc.brand}: ${usd(gpv(own.week))} per video, ${gpvRank} of ${ranked.length}.${lead.own ? " Best in the set" : ` ${lead.name} leads, ${usd(gpv(lead.week))}`}`
+            ? [`${rc.brand}: ${usd(gpv(own.week))} per video, ${gpvRank} of ${ranked.length}.${lead.own ? " Best in the set" : ` ${lead.name} leads, ${usd(gpv(lead.week))}`}`, `${rc.brand}: ${usd(gpv(own.week))} per video, ${gpvRank} of ${ranked.length}.${lead.own ? " Best in the set" : ` ${lead.name} leads`}`, `${rc.brand}: ${usd(gpv(own.week))} per video, ${gpvRank} of ${ranked.length}`].find((x) => x.length <= 56)!
             : "Body care peers this week, by GMV per video",
-        sub: clip(`${wk}. GMV per video = brand GMV ÷ videos posted${gmvRank ? `. ${rc.brand} is ${gmvRank} of ${ranked.length} on GMV` : ""}`, 90),
+        sub: clip(`${wk}. Marketplace estimates. GMV per video = brand GMV ÷ its marketplace video count${gmvRank ? `. ${rc.brand} is ${gmvRank} of ${ranked.length} on GMV` : ""}`, 90),
         head: ["Brand", "GMV per video, week", "GMV per video, 30 days", "Videos, week", "GMV, week", "GMV, 30 days"],
         rows: rows.map((r) => ({ cells: [r.name, usd(gpv(r.week)), usd(gpv(r.l30)), int(r.week.videos), moneyShort(r.week.gmv), moneyShort(r.l30.gmv)], ...(r.own ? { own: true } : {}), ...(r.week.videos < 10 ? { muted: true } : {}) })),
         legend: `Marketplace estimates; shop-reported GMV ${moneyShort(s.total_gmv.total_count)}. Under 10 videos: not ranked.${missing.length ? ` ${missing.join(", ")}: no US sales in 180 days.` : ""}`,
@@ -392,7 +393,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   const tiers: WeeklyExecData["tiers"] = t
     ? withOrders
       ? {
-          title: `L3+ creators drove ${moneyShort(t.total.orderGmvW)} of ${moneyShort(allGmv)} affiliate GMV (${pct(allGmv ? (t.total.orderGmvW / allGmv) * 100 : null)})`,
+          title: `L3+ creators drove ${moneyShort(t.total.orderGmvW)} of ${moneyShort(allGmv)} affiliate order GMV (${pct(allGmv ? (t.total.orderGmvW / allGmv) * 100 : null)})`,
           sub: `${span(t.window)} · levels as of ${levelsAsOf}. GMV = affiliate orders placed in the week`,
           bands: t.rows.map((r) => ({ label: r.level, value: `${int(r.creators)} creators` })),
           head: ["Level", "Creators", "Ever posted", `Posted ${span(t.window)}`, "Affiliate GMV", "Samples"],
@@ -401,7 +402,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
             [ "L3+ total", moved(t.total), int(t.total.everPosted), int(t.total.postedW), moneyShort(tierGmv(t.total)), int(t.total.samplesW)],
             ["Below L3", "", "", int(t.belowL3.postedW), moneyShort(t.belowL3.orderGmvW ?? 0), int(t.belowL3.samplesW)],
           ],
-          legend: `Level = TikTok affiliate level by 30-day GMV across all shops (L3 from $25K). Creators = L3+ in the shop's Cruva CRM, prospects included. Below L3 includes sellers not in the CRM. Cancelled orders excluded.`,
+          legend: `Level = TikTok affiliate level, 30-day GMV across all shops (L3 from $25K). Creators = L3+ in the Cruva CRM, prospects included. Order GMV nets out ${moneyShort(t.check?.ineligibleGmv ?? 0)} cancelled or refunded; the shop stat says ${moneyShort(s.affiliate_gmv.total_count)}.`,
           source: `Cruva: creator levels, affiliate orders and samples, pulled ${levelsAsOf}`,
         }
       : {
@@ -448,7 +449,8 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     read: f.sps == null ? "Shop performance score: unavailable this run." : `Shop performance score ${f.sps.toFixed(1)}/5${f.sps < 3.5 ? ", below the 3.5 floor at which TikTok restricts messaging creators" : ""}.`,
     topCreators: f.topCreatorsW.slice(0, 10).map((c) => ({ handle: clip(at(c.handle), 40), gmv: c.gmv, videos: c.videos })),
     retention: {
-      label: dir === "improving" ? "Newer creator cohorts are posting again more" : dir === "declining" ? "Newer creator cohorts are posting again less" : dir === "mixed" ? "Cohort retention is mixed" : "Creator retention this week",
+      label: retentionTitle(rw),
+      ...(cohortRead(cohortRows) ? { cohortRead: cohortRead(cohortRows)! } : {}),
       weeks: f.weeks.map((w) => ({ week: w.week.from.slice(5).replace("-", "/"), active: w.active, fresh: w.new, gmv: w.affiliateGmv })),
       window: [
         { label: "Active", value: int(rw.active) },
@@ -459,7 +461,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
         { label: "Churned", value: int(rw.churned) },
       ],
     },
-    cohorts: shownCohorts(f).slice(-6).map((c) => ({ cohort: monthName(c.cohort), size: c.size, posted: `${cohortCell(c, "posted", 1)} / ${cohortCell(c, "posted", 2)}`, earned: `${cohortCell(c, "earned", 1)} / ${cohortCell(c, "earned", 2)}` })),
+    cohorts: cohortRows.map((c) => ({ cohort: monthName(c.cohort), size: c.size, posted: `${cohortCell(c, "posted", 1)} / ${cohortCell(c, "posted", 2)}`, earned: `${cohortCell(c, "earned", 1)} / ${cohortCell(c, "earned", 2)}` })),
     bottleneck: f.funnel.biggest_bottleneck ? clip(`The sample funnel loses the most creators at the "${f.funnel.biggest_bottleneck.label}" step: ${pct(f.funnel.biggest_bottleneck.conversion_pct)} of creators reaching it get through and ${int(f.funnel.biggest_bottleneck.dropped)} do not.`, 200) : undefined,
     ads,
     creativesTitle,
@@ -512,6 +514,27 @@ export function logoFromConfig(rc: ReportConfig, root = ROOT): string | undefine
   return `data:${mime};base64,${readFileSync(file).toString("base64")}`;
 }
 
+/** The photo cover from config `cover_image` / `cover_mark`, as an inline data URI. */
+export function coverFromConfig(rc: ReportConfig, root = ROOT): { image: string; mark?: string } | undefined {
+  if (!rc.cover_image) return undefined;
+  const file = resolve(root, rc.cover_image);
+  const mime = MIME[extname(file).toLowerCase()] ?? (extname(file).toLowerCase() === ".webp" ? "image/webp" : undefined);
+  if (!mime || mime === "image/svg+xml") throw new Error(`cover_image ${rc.cover_image}: use a jpg, png or webp`);
+  if (!existsSync(file)) throw new Error(`cover_image not found: ${file}`);
+  return { image: `data:${mime};base64,${readFileSync(file).toString("base64")}`, ...(rc.cover_mark ? { mark: rc.cover_mark.trim() } : {}) };
+}
+
+const FACE_FORMAT: Record<string, "woff2" | "woff" | "truetype" | "opentype"> = { ".woff2": "woff2", ".woff": "woff", ".ttf": "truetype", ".otf": "opentype" };
+
+/** Brand font files from config `fonts`, base64-embedded (decks never link a webfont). */
+export function facesFromConfig(rc: ReportConfig, root = ROOT): Array<{ family: string; base64: string; format: "woff2" | "woff" | "truetype" | "opentype"; weight?: string }> {
+  return (rc.fonts ?? []).map((f) => {
+    const file = resolve(root, f.file);
+    if (!existsSync(file)) throw new Error(`font not found: ${file}`);
+    return { family: f.family, base64: readFileSync(file).toString("base64"), format: FACE_FORMAT[extname(file).toLowerCase()]!, ...(f.weight ? { weight: f.weight } : {}) };
+  });
+}
+
 /** The Slack root message that carries the PDF. No em-dashes, under 600 characters. */
 export function headlineText(f: Facts, data: WeeklyExecData, rc: ReportConfig): string {
   const s = f.statsW;
@@ -560,8 +583,11 @@ if (import.meta.main) {
   const compFile = read<CompetitorBrands & { _pulled?: string }>("competitor-brands.json");
   const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json"), coverOf, productImageOf, competitors: compFile, competitorsPulled: compFile?._pulled ? dayLabel(compFile._pulled) : undefined, tiers: read<TiersFile>("tiers.json"), pulled: facts.generatedAt ? day(facts.generatedAt) : undefined }, slots);
   const dataUri = logoFromConfig(rc);
+  const cover = coverFromConfig(rc);
+  if (cover) data.coverPhoto = cover;
   const { html, slides } = renderDeck(deck, data, {
-    brand: { accent: rc.brand_color, accent2: rc.brand_color_deep ?? rc.brand_color },
+    brand: { accent: rc.brand_color, accent2: rc.brand_color_deep ?? rc.brand_color, ...(rc.heading_font ? { heading_font: rc.heading_font } : {}), ...(rc.body_font ? { body_font: rc.body_font } : {}) },
+    faces: facesFromConfig(rc),
     logo: dataUri ? { dataUri, height: 22 } : undefined,
     brandName: rc.brand,
     theme: rc.deck_theme ?? "house",
@@ -569,12 +595,25 @@ if (import.meta.main) {
   writeFileSync(resolve(outDir, "deck.html"), html);
   const headline = headlineText(facts, data, rc);
   writeFileSync(resolve(outDir, "headline.txt"), headline);
+  // Step 6b: every number traced, every headline agrees with its data (check-numbers.ts)
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: rc.timezone ?? "UTC" });
+  const checks = checkNumbers({ facts, data, insights: read<Insights>("insights.json"), tiers: read<TiersFile>("tiers.json"), competitors: compFile, extra: [read("competitor-videos.json"), read("trending.json")], headline, today });
+  writeFileSync(resolve(outDir, "checks.json"), JSON.stringify(checks, null, 1));
+  writeFileSync(resolve(outDir, "checks.md"), checksMarkdown(checks, `${rc.brand}, ${data.period}`));
+  const failed = checks.filter((c) => c.status === "fail");
+  const warned = checks.filter((c) => c.status === "warn");
+  console.log(`checks: ${checks.length - failed.length - warned.length} pass, ${warned.length} warn, ${failed.length} fail → ${outDir}/checks.md`);
+  for (const c of [...failed, ...warned]) console.log(`  ${c.status.toUpperCase()} ${c.group} · ${c.check}: ${c.detail}`);
   // an open marker can come from a slot() or from text the agent wrote into insights.json
   const markers = (html.match(/\[\[AGENT/g) ?? []).length;
   const open = Math.max(slots.length, markers);
   if (argv.includes("--final")) {
     if (facts.media?.checkedAvailability && facts.media.unresolved > 0) {
       console.error(`--final: ${facts.media.unresolved} video(s) the slides need were never checked. Run media.ts next, check them with get_video_download_url, then weekly-exec-report.ts --render-only.`);
+      process.exit(1);
+    }
+    if (failed.length) {
+      console.error(`--final: ${failed.length} numbers check(s) failed (checks.md). Fix the copy or the data before this deck goes out.`);
       process.exit(1);
     }
     if (open) {

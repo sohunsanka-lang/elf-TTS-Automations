@@ -11,11 +11,12 @@
 import { esc } from "../house-skin/index.ts";
 import type { HouseSkin } from "../house-skin/index.ts";
 import { chassisCss, type DocumentBrand } from "../report-chassis/index.ts";
-import { brandbookCss } from "./brandbook.ts";
+import { brandbookCss, brandbookSurfaceCss } from "./brandbook.ts";
 import { editorialCss } from "./editorial.ts";
+import { pillCss } from "./pill.ts";
 
-/** "house" is the original deck look; "brandbook" is the brand-book theme (./brandbook.ts); "editorial" the beauty-editorial theme (./editorial.ts). */
-export type DeckTheme = "house" | "brandbook" | "editorial";
+/** "house" is the original deck look; "brandbook" is the brand-book theme (./brandbook.ts); "editorial" the beauty-editorial theme (./editorial.ts); "pill" the clean retail theme (./pill.ts). */
+export type DeckTheme = "house" | "brandbook" | "editorial" | "pill";
 
 export const SLIDE_W = 1280;
 export const SLIDE_H = 720;
@@ -139,6 +140,9 @@ body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust
 .slide.cover .cv-verdict{margin-top:34px;border:3px solid var(--paper);padding:18px 22px;font-size:20px;line-height:1.35;max-width:940px;box-shadow:8px 8px 0 var(--ink)}
 .slide.cover .sl-foot{border-top-color:var(--paper);color:var(--paper)}
 .slide.cover .sl-foot b{color:var(--paper)}
+.slide.cover .cv-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:0}
+.slide.cover .sl-body > :not(.cv-photo),.slide.cover .sl-foot{position:relative;z-index:1}
+.slide.cover .cv-mono{width:64px;height:64px;border-radius:50%;background:var(--clay);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;margin-bottom:18px}
 .slide.divider{justify-content:center}
 .slide .tc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .slide .tc-grid.n1{grid-template-columns:1fr}
@@ -208,7 +212,7 @@ export function slideFrame(opts: { eyebrow: string; title: string; sub?: string;
   const mark = opts.brand.logoSrc && !cover ? `<span class="mark"><img src="${opts.brand.logoSrc}" alt=""></span>` : `<b>${esc(opts.brand.name)}</b>`;
   const coverLogo = cover && opts.brand.logoSrc ? `<div class="cv-logo"><img src="${opts.brand.logoSrc}" alt="${esc(opts.brand.name)}"></div>` : "";
   return `<section class="slide${opts.cls ? ` ${opts.cls}` : ""}" data-slide="${opts.n}"${cover && !opts.brand.logoSrc ? ` data-mark="${esc(opts.brand.name.toUpperCase())}"` : ""}>
-${opts.bare ? "" : `<div class="sl-head"><div data-slot="title"><div class="sl-eyebrow">${esc(opts.eyebrow)}</div><h2 class="sl-title">${esc(opts.title)}</h2></div>${opts.sub ? `<div class="sl-sub" data-slot="sub">${esc(opts.sub)}</div>` : ""}</div>`}
+${opts.bare ? "" : `<div class="sl-head"><div data-slot="title"><div class="sl-eyebrow">${esc(opts.eyebrow)}</div><h2 class="sl-title${opts.title.length > 44 ? " long" : ""}">${esc(opts.title)}</h2></div>${opts.sub ? `<div class="sl-sub${opts.sub.length > 40 ? " long" : ""}" data-slot="sub">${esc(opts.sub)}</div>` : ""}</div>`}
 <div class="sl-body" data-slot="body">${coverLogo}${opts.body}</div>
 <div class="sl-foot"><span>${mark} &nbsp;&middot;&nbsp; ${esc(opts.label)}${opts.source ? ` &nbsp;&middot;&nbsp; <span class="src">Source: ${esc(opts.source)}</span>` : ""}</span><span>${opts.n} / ${opts.total}</span></div>
 </section>`;
@@ -255,14 +259,15 @@ document.addEventListener('click',function(e){
 });
 })();`;
 
-export function deckDocument(opts: { title: string; slides: string[]; skin: HouseSkin; brand: DocumentBrand; theme?: DeckTheme; accent?: string }): string {
+export function deckDocument(opts: { title: string; slides: string[]; skin: HouseSkin; brand: DocumentBrand; theme?: DeckTheme; accent?: string; surface?: string }): string {
   const bb = opts.theme === "brandbook";
   const ed = opts.theme === "editorial";
+  const pl = opts.theme === "pill";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=${SLIDE_W}">
 <title>${esc(opts.title)}</title>
-<style>${chassisCss(opts.skin, opts.brand.faces ?? [])}${deckCss()}${bb ? brandbookCss() : ""}${ed ? editorialCss(opts.accent ?? opts.skin.clay) : ""}</style></head><body>
-<main class="deck${bb ? " bb" : ""}${ed ? " ed" : ""}">${opts.slides.join("\n")}</main>
+<style>${chassisCss(opts.skin, opts.brand.faces ?? [])}${deckCss()}${bb ? brandbookCss() : ""}${ed ? editorialCss(opts.accent ?? opts.skin.clay) : ""}${pl ? pillCss(opts.accent ?? opts.skin.clay, opts.surface) : ""}${bb && opts.surface ? brandbookSurfaceCss(opts.surface) : ""}</style></head><body>
+<main class="deck${bb ? " bb" : ""}${ed ? " ed" : ""}${pl ? " pl" : ""}">${opts.slides.join("\n")}</main>
 ${opts.slides.some((x) => x.includes("data-vid=")) ? `<script>${PLAYER_JS}</script>` : ""}
 </body></html>`;
 }
