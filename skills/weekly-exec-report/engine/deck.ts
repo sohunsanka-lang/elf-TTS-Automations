@@ -23,7 +23,7 @@ import { assertDeckFits } from "./lib/report-kit/kit/render-probe.ts";
 import deck, { type WeeklyExecData, type WorkingTrend } from "./lib/report-kit/decks/weekly-exec-deck.ts";
 import { dayLabel } from "./lib/report-kit/kit/deck/slides.ts";
 import { productImageUri } from "./lib/media/product-images.ts";
-import { int, md, monthName, pct, retentionRead, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
+import { cohortCell, int, md, monthName, pct, retentionRead, shownCohorts, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
 import type { Facts, VideoRef } from "./weekly-exec-report.ts";
 import type { PatternBlock } from "./lib/cruva/patterns.ts";
 import type { TiersFile } from "./tiers.ts";
@@ -459,7 +459,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
         { label: "Churned", value: int(rw.churned) },
       ],
     },
-    cohorts: f.settled.slice(-6).map((c) => ({ cohort: monthName(c.cohort), size: c.size, posted: `${pct(c.posted[1])} / ${pct(c.posted[2])}`, earned: `${pct(c.earned[1])} / ${pct(c.earned[2])}` })),
+    cohorts: shownCohorts(f).slice(-6).map((c) => ({ cohort: monthName(c.cohort), size: c.size, posted: `${cohortCell(c, "posted", 1)} / ${cohortCell(c, "posted", 2)}`, earned: `${cohortCell(c, "earned", 1)} / ${cohortCell(c, "earned", 2)}` })),
     bottleneck: f.funnel.biggest_bottleneck ? clip(`The sample funnel loses the most creators at the "${f.funnel.biggest_bottleneck.label}" step: ${pct(f.funnel.biggest_bottleneck.conversion_pct)} of creators reaching it get through and ${int(f.funnel.biggest_bottleneck.dropped)} do not.`, 200) : undefined,
     ads,
     creativesTitle,

@@ -24,7 +24,7 @@ import { resolve } from "node:path";
 import { loadCruvaConfig, type CruvaConfig } from "./lib/cruva/client.ts";
 import { configPathFromArgs, loadReportConfig, type ReportConfig } from "./config.ts";
 import { buildTrending } from "./trending.ts";
-import { usd, int, pct, signed, md, span, shortName, monthName, retentionRead, winningTraits, type Trending, type Insights } from "./format.ts";
+import { usd, int, pct, signed, md, span, shortName, monthName, retentionRead, winningTraits, shownCohorts, cohortCell, type Trending, type Insights } from "./format.ts";
 export { usd, int, pct, signed, md, span, shortName, monthName, retentionRead, type Trending, type Insights } from "./format.ts";
 import { shopStats, shopSps, sampleFunnel, videosSnapshot, productsInWindow, shopDaily, lastDays, STAT_KEYS, type DailySeries, type StatKey, type StatRow } from "./lib/cruva/endpoints.ts";
 import { loadVideoHistory, type HistVideo } from "./lib/cruva/video-history.ts";
@@ -669,6 +669,8 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
   const peak = f.weeks.reduce((a, b) => (b.active > a.active ? b : a), f.weeks[0]!);
   const settled = f.settled;
   const improving = retentionRead(settled);
+  const shown = shownCohorts(f);
+  const filling = shown.length - settled.length;
   const overdue = f.funnel.by_status.find((b) => /overdue/i.test(b.status));
   const pending = f.funnel.by_status.find((b) => /content pending/i.test(b.status));
   m.push([
@@ -689,9 +691,9 @@ export function render(f: Facts, trending: Trending | null, ins: Insights | null
       ? `Active creators went from ${int(t0.active)} to ${int(tn.active)} over 8 weeks, ${signed(t0.active ? ((tn.active - t0.active) / t0.active) * 100 : null)}; peak was the week of ${peak!.week.from.slice(5).replace("-", "/")} at ${int(peak!.active)}.`
       : ``,
     ``,
-    `:repeat: Monthly cohorts by first post month, last ${settled.length} settled (posted again / earned again)`,
-    ...(settled.length
-      ? settled.map((c) => `- ${monthName(c.cohort)} cohort (${int(c.size)} creators): +1mo ${pct(c.posted[1])} posted / ${pct(c.earned[1])} earned, +2mo ${pct(c.posted[2])} posted / ${pct(c.earned[2])} earned`)
+    `:repeat: Monthly cohorts by first post month, last ${settled.length} settled${filling > 0 ? ` plus ${filling} still filling in ("so far" = that month is not over)` : ""} (posted again / earned again)`,
+    ...(shown.length
+      ? shown.map((c) => `- ${monthName(c.cohort)} cohort (${int(c.size)} creators): +1mo ${cohortCell(c, "posted", 1)} posted / ${cohortCell(c, "earned", 1)} earned, +2mo ${cohortCell(c, "posted", 2)} posted / ${cohortCell(c, "earned", 2)} earned`)
       : [`- No settled cohorts yet.`]),
     `Retention is ${improving}. "Earned" means a video posted that month has made at least one sale to date.`,
     ``,

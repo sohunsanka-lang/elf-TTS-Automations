@@ -3,7 +3,7 @@
  * (weekly-exec-report.ts) and the deck (deck.ts). No I/O and no Cruva calls, so the cloud deck path
  * loads this without any REST code.
  */
-import type { Win, CohortRow } from "./lib/cruva/retention.ts";
+import { displayCohorts, type Win, type CohortRow } from "./lib/cruva/retention.ts";
 import type { PatternBlock } from "./lib/cruva/patterns.ts";
 
 // ─── formatting ───────────────────────────────────────────────────────────── //
@@ -49,6 +49,16 @@ export interface Insights {
   /** The closing action list, 3 to 5 rows. Owner is left as a placeholder for the account team to fill. */
   actions?: { action: string; detail?: string; owner: string; due: string }[];
 }
+
+/** Cohort rows to show: settled plus still-filling cohorts. Facts without the full cohort list fall back to the settled ones. */
+export const shownCohorts = (f: { cohorts?: CohortRow[]; settled: CohortRow[] }): CohortRow[] =>
+  f.cohorts?.length ? displayCohorts(f.cohorts) : f.settled;
+/** One cohort cell: a finished month as a share, a month still running as "x% so far", a month not reached as "-". */
+export const cohortCell = (c: CohortRow, kind: "posted" | "earned", k: number): string => {
+  const v = c[kind][k];
+  if (v === undefined || v === null) return "-";
+  return c.partial.includes(k) ? `${pct(v)} so far` : pct(v);
+};
 
 /** The retention direction sentence, shared by the Slack renderer and the deck. */
 export function retentionRead(settled: CohortRow[]): string {

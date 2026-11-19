@@ -19,10 +19,16 @@ export const facts = (): Facts => ({
     { week: { from: "2026-09-07", to: "2026-09-13" }, active: 1614, new: 308, returning: 1306, affiliateGmv: 14923.5 },
     { week: { from: "2026-09-14", to: "2026-09-20" }, active: 1260, new: 290, returning: 970, affiliateGmv: 14886.5 },
   ],
-  cohorts: [],
+  // report month 2026-09: Jul is one month short of settled (month+2 = Sep is running), Aug has month+1 only
+  cohorts: [
+    { cohort: "2026-05", size: 889, posted: { 1: 20.0, 2: 13.2, 3: 9.0 }, earned: { 1: 1.2, 2: 1.3, 3: 0.8 }, partial: [] },
+    { cohort: "2026-06", size: 719, posted: { 1: 21.4, 2: 21.6, 3: 8.1 }, earned: { 1: 1.8, 2: 1.4, 3: 0.4 }, partial: [3] },
+    { cohort: "2026-07", size: 1900, posted: { 1: 24.5, 2: 10.3 }, earned: { 1: 1.6, 2: 0.9 }, partial: [2] },
+    { cohort: "2026-08", size: 2400, posted: { 1: 13.5 }, earned: { 1: 0.7 }, partial: [1] },
+  ],
   settled: [
-    { cohort: "2026-05", size: 889, posted: { 1: 20.0, 2: 13.2 }, earned: { 1: 1.2, 2: 1.3 }, partial: [] },
-    { cohort: "2026-06", size: 719, posted: { 1: 21.4, 2: 21.6 }, earned: { 1: 1.8, 2: 1.4 }, partial: [] },
+    { cohort: "2026-05", size: 889, posted: { 1: 20.0, 2: 13.2, 3: 9.0 }, earned: { 1: 1.2, 2: 1.3, 3: 0.8 }, partial: [] },
+    { cohort: "2026-06", size: 719, posted: { 1: 21.4, 2: 21.6, 3: 8.1 }, earned: { 1: 1.8, 2: 1.4, 3: 0.4 }, partial: [3] },
   ],
   historyFirstMonth: "2025-09", historyVideos: 133000,
   funnel: { funnel: [], by_status: [{ status: "Overdue", count: 10076, pct_of_total: 29.06, is_open: true, avg_age_days: 160.2 }, { status: "Content Pending", count: 1230, pct_of_total: 3.55, is_open: true, avg_age_days: 11.5 }], timing: [], biggest_bottleneck: { stage: "posted", label: "Posted", dropped: 11306, conversion_pct: 47.58 }, total_count: 34668 },
