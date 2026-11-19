@@ -39,7 +39,13 @@ export interface CompetitorBrands {
 const ROOT = resolve(import.meta.dir, "../../..");
 
 /** Cruva-sourced display text is clipped to the slide cap with an ellipsis. Agent text is never clipped: a cap breach is an error. */
-const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 3).trimEnd() + "...");
+/** Shorten to n characters at a word boundary (never mid-word), with "..." when anything was cut. */
+const clip = (s: string, n: number) => {
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n - 3);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > n * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.\-"'“”]+$/, "") + "...";
+};
 const at = (h: string) => (!h ? "Handle unavailable" : h.startsWith("@") ? h : `@${h}`);
 const sentences = (t: string | string[] | undefined): string[] =>
   t == null ? [] : (Array.isArray(t) ? t : t.split(/(?<=[.!?])\s+/)).map((x) => x.trim()).filter(Boolean);
@@ -357,7 +363,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
           own && lead && gpvRank
             ? [`${rc.brand}: ${usd(gpv(own.week))} per video, ${gpvRank} of ${ranked.length}.${lead.own ? " Best in the set" : ` ${lead.name} leads, ${usd(gpv(lead.week))}`}`, `${rc.brand}: ${usd(gpv(own.week))} per video, ${gpvRank} of ${ranked.length}.${lead.own ? " Best in the set" : ` ${lead.name} leads`}`, `${rc.brand}: ${usd(gpv(own.week))} per video, ${gpvRank} of ${ranked.length}`].find((x) => x.length <= 56)!
             : "Body care peers this week, by GMV per video",
-        sub: clip(`${wk}. Marketplace estimates. GMV per video = brand GMV ÷ its marketplace video count${gmvRank ? `. ${rc.brand} is ${gmvRank} of ${ranked.length} on GMV` : ""}`, 90),
+        sub: clip(`${wk}, estimates. GMV per video = GMV ÷ videos${gmvRank ? `. ${rc.brand} is ${gmvRank} of ${ranked.length} on GMV` : ""}`, 90),
         head: ["Brand", "GMV per video, week", "GMV per video, 30 days", "Videos, week", "GMV, week", "GMV, 30 days"],
         rows: rows.map((r) => ({ cells: [r.name, usd(gpv(r.week)), usd(gpv(r.l30)), int(r.week.videos), moneyShort(r.week.gmv), moneyShort(r.l30.gmv)], ...(r.own ? { own: true } : {}), ...(r.week.videos < 10 ? { muted: true } : {}) })),
         legend: `Marketplace estimates; shop-reported GMV ${moneyShort(s.total_gmv.total_count)}. Under 10 videos: not ranked.${missing.length ? ` ${missing.join(", ")}: no US sales in 180 days.` : ""}`,
@@ -402,7 +408,7 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
             [ "L3+ total", moved(t.total), int(t.total.everPosted), int(t.total.postedW), moneyShort(tierGmv(t.total)), int(t.total.samplesW)],
             ["Below L3", "", "", int(t.belowL3.postedW), moneyShort(t.belowL3.orderGmvW ?? 0), int(t.belowL3.samplesW)],
           ],
-          legend: `Level = TikTok affiliate level, 30-day GMV across all shops (L3 from $25K). Creators = L3+ in the Cruva CRM, prospects included. Order GMV nets out ${moneyShort(t.check?.ineligibleGmv ?? 0)} cancelled or refunded; the shop stat says ${moneyShort(s.affiliate_gmv.total_count)}.`,
+          legend: `Level = TikTok affiliate level, 30-day GMV, all shops (L3 from $25K). Creators = L3+ in the CRM. Order GMV nets out ${moneyShort(t.check?.ineligibleGmv ?? 0)} cancelled or refunded. The ${moneyShort(s.affiliate_gmv.total_count)} tile is the shop stat, a separate source.`,
           source: `Cruva: creator levels, affiliate orders and samples, pulled ${levelsAsOf}`,
         }
       : {

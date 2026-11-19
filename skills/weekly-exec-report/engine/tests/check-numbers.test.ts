@@ -53,6 +53,15 @@ describe("checkNumbers", () => {
     expect(dir?.detail).toContain("active creators");
   });
 
+  test("a shop metric is checked even in a sentence that names a product", () => {
+    const rows = run({ glance: { figure: "$1K", figureLabel: "x", read: "Shop GMV rose 12.0%, led by the Towels bundle.", actions: [] } });
+    const f = consistent();
+    const up = f.statsW.total_gmv.percent_change! > 0;
+    expect(rows.find((r) => r.group === "Direction" && r.check === "glance read")?.status).toBe(up ? "pass" : "fail");
+    const flip = run({ glance: { figure: "$1K", figureLabel: "x", read: `Shop GMV ${up ? "fell" : "rose"} 12.0%, led by the Towels bundle.`, actions: [] } });
+    expect(flip.find((r) => r.group === "Direction" && r.check === "glance read")?.status).toBe("fail");
+  });
+
   test("a number that is not in the data fails until it is declared with a source", () => {
     const say = { productTakeaway: "Stock is 10,979 units." };
     expect(run(say).find((r) => r.check === "product takeaway")?.status).toBe("fail");

@@ -65,22 +65,22 @@ const traced = (n: Num, bank: number[]): boolean =>
   bank.some((b) => Math.abs(b - n.value) <= n.tol || Math.abs(Math.abs(b) - Math.abs(n.value)) <= n.tol || (n.pct && Math.abs(b * 100 - n.value) <= n.tol));
 
 /** Metric phrases the direction check knows, each with the change that decides its direction. */
-function metricChanges(f: Facts, d: WeeklyExecData): Array<{ name: string; re: RegExp; change: number | null }> {
+function metricChanges(f: Facts, d: WeeklyExecData): Array<{ name: string; re: RegExp; change: number | null; shopOnly?: boolean }> {
   const s = f.statsW, p = f.statsP;
   const pc = (k: keyof typeof s) => (s[k]?.percent_change ?? null) as number | null;
   const aovW = s.total_units_sold.total_count ? s.total_gmv.total_count / s.total_units_sold.total_count : null;
   const aovP = p.total_units_sold.total_count ? p.total_gmv.total_count / p.total_units_sold.total_count : null;
   const tile = (label: string) => d.kpis.find((k) => k.label.toLowerCase() === label.toLowerCase())?.delta ?? null;
   return [
-    { name: "shop GMV", re: /\bshop gmv\b/i, change: pc("total_gmv") },
-    { name: "affiliate GMV", re: /\baffiliate gmv\b(?! per)/i, change: pc("affiliate_gmv") },
+    { name: "shop GMV", re: /\bshop gmv\b/i, change: pc("total_gmv"), shopOnly: true },
+    { name: "affiliate GMV", re: /\baffiliate gmv\b(?! per)/i, change: pc("affiliate_gmv"), shopOnly: true },
     { name: "units", re: /\bunits?\b(?! down| up)?/i, change: pc("total_units_sold") },
     { name: "video views", re: /\b(video )?views\b/i, change: pc("video_views") },
-    { name: "active creators", re: /\bactive creators\b/i, change: pc("distinct_creators") },
-    { name: "first-time posters", re: /\bfirst-time posters\b/i, change: pc("first_time_posters") },
-    { name: "samples shipped", re: /\bsamples? shipped\b/i, change: pc("samples_shipped") },
-    { name: "AOV", re: /\baov\b|average order value/i, change: aovW != null && aovP ? ((aovW - aovP) / aovP) * 100 : null },
-    { name: "GMV per video", re: /\bgmv per video\b/i, change: tile("GMV per video") },
+    { name: "active creators", re: /\bactive creators\b/i, change: pc("distinct_creators"), shopOnly: true },
+    { name: "first-time posters", re: /\bfirst-time posters\b/i, change: pc("first_time_posters"), shopOnly: true },
+    { name: "samples shipped", re: /\bsamples? shipped\b/i, change: pc("samples_shipped"), shopOnly: true },
+    { name: "AOV", re: /\baov\b|average order value/i, change: aovW != null && aovP ? ((aovW - aovP) / aovP) * 100 : null, shopOnly: true },
+    { name: "GMV per video", re: /\bgmv per video\b/i, change: tile("GMV per video"), shopOnly: true },
   ];
 }
 
@@ -206,18 +206,22 @@ export function checkNumbers(inp: CheckInput): CheckRow[] {
   const named = [{ re: /\baffiliate gmv\b/i, other: /affiliate order gmv|marketplace|order gmv/i, tile: tileVal("Affiliate GMV"), name: "affiliate GMV" }, { re: /\bshop gmv\b/i, other: /marketplace|per video|on (mon|tue|wed|thu|fri|sat|sun)\b|best day|a day/i, tile: tileVal("Shop GMV"), name: "shop GMV" }];
   for (const c of claimTexts(d, ins, inp.headline)) {
     let dirFail = "", dirSeen = 0;
+    const skipped: string[] = [];
     for (const cl of clauses(c.text)) {
       const up = UP.test(cl), down = DOWN.test(cl);
       if (up === down) continue; // no direction, or both (a comparison sentence): not decidable here
-      if (aboutOther(cl)) continue;
+      const other = aboutOther(cl);
       for (const m of metrics) {
         if (!m.re.test(cl) || m.change == null || Math.abs(m.change) < 0.05) continue;
+        // "units" and "views" also describe one product or video; the named shop metrics never do
+        if (other && !m.shopOnly) { skipped.push(`"${cl}" (${m.name})`); continue; }
         // a metric named next to a different number's direction ("AOV slipped to $20") still counts: same clause
         dirSeen++;
         if ((up && m.change < 0) || (down && m.change > 0)) dirFail += `"${cl}" says ${up ? "up" : "down"} but ${m.name} changed ${m.change.toFixed(1)}%. `;
       }
     }
     if (dirSeen) row("Direction", c.where, !dirFail, dirFail || `${dirSeen} direction word(s) agree with the data`);
+    if (skipped.length) row("Direction", `${c.where}: read by a person`, "warn", `about a product or video, not checked against shop totals: ${skipped.join("; ")}`);
     for (const nm of named) {
       if (!nm.tile) continue;
       for (const cl of clauses(c.text)) {

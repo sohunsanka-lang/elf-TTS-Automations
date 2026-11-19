@@ -195,7 +195,7 @@ describe("e.l.f. round 2 (2026-11-12)", () => {
     expect(t.rows.at(-1)![0]).toBe("Below L3");
     expect(t.title).toContain("of $4K affiliate order GMV");
     expect(t.title).toContain("25.0%");
-    expect(t.legend).toContain("prospects included");
+    expect(t.legend).toContain("is the shop stat, a separate source");
   });
 
   test("level movement shows only when a prior week exists", () => {
