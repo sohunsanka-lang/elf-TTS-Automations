@@ -14,6 +14,7 @@ REST-only against the Cruva API with the one key in `.env`:
 | `/weekly-exec-report` | The Monday exec deck (week vs prior week, 8-week trend, trending products) |
 | `/sample-approval` | Rule-gated sample approval, dry run by default (`apply: false`) |
 | `/angle-analyzer` | Every creator video themed (and judged against the month's brief when there is one) into a content database. Scaffold: needs a Gemini key and a Supabase project; `--dry-run` works today |
+| `/anti-ai-design` | Any designed HTML checked against the 20 tells of AI-generated design, ruled against the client's brand guide; no key |
 
 Discord creator community (scaffold, no server yet): `/brand-discord-build`, `/community-sync`,
 `/content-feedback`, `/trend-brief`, `/contest-launch`, `/applicant-review`. Runbook:

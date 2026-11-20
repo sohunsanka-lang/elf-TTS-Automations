@@ -18,6 +18,7 @@ at `7ae4f32` (2026-09-24).
 | `sample-approval` | library `2fc1490` | None; Naturium config ships `apply: false`, threshold and cooldown `[VERIFY]` |
 | `dark-horse-outreach` | library `7ae4f32`: `competitor-scout` engine + `outreach` copy | **Composed here.** Scout pipeline kept, its off-canon HTML replaced by a house-chassis poach list; DM drafts per tier, keyless merge path |
 | `cruva-probe`, `research` | AP `57be8c2` | None |
+| `anti-ai-design` | **Written here** 2026-11-20 from Charles Liu's TikTok "20 AI Design Slop Indicators" (2026-11-03), shared by Alexandra Tanner | Lint engine and Naturium rulings are local; source notes in `skills/anti-ai-design/reference/source-video.md` |
 
 ## How each skill works
 
@@ -66,6 +67,16 @@ only flat line (the first real run froze its drivers and plateaued, which is why
 costs on total GMV, commission on the affiliate slice, GMV Max spend below contribution. Section 9
 re-runs the compounding across growth x product cost; the base cell equals the base card (tested).
 Peers come from the marketplace brand search, one window for every row.
+
+### /anti-ai-design
+`engine/lib/lint.ts` parses one HTML file into CSS (style blocks and inline styles, embedded data
+URIs and `@font-face` blocks dropped) and visible text (scripts, styles and SVG dropped), then runs one
+check per indicator. Hard tells fail (Instrument Serif, negative letter-spacing, code breadcrumbs,
+dithering, character art, CSS gradients, short titles ending in a period, em-dashes, "X, not Y"
+headlines); counts over the config's budgets come back for review; rows 5, 8, 9, 10 and 16 are judged
+on the render. Fonts and hexes are checked against the client config plus `lib/house-skin/tokens.json`.
+Calibrated on the five house goldens on 2026-11-20 (date ranges, percentage ranges and `<code>` paths
+are not flagged as tells).
 
 ## Fixtures and goldens
 

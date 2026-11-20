@@ -35,6 +35,10 @@ write drop files the bot reads (`NATURIUM_BOT_DATA_DIR`). Runbook: `../clients/n
 
 ## Supporting
 
+- [Anti-AI design check](anti-ai-design/SKILL.md): any designed HTML (deck, brief, newsletter, page)
+  against the 20 tells of AI-generated design, ruled against the client's brand guide. A Bun lint
+  for the mechanical tells plus a render pass; no key, no Cruva call
+  (`bun skills/anti-ai-design/engine/anti-ai-design.ts <file.html> --config clients/<client>/configs/anti-ai-design.json`).
 - [Cruva probe](cruva-probe/SKILL.md): confirm what the shop's API actually does before trusting a
   report built on it (`bun run cruva-probe -- --shop <slug> --candidates`).
 - [Market research](research/SKILL.md): cited market context with no engine and no key; this is
@@ -55,6 +59,7 @@ write drop files the bot reads (`NATURIUM_BOT_DATA_DIR`). Runbook: `../clients/n
 | `/forecast` | yes | peer rows from the marketplace brand search (Cruva MCP or the dashboard); `/ads/campaigns` optional (section 8 drops without it) |
 | `/cruva-probe` | yes | none |
 | `/research` | no | your own web search |
+| `/anti-ai-design` | no | the client's `configs/anti-ai-design.json`; a browser or PDF rasteriser to look at the render |
 
 ## Adding a skill
 
