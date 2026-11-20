@@ -212,3 +212,25 @@ describe("review fixes on the example rulings (PR #13, second pass)", () => {
     expect(examples(html, 20)).toEqual(["Any model. Even offline."]);
   });
 });
+
+describe("italic classes match whole class tokens", () => {
+  const nat = (html: string) => status(lint(html, naturium), 2);
+
+  test("a rule on .em does not style title-em or em-note", () => {
+    expect(nat('<style>.em{font-style:italic}</style><h2 class="title-em">Glow All Out Body Wash</h2><p class="em-note">Two pumps</p>')).toBe("clear");
+  });
+
+  test("the class itself, alone or beside others, is still read", () => {
+    expect(nat('<style>.em{font-style:italic}</style><p class="em">A better kind of everyday</p>')).toBe("review");
+    expect(nat('<style>.em{font-style:italic}</style><p class="lede em big">A better kind of everyday</p>')).toBe("review");
+  });
+});
+
+describe("a title ending in an abbreviation is not a period title", () => {
+  const bare = (html: string) => status(lint(html, withDefaults({})), 20);
+
+  test("the brand name and U.S. at the end of a title pass", () => {
+    expect(bare("<h2>Meet e.l.f.</h2>")).toBe("clear");
+    expect(bare("<h2>Made in the U.S.</h2>")).toBe("clear");
+  });
+});

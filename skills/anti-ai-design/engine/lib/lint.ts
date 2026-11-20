@@ -193,7 +193,7 @@ export function parse(html: string): Parsed {
   const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const cssItalicText = [
     ...italicClasses.flatMap((c) =>
-      grab(new RegExp(`<(\\w+)\\b[^>]*\\sclass\\s*=\\s*["'][^"']*\\b${escape(c)}\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/\\1>`, "gi"))),
+      grab(new RegExp(`<(\\w+)\\b[^>]*\\sclass\\s*=\\s*["'](?:[^"']*\\s)?${escape(c)}(?:\\s[^"']*)?["'][^>]*>([\\s\\S]*?)<\\/\\1>`, "gi"))),
     ...grab(/<(\w+)\b[^>]*\sstyle\s*=\s*["'][^"']*font-style\s*:\s*(?:italic|oblique)[^"']*["'][^>]*>([\s\S]*?)<\/\1>/gi),
   ];
 
@@ -459,11 +459,11 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
     `${gradients.length} CSS gradient(s). Flat brand fills; gradation belongs in photography.`, gradients);
 
   // 20. Periods in titles
-  const periodTitles = p.headings.filter((h) => /[^.]\.$/.test(h) && !approved.has(h.toLowerCase()));
-  // the video's example is the staccato pair: "Plans first. Acts second." / "Any model. Even offline."
   // abbreviations are not sentence ends: e.l.f., U.S., No. 1, vs.
   const unabbreviate = (h: string) =>
     h.replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, "X").replace(/\b(?:no|vs|dr|mr|mrs|ms|st|inc|co|ltd|jr|sr|etc)\./gi, "X");
+  const periodTitles = p.headings.filter((h) => /[^.]\.$/.test(unabbreviate(h)) && !approved.has(h.toLowerCase()));
+  // the video's example is the staccato pair: "Plans first. Acts second." / "Any model. Even offline."
   const staccato = (h: string) => (unabbreviate(h).match(/[^.]\.(\s|$)/g) ?? []).length >= 2;
   const fragments = periodTitles.filter((h) => wordCount(unabbreviate(h)) <= b.title_fragment_words || staccato(h));
   add(20, fragments.length ? "fail" : periodTitles.length ? "review" : "clear",
