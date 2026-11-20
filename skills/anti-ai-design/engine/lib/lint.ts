@@ -193,7 +193,7 @@ export function parse(html: string): Parsed {
   const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const cssItalicText = [
     ...italicClasses.flatMap((c) =>
-      grab(new RegExp(`<(\\w+)\\b[^>]*\\sclass\\s*=\\s*["'][^"']*\\b${escape(c)}\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/\\1>`, "gi"))),
+      grab(new RegExp(`<(\\w+)\\b[^>]*\\sclass\\s*=\\s*["'](?:[^"']*\\s)?${escape(c)}(?:\\s[^"']*)?["'][^>]*>([\\s\\S]*?)<\\/\\1>`, "gi"))),
     ...grab(/<(\w+)\b[^>]*\sstyle\s*=\s*["'][^"']*font-style\s*:\s*(?:italic|oblique)[^"']*["'][^>]*>([\s\S]*?)<\/\1>/gi),
   ];
 

@@ -212,3 +212,16 @@ describe("review fixes on the example rulings (PR #13, second pass)", () => {
     expect(examples(html, 20)).toEqual(["Any model. Even offline."]);
   });
 });
+
+describe("italic classes match whole class tokens", () => {
+  const nat = (html: string) => status(lint(html, naturium), 2);
+
+  test("a rule on .em does not style title-em or em-note", () => {
+    expect(nat('<style>.em{font-style:italic}</style><h2 class="title-em">Glow All Out Body Wash</h2><p class="em-note">Two pumps</p>')).toBe("clear");
+  });
+
+  test("the class itself, alone or beside others, is still read", () => {
+    expect(nat('<style>.em{font-style:italic}</style><p class="em">A better kind of everyday</p>')).toBe("review");
+    expect(nat('<style>.em{font-style:italic}</style><p class="lede em big">A better kind of everyday</p>')).toBe("review");
+  });
+});
