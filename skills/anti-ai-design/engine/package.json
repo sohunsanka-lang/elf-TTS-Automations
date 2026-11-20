@@ -1,0 +1,14 @@
+{
+  "name": "anti-ai-design-engine",
+  "private": true,
+  "type": "module",
+  "description": "Lint for /anti-ai-design: reads one HTML asset and flags the mechanical AI-design tells (Instrument Serif, negative tracking, gradients, code breadcrumbs, title periods, em-dashes, and budgets for pills, italics, eyebrows, mono, dividers, borders and opacities) against a client's brand config.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5"
+  }
+}

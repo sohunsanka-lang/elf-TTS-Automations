@@ -57,9 +57,9 @@ const brief = {
       price: "$32 · 8oz · roughly 16 uses",
       rating: "4.6 from 2,140 reviews (brand site, 2026-09-04)",
     },
-    winning_hook: "Stop buying masks. Buy the one that fixes the breakage.",
+    winning_hook: "The one mask that fixes the breakage",
     winning_hook_evidence:
-      "@example_creator_one's opening line, verbatim, on the window's highest-GMV video. The only top-10 hook that names the problem before the product.",
+      "@example_creator_one's opening line on the window's highest-GMV video. The only top-10 hook that names the problem before the product.",
     hero_selling_points: [
       { claim: "Showing the damage first outsells showing the result first", evidence: "7 of the top 10 open on damaged hair. Median GMV $412 against $96 for result-first openings.", source: "dna" },
       { claim: "The ten-minute timer is the differentiator, not the ingredient list", evidence: "Every video above $300 states the time on screen. None of the ones below it do.", source: "dna" },
@@ -78,7 +78,7 @@ const brief = {
       angle: "Handheld, hair filling the frame on the before and the after.",
     },
     shot_list: [
-      "Close on dry, damaged ends — no filter, no ring light. This is the proof shot.",
+      "Close on dry, damaged ends with no filter and no ring light. This is the proof shot.",
       "Hands scooping the mask, jar label legible for at least one second.",
       "Application through the mid-lengths, said out loud as you go.",
       "On-screen timer, ten minutes, held long enough to read.",
@@ -86,13 +86,13 @@ const brief = {
     ],
     what_to_avoid: [
       "Do not open on the jar. Every video that did sat in the bottom half of the window.",
-      "Do not promise repair of split ends — the claim is smoothing and breakage reduction.",
+      "Do not promise repair of split ends. The claim is smoothing and breakage reduction.",
       "Do not shoot the after in different light. It reads as a trick and the comments say so.",
     ],
     objection_handlers: [
       { objection: "$32 is a lot for a mask", rebuttal: "Sixteen uses puts it at $2.00 a go, against $8-12 for the in-salon version." },
       { objection: "I have tried bond masks and they did nothing", rebuttal: "Show your own before and after in one frame. The demo is the rebuttal." },
-      { objection: "Will it weigh my hair down", rebuttal: "Rinse-out, not leave-in. Say so on screen — it is the second most asked question in the comments." },
+      { objection: "Will it weigh my hair down", rebuttal: "Rinse-out, not leave-in. Say so on screen: it is the second most asked question in the comments." },
     ],
     tips: {
       light: "Not observed this run. Use the same light for the before and the after or the reveal reads as fake.",
