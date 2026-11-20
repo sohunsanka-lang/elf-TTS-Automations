@@ -59,7 +59,7 @@ const brief = {
     },
     winning_hook: "The one mask that fixes the breakage",
     winning_hook_evidence:
-      "@example_creator_one's opening line, verbatim, on the window's highest-GMV video. The only top-10 hook that names the problem before the product.",
+      "@example_creator_one's opening line on the window's highest-GMV video. The only top-10 hook that names the problem before the product.",
     hero_selling_points: [
       { claim: "Showing the damage first outsells showing the result first", evidence: "7 of the top 10 open on damaged hair. Median GMV $412 against $96 for result-first openings.", source: "dna" },
       { claim: "The ten-minute timer is the differentiator, not the ingredient list", evidence: "Every video above $300 states the time on screen. None of the ones below it do.", source: "dna" },
