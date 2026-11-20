@@ -254,6 +254,11 @@ export function checkNumbers(inp: CheckInput): CheckRow[] {
         : `No spend reported after ${stale.lastSpendDay}: treat as a possible feed delay, not a finding.`);
   }
 
+  // The daily ad spend and the campaign total disagree: one Cruva feed is lagging, so the engine left the daily ad
+  // line off. Say so in checks.md; the person reading it decides whether the paid slide needs a note.
+  const gap = (f.daily as { adSpendGap?: { daily: number; campaigns: number } | null } | undefined)?.adSpendGap;
+  if (gap) row("Feed", "Daily ad spend matches the campaign total", "warn", `Daily GMV Max spend sums to $${gap.daily.toFixed(2)} for the week but the campaigns total $${gap.campaigns.toFixed(2)}: one feed is lagging. The daily ad line was left off; the paid slide uses the campaign totals.`);
+
   // 6. dates
   const year = Number(f.W.to.slice(0, 4));
   for (const [i, a] of (d.actions?.items ?? []).entries()) {

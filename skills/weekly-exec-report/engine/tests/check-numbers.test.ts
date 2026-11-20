@@ -88,3 +88,13 @@ describe("checkNumbers", () => {
     expect(checksMarkdown(rows, "x")).toContain("| FAIL | Sums | new + returning = active |");
   });
 });
+
+test("a daily-vs-campaign ad spend gap is a visible warning, never silent", () => {
+  const f = consistent();
+  (f as any).daily = { ...((f as any).daily ?? {}), adSpendGap: { daily: 0, campaigns: 18000 } };
+  const data = toDeckData({ config: rc, facts: f, trending, insights: null });
+  const rows = checkNumbers({ facts: f, data, insights: null, tiers: null, competitors: null, headline: "", today: "2026-09-26" });
+  const r = rows.find((x) => x.check === "Daily ad spend matches the campaign total");
+  expect(r?.status).toBe("warn");
+  expect(r?.detail).toContain("$18000.00");
+});
