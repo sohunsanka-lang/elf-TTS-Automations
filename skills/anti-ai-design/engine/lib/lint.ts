@@ -201,7 +201,11 @@ export function parse(html: string): Parsed {
     css,
     text: segments.join("\n"),
     segments,
-    headings: grab(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi),
+    // a card title is often a div or strong with a title class, as in the video's #20 example
+    headings: [
+      ...grab(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi),
+      ...grab(/<(\w+)\b[^>]*\sclass\s*=\s*["'][^"']*(?:title|heading|headline)[^"']*["'][^>]*>([\s\S]*?)<\/\1>/gi),
+    ],
     italics: [...grab(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi), ...cssItalicText],
     unmappedItalicRules,
     paragraphs: grab(/<(p)\b[^>]*>([\s\S]*?)<\/\1>/gi),
@@ -398,9 +402,14 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
   // 12. Section numbering
   // "01 Overview", "02 · PLAN", "§ 3", "Section 4", and the video's roman numerals ("i." "ii." "iv.")
   // over columns; not a date (06-27) or a range (85–98%)
-  const numbered = p.segments.filter((s) =>
-    (/^(0\d(\s*[/|.·—–-]\s*|\s+)\p{L}|§\s?\d|section\s+\d+\b)/iu.test(s) && s.length < 60) ||
-    /^(i{1,3}|iv|vi{0,3}|ix|x)\.$/i.test(s));
+  const MONTHS = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)";
+  const labelled = p.segments.filter((s) =>
+    s.length < 60 &&
+    (new RegExp(`^0\\d\\s*[/|.·—–-]\\s*\\p{L}|^0\\d\\s+(?!${MONTHS})\\p{Lu}|^§\\s?\\d|^(?:[Ss]ection|SECTION)\\s+\\d+\\b`, "u").test(s) ||
+      /^(i{1,3}|iv|vi{0,3}|ix|x)\.$/i.test(s)));
+  // a number in its own element beside the heading ("01" then "Overview"), counted when it repeats
+  const bare = p.segments.filter((s) => /^(0\d|\(?(i{1,3}|iv|vi{0,3}|ix|x)[.)]?|\(?(I{1,3}|IV|VI{0,3}|IX|X)[.)]?)$/.test(s));
+  const numbered = [...labelled, ...(bare.length >= 2 ? bare : [])];
   add(12, numbered.length ? "review" : "clear",
     numbered.length ? "Sections labelled 01, 02 or i., ii.... Number only a real sequence, like the steps of a routine." : "No 01/02 or i./ii. section labels.",
     numbered);
@@ -452,13 +461,16 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
   // 20. Periods in titles
   const periodTitles = p.headings.filter((h) => /[^.]\.$/.test(h) && !approved.has(h.toLowerCase()));
   // the video's example is the staccato pair: "Plans first. Acts second." / "Any model. Even offline."
-  const staccato = (h: string) => (h.match(/[^.]\.(\s|$)/g) ?? []).length >= 2;
-  const fragments = periodTitles.filter((h) => wordCount(h) <= b.title_fragment_words || staccato(h));
+  // abbreviations are not sentence ends: e.l.f., U.S., No. 1, vs.
+  const unabbreviate = (h: string) =>
+    h.replace(/(?<![\p{L}\p{N}])(?:\p{L}\.){2,}/gu, "X").replace(/\b(?:no|vs|dr|mr|mrs|ms|st|inc|co|ltd|jr|sr|etc)\./gi, "X");
+  const staccato = (h: string) => (unabbreviate(h).match(/[^.]\.(\s|$)/g) ?? []).length >= 2;
+  const fragments = periodTitles.filter((h) => wordCount(unabbreviate(h)) <= b.title_fragment_words || staccato(h));
   add(20, fragments.length ? "fail" : periodTitles.length ? "review" : "clear",
     fragments.length
       ? `Short or two-fragment title(s) ending in a period ("Plans first. Acts second."). Headers and product names take no punctuation; only a single full-sentence headline does.`
       : periodTitles.length ? "Title(s) ending in a period. Keep only if the title is a full sentence." : "No title ends in a period outside the approved brand lines.",
-    periodTitles);
+    fragments.length ? fragments : periodTitles);
 
   // 21. Em-dashes, and 22. "X, not Y" headlines (house copy rules)
   // a spaced en-dash between numbers or dates is a range ("Aug 21 – Sep 19"); anywhere else it is a dash

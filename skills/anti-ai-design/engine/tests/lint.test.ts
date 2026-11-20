@@ -183,3 +183,32 @@ describe("rulings matched to the video's examples (2026-11-20)", () => {
     expect(status(lint("<h2>Every one. Every where. Every day.</h2>", cfg), 20)).toBe("clear");
   });
 });
+
+describe("review fixes on the example rulings (PR #13, second pass)", () => {
+  const bare = (html: string, n: number) => status(lint(html, withDefaults({})), n);
+  const examples = (html: string, n: number) => lint(html, withDefaults({})).find((f) => f.n === n)?.examples ?? [];
+
+  test("the client's own name is not a sentence end", () => {
+    expect(bare("<h2>e.l.f. Cosmetics launches the new Power Grip Primer.</h2>", 20)).toBe("review");
+    expect(bare("<h2>Rated No. 1 by dermatologists across the country.</h2>", 20)).toBe("review");
+  });
+
+  test("numbers in their own element beside headings are section numbering", () => {
+    expect(bare('<span class="num">01</span><h2>Overview</h2><span class="num">02</span><h2>Results</h2>', 12)).toBe("review");
+    expect(bare("<span>II</span><h2>Results</h2><span>III</span><h2>Next</h2>", 12)).toBe("review");
+    expect(bare("<td>05</td><td>Overview</td>", 12)).toBe("clear");
+  });
+
+  test("padded dates and counts are not section numbering", () => {
+    expect(bare("<p>02 Nov – 08 Nov</p><th>05 videos</th>", 12)).toBe("clear");
+  });
+
+  test("a card title in a div is read", () => {
+    expect(bare('<div class="card-title">Any model. Even offline.</div>', 20)).toBe("fail");
+  });
+
+  test("a failing title is shown first among the examples", () => {
+    const html = `${"<h2>This is a long single sentence that ends in a period here.</h2>".repeat(5)}<h3>Any model. Even offline.</h3>`;
+    expect(examples(html, 20)).toEqual(["Any model. Even offline."]);
+  });
+});

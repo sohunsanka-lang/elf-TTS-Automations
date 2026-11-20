@@ -96,7 +96,7 @@ script checks; the rest is yours to judge.
 | 17 | Excessive mono fonts | Calling Code only, and only small: CTAs, eyebrows, infographic labels. Never body, numbers or headings, and never one mono word inside a headline (the video's example: "lives in your `terminal`" with a cursor block). | mono rules over budget: review |
 | 18 | ALL CAPS subtitles | Subtitles and deks are sentence case. Caps belong to eyebrows of four words or fewer. Canela is never set in caps. | 5+ words typed in caps: review |
 | 19 | Gradient backgrounds | Never a CSS gradient. Flat brand fills; gradation belongs in the photography's lighting. | fail (the config can allow, Naturium's does not) |
-| 20 | Periods in titles | Headers and product names take no punctuation. Only a single full-sentence headline ends in a period. The video's example is the staccato pair ("Plans first. Acts second.", "Any model. Even offline."): never write a title as two clipped fragments. The approved lines keep their own ("Every one. Every where. Every day."). | short or two-fragment title with a period: fail; a longer single sentence: review |
+| 20 | Periods in titles | Headers and product names take no punctuation. Only a single full-sentence headline ends in a period. The video's example is the staccato pair ("Plans first. Acts second.", "Any model. Even offline."): never write a title as two clipped fragments. The approved lines keep their own ("Every one. Every where. Every day."). | short or two-fragment title with a period: fail; a longer single sentence: review. Reads h1 to h6 and any element with a title, heading or headline class |
 | + | House copy rules | No em-dashes. No "X, not Y" headlines (`CLAUDE.md`). | fail |
 
 ### Before and after, in Naturium's terms
@@ -107,7 +107,7 @@ script checks; the rest is yours to judge.
 | Grey 45% second sentence under the headline | One black sentence, or cut it |
 | Four bordered cards with an icon square each | One coral block with the claim and the product shot |
 | Purple-to-blue gradient banner for the CTA | Bone ground, black type, a small Calling Code "SHOP NOW" |
-| "SKINCARE THAT WORKS FOR EVERYONE, EVERYWHERE" as a subtitle | "Consistency is the key to skin you love." in Averta, sentence case |
+| "SKINCARE THAT WORKS FOR EVERYONE, EVERYWHERE" as a subtitle | The approved line as written, "Consistency is the Key to Skin You Love", or one sentence-case line in Averta |
 | 01 / 02 / 03 on the sections of a newsletter | Plain section heads; numbers only for "Step 1: cleanse" |
 
 ## Operating constraints
