@@ -164,3 +164,22 @@ describe("review fixes (PR #13)", () => {
     expect(() => withDefaults({ italic_patterns: ["("] })).toThrow(/italic_patterns/);
   });
 });
+
+describe("rulings matched to the video's examples (2026-11-20)", () => {
+  const bare = (html: string, n: number) => status(lint(html, withDefaults({})), n);
+
+  test("roman numerals over columns are section numbering (#12, 'Four quiet rules')", () => {
+    expect(bare("<h2>Four quiet rules</h2><span>i.</span><span>ii.</span><span>iii.</span>", 12)).toBe("review");
+    expect(bare("<p>02 · PLAN</p>", 12)).toBe("review");
+  });
+
+  test("a two-fragment title fails however long (#20, 'Plans first. Acts second.')", () => {
+    expect(bare("<h3>Be in the meeting. Quill takes the notes.</h3>", 20)).toBe("fail");
+    expect(bare("<h3>Any model. Even offline.</h3>", 20)).toBe("fail");
+  });
+
+  test("an approved brand line with three periods still passes", () => {
+    const cfg = withDefaults({ approved_lines: ["Every one. Every where. Every day."] });
+    expect(status(lint("<h2>Every one. Every where. Every day.</h2>", cfg), 20)).toBe("clear");
+  });
+});

@@ -396,10 +396,13 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
     crumbs);
 
   // 12. Section numbering
-  // "01 Overview", "02 / Results", "§ 3", "Section 4"; not a date (06-27) or a range (85–98%)
-  const numbered = p.segments.filter((s) => /^(0\d(\s*[/|.·—–-]\s*|\s+)\p{L}|§\s?\d|section\s+\d+\b)/iu.test(s) && s.length < 60);
+  // "01 Overview", "02 · PLAN", "§ 3", "Section 4", and the video's roman numerals ("i." "ii." "iv.")
+  // over columns; not a date (06-27) or a range (85–98%)
+  const numbered = p.segments.filter((s) =>
+    (/^(0\d(\s*[/|.·—–-]\s*|\s+)\p{L}|§\s?\d|section\s+\d+\b)/iu.test(s) && s.length < 60) ||
+    /^(i{1,3}|iv|vi{0,3}|ix|x)\.$/i.test(s));
   add(12, numbered.length ? "review" : "clear",
-    numbered.length ? "Sections labelled 01, 02... Number only a real sequence, like the steps of a routine." : "No 01/02 section labels.",
+    numbered.length ? "Sections labelled 01, 02 or i., ii.... Number only a real sequence, like the steps of a routine." : "No 01/02 or i./ii. section labels.",
     numbered);
 
   // 13. Eyebrows, and 18. ALL CAPS subtitles
@@ -448,10 +451,12 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
 
   // 20. Periods in titles
   const periodTitles = p.headings.filter((h) => /[^.]\.$/.test(h) && !approved.has(h.toLowerCase()));
-  const fragments = periodTitles.filter((h) => wordCount(h) <= b.title_fragment_words);
+  // the video's example is the staccato pair: "Plans first. Acts second." / "Any model. Even offline."
+  const staccato = (h: string) => (h.match(/[^.]\.(\s|$)/g) ?? []).length >= 2;
+  const fragments = periodTitles.filter((h) => wordCount(h) <= b.title_fragment_words || staccato(h));
   add(20, fragments.length ? "fail" : periodTitles.length ? "review" : "clear",
     fragments.length
-      ? `Short title(s) ending in a period. Headers and product names take no punctuation; only full-sentence headlines do.`
+      ? `Short or two-fragment title(s) ending in a period ("Plans first. Acts second."). Headers and product names take no punctuation; only a single full-sentence headline does.`
       : periodTitles.length ? "Title(s) ending in a period. Keep only if the title is a full sentence." : "No title ends in a period outside the approved brand lines.",
     periodTitles);
 

@@ -10,7 +10,8 @@ tracking, a faded second sentence, a grid of bordered cards, a gradient banner. 
 in a second, and it says nobody chose anything. This skill catches it before the client does.
 
 It is built from the video Alexandra Tanner shared on 2026-11-19, Charles Liu's "20 AI Design Slop
-Indicators" ([source notes](reference/source-video.md)). The video's own method has three moves, and
+Indicators" ([source notes](reference/source-video.md), with the example design the video shows for
+each item). The video's own method has three moves, and
 this skill keeps all three:
 
 1. **Show it a reference.** For a client that is their brand guide and the creative team's templates,
@@ -76,26 +77,26 @@ script checks; the rest is yours to judge.
 
 | # | Indicator (video) | Naturium ruling | Lint |
 |---|---|---|---|
-| 1 | Tags & pills | A pill must carry a state the reader acts on: a verdict (SCALE, CUT), a data basis (L30D), or a label the creative team's template places. No decorative "New", "AI-powered" or category tags on every card. | fully rounded rules and pill/tag/chip/badge classes over budget: review |
-| 2 | Excessive italics | Naturium has two italic devices and only two: *one* / *where* / *day* in the brand line, and ingredient callouts (*0.5% Salicylic Acid*). The serif headline with one italic word for flair ("A better kind of *everyday*") is the video's example of slop. | italics outside the config's words and patterns: review |
-| 3 | Instrument Serif | Never. Headlines and product names are Canela (web fallback Playfair Display). No other display serif. | Instrument Serif: fail; a face the config does not name: review |
+| 1 | Tags & pills | A pill must carry a state the reader acts on: a verdict (SCALE, CUT), a data basis (L30D), or a label the creative team's template places. No decorative "New", "AI-powered" or category tags on every card. The video's example: a row of outlined mono caps tags under every service description. | fully rounded rules and pill/tag/chip/badge classes over budget: review |
+| 2 | Excessive italics | Naturium has two italic devices and only two: *one* / *where* / *day* in the brand line, and ingredient callouts (*0.5% Salicylic Acid*). The serif headline with one italic word for flair ("Small studio. *Wide-open* thinking.") is the video's example of slop. | italics outside the config's words and patterns: review |
+| 3 | Instrument Serif | Never. Headlines and product names are Canela (web fallback Playfair Display). No other display serif. The video's example pairs it with an italic coloured product name and a "New" pill, all three tells at once. | Instrument Serif: fail; a face the config does not name: review |
 | 4 | Negative kerning | Never. The guide tracks headers at 5pt or 0%, body at 4%, caps at 10%: zero or wider. | any negative letter-spacing: fail |
-| 5 | Over-the-top detailed UI | No fake dashboards, status dots, timestamps, version strings or micro-labels. A chart only when it carries a number from the data. | fake telemetry: review; otherwise judge |
+| 5 | Over-the-top detailed UI | No fake dashboards, status dots, timestamps, version strings or micro-labels. The video's example is a dashboard with a micro-stat under every KPI and a "Synced" badge on every row. A chart only when it carries a number from the data. | fake telemetry: review; otherwise judge |
 | 6 | Overusing dividers | Separate with space; the guide asks for generous clear space. Tables keep their row rules; nothing else stacks hairlines. | rules over budget: review |
 | 7 | Color shades & opacities | Text is black or white, full strength. Coral, yellow and the world colours are fills, never text. No faded second sentence, no rgba greys, only palette hexes. | translucency over budget, any off-palette hex: review |
 | 8 | Containers with borders | Content sits on a fill (coral, bone, yellow) or on white space. A box needs a reason. House report tables and tiles keep their kit borders. | border rules over budget: review; otherwise judge |
-| 9 | Overly detailed diagrams | One idea a sentence cannot carry, or use a product photo. No many-node flow charts. | judge |
+| 9 | Overly detailed diagrams | One idea a sentence cannot carry, or use a product photo. No many-node flow charts: the video's example is nested boxes, numbered nodes and dashed connectors. | judge |
 | 10 | Verbose, redundant text | The voice is "facts, not fluff": simple, accurate, one idea per block. Cut anything that restates the headline. No single-word lines. | paragraphs over the word budget: review; otherwise judge |
 | 11 | Code breadcrumbs | Never: no `// labels`, paths, prompts or `<code>` styling in a beauty brand asset. | breadcrumb: fail; a code element: review |
-| 12 | Section numbering | Number only a real sequence, like the steps of a routine. No 01 / 02 / 03 on sections. | 01-style labels: review |
-| 13 | Eyebrows | Allowed by the guide (Averta Bold caps at 10%, or small Calling Code), so at most one per page or slide, and only when it adds a fact the heading does not, such as the franchise (MULTI-PEPTIDE). | uppercase rules over budget: review |
+| 12 | Section numbering | Number only a real sequence, like the steps of a routine. No 01 / 02 / 03 or "02 · PLAN" on sections, and no italic roman numerals (i. ii. iii.) over columns, which is the video's example. | 01-style and roman-numeral labels: review |
+| 13 | Eyebrows | Allowed by the guide (Averta Bold caps at 10%, or small Calling Code), so at most one per page or slide, and only when it adds a fact the heading does not, such as the franchise (MULTI-PEPTIDE). Never the video's version: a mono caps label with a leading dash that names the company above every headline. | uppercase rules over budget: review |
 | 14 | Dithering | Never. Imagery is real product and creator photography (BRAND.md, Photo & video). | fail |
 | 15 | ASCII images | Never. | fail |
 | 16 | Squircles | No rounded-square icon tiles. The letter-in-circle ingredient badge is the brand's own pack mark; use it only next to the product it belongs to. | soft corners over budget: review; otherwise judge |
-| 17 | Excessive mono fonts | Calling Code only, and only small: CTAs, eyebrows, infographic labels. Never body, numbers or headings. | mono rules over budget: review |
+| 17 | Excessive mono fonts | Calling Code only, and only small: CTAs, eyebrows, infographic labels. Never body, numbers or headings, and never one mono word inside a headline (the video's example: "lives in your `terminal`" with a cursor block). | mono rules over budget: review |
 | 18 | ALL CAPS subtitles | Subtitles and deks are sentence case. Caps belong to eyebrows of four words or fewer. Canela is never set in caps. | 5+ words typed in caps: review |
 | 19 | Gradient backgrounds | Never a CSS gradient. Flat brand fills; gradation belongs in the photography's lighting. | fail (the config can allow, Naturium's does not) |
-| 20 | Periods in titles | Headers and product names take no punctuation. Only a full-sentence headline ends in a period. The approved lines keep their own ("Every one. Every where. Every day."). | short title with a period: fail; longer: review |
+| 20 | Periods in titles | Headers and product names take no punctuation. Only a single full-sentence headline ends in a period. The video's example is the staccato pair ("Plans first. Acts second.", "Any model. Even offline."): never write a title as two clipped fragments. The approved lines keep their own ("Every one. Every where. Every day."). | short or two-fragment title with a period: fail; a longer single sentence: review |
 | + | House copy rules | No em-dashes. No "X, not Y" headlines (`CLAUDE.md`). | fail |
 
 ### Before and after, in Naturium's terms
