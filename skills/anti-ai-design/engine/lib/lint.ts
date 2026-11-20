@@ -51,6 +51,13 @@ export const DEFAULT_BUDGETS: Budgets = {
 };
 
 export function withDefaults(raw: Partial<Config> & { budgets?: Partial<Budgets> }): Config {
+  for (const pat of raw.italic_patterns ?? []) {
+    try {
+      new RegExp(pat, "i");
+    } catch (e) {
+      throw new Error(`italic_patterns: "${pat}" is not a valid regular expression (${(e as Error).message})`);
+    }
+  }
   return {
     brand: raw.brand ?? "(no brand config)",
     fonts: raw.fonts ?? [],
@@ -123,6 +130,7 @@ export interface Parsed {
   segments: string[];
   headings: string[];
   italics: string[];
+  unmappedItalicRules: number;
   paragraphs: string[];
   classes: string[];
   hrCount: number;
@@ -156,6 +164,8 @@ export function parse(html: string): Parsed {
   const css = [...styleBlocks, ...inline.map((s) => `x{${s}}`)]
     .join("\n")
     .replace(/url\(\s*(["']?)data:[\s\S]*?\1\s*\)/gi, "url()")
+    // commented-out CSS is not live
+    .replace(/\/\*[\s\S]*?\*\//g, "")
     // an @font-face only declares a face; what counts is where the page uses it
     .replace(/@font-face\s*\{[^}]*\}/gi, "");
 
@@ -170,12 +180,30 @@ export function parse(html: string): Parsed {
 
   const grab = (re: RegExp) => [...body.matchAll(re)].map((m) => innerText(m[2] ?? "")).filter(Boolean);
 
+  // italics set in CSS: map class selectors to the text they style; a rule with no class is counted
+  const italicClasses: string[] = [];
+  let unmappedItalicRules = 0;
+  for (const m of css.matchAll(/([^{}]+)\{[^{}]*font-style\s*:\s*(italic|oblique)/gi)) {
+    const selector = (m[1] ?? "").trim();
+    if (selector === "x") continue; // an inline style, handled below
+    const names = [...selector.matchAll(/\.([\w-]+)/g)].map((c) => c[1] ?? "");
+    if (names.length) italicClasses.push(...names);
+    else unmappedItalicRules++;
+  }
+  const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const cssItalicText = [
+    ...italicClasses.flatMap((c) =>
+      grab(new RegExp(`<(\\w+)\\b[^>]*\\sclass\\s*=\\s*["'][^"']*\\b${escape(c)}\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/\\1>`, "gi"))),
+    ...grab(/<(\w+)\b[^>]*\sstyle\s*=\s*["'][^"']*font-style\s*:\s*(?:italic|oblique)[^"']*["'][^>]*>([\s\S]*?)<\/\1>/gi),
+  ];
+
   return {
     css,
     text: segments.join("\n"),
     segments,
     headings: grab(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi),
-    italics: grab(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi),
+    italics: [...grab(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi), ...cssItalicText],
+    unmappedItalicRules,
     paragraphs: grab(/<(p)\b[^>]*>([\s\S]*?)<\/\1>/gi),
     classes: [...body.matchAll(/\sclass\s*=\s*["']([^"']*)["']/gi)].flatMap((m) => (m[1] ?? "").split(/\s+/)),
     hrCount: (body.match(/<hr\b/gi) ?? []).length,
@@ -189,8 +217,14 @@ function declarations(css: string, prop: string): string[] {
   return [...css.matchAll(re)].map((m) => (m[1] ?? "").trim());
 }
 
+/** The largest corner of a border-radius value ("0 0 999px 999px" reads 999). */
+function radiusPx(value: string): number | null {
+  const corners = value.split(/[\s/]+/).map(toPx).filter((n): n is number => n !== null);
+  return corners.length ? Math.max(...corners) : null;
+}
+
 function toPx(value: string): number | null {
-  const m = /(-?[\d.]+)\s*(px|rem|em|%|vh|vw)?/.exec(value);
+  const m = /^(-?[\d.]+)\s*(px|rem|em|%|vh|vw)?$/.exec(value.trim());
   if (!m) return null;
   const n = Number(m[1]);
   if (!Number.isFinite(n)) return null;
@@ -199,6 +233,26 @@ function toPx(value: string): number | null {
   if (unit === "%") return n >= 50 ? 9999 : null; // 50% is a circle or a full pill; smaller % is ambiguous
   if (unit === "vh" || unit === "vw") return 9999;
   return n;
+}
+
+/** An alpha or opacity value as a fraction: ".45", "45%". NaN when it is not a number. */
+function fraction(v: string): number {
+  const t = v.trim().replace(/\s*!important$/i, "");
+  return t.endsWith("%") ? Number.parseFloat(t) / 100 : Number(t);
+}
+
+/** Font family lists from font-family and from the font shorthand, var() fallbacks unwrapped. */
+function fontFamilyValues(css: string): string[] {
+  const unwrap = (v: string) => v.replace(/var\(\s*--[\w-]+\s*,?\s*([^)]*)\)/g, "$1");
+  const shorthand = declarations(css, "font")
+    .map((v) => /\d[\d.]*(?:px|rem|em|pt|%|vw|vh)(?:\s*\/\s*[\d.]+\w*)?\s+(.+)$/i.exec(v)?.[1])
+    .filter((v): v is string => Boolean(v));
+  return [...declarations(css, "font-family"), ...shorthand].map(unwrap);
+}
+
+/** The value side of every declaration, so a #bed selector is not read as a colour. */
+function declarationValues(css: string): string {
+  return [...css.matchAll(/:([^;{}]*)/g)].map((m) => m[1] ?? "").join(";");
 }
 
 function uniq<T>(xs: T[]): T[] {
@@ -235,9 +289,10 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
 
   // 1. Tags & pills: fully rounded shapes and pill/tag/chip/badge classes
   const radii = declarations(p.css, "border-radius");
-  const pillRadii = radii.filter((r) => (toPx(r) ?? 0) >= 100);
+  const pillRadii = radii.filter((r) => (radiusPx(r) ?? 0) >= 100);
   const pillClasses = p.classes.filter((c) => /^(pill|tag|chip|badge)s?$|[-_](pill|tag|chip|badge)s?$|^(pill|tag|chip|badge)[-_]/i.test(c));
-  const pills = pillRadii.length + pillClasses.length;
+  // one .pill rule styles many elements: count the elements, or the rules when no class names them
+  const pills = Math.max(pillRadii.length, pillClasses.length);
   add(1, pills > b.pills ? "review" : "clear",
     `${pillRadii.length} fully rounded rule(s), ${pillClasses.length} pill/tag/chip/badge element(s); budget ${b.pills}. Keep only pills that carry a state the reader acts on.`,
     pillClasses);
@@ -249,13 +304,13 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
     const lower = t.toLowerCase().replace(/[.,!?;:]+$/g, "");
     return !allowWords.includes(lower) && !allowPatterns.some((re) => re.test(t));
   });
-  const cssItalics = declarations(p.css, "font-style").filter((v) => /italic|oblique/i.test(v)).length;
-  add(2, offBrandItalics.length > b.italics ? "review" : "clear",
-    `${offBrandItalics.length} italic run(s) outside the brand's italic devices, ${cssItalics} CSS italic rule(s); budget ${b.italics}.`,
+  add(2, offBrandItalics.length > b.italics || p.unmappedItalicRules ? "review" : "clear",
+    `${offBrandItalics.length} italic run(s) outside the brand's italic devices; budget ${b.italics}.` +
+      (p.unmappedItalicRules ? ` ${p.unmappedItalicRules} italic CSS rule(s) on a selector with no class: check what they style.` : ""),
     offBrandItalics);
 
   // 3. Instrument Serif (and any face the brand never chose)
-  const families = declarations(p.css, "font-family").flatMap((v) => v.split(","));
+  const families = fontFamilyValues(p.css).flatMap((v) => v.split(","));
   const named = uniq(families.map(normFont).filter((f) => f && !f.startsWith("var(") && !GENERIC_FAMILIES.has(f)));
   const instrument = named.filter((f) => f.includes("instrument serif")).concat(/instrument\+serif/i.test(html) ? ["Instrument Serif (font link)"] : []);
   const chosen = new Set([...cfg.fonts, ...cfg.mono_fonts, ...house.fonts].map(normFont));
@@ -285,17 +340,24 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
     `${p.hrCount} <hr>, ${ruleBorders.length} top/bottom rule(s); budget ${b.dividers}. Separate with space first.`);
 
   // 7. Color shades & opacities, and colours outside the palette
+  const values = declarationValues(p.css);
   const translucent = uniq([
-    ...[...p.css.matchAll(/(rgba|hsla)\(([^)]*)\)/gi)]
-      .filter((m) => { const a = Number((m[2] ?? "").split(/[,/]/).pop()); return Number.isFinite(a) && a < 1; })
+    ...[...p.css.matchAll(/(rgba?|hsla?)\(([^)]*)\)/gi)]
+      .filter((m) => {
+        const args = m[2] ?? "";
+        const parts = args.split(",");
+        const alpha = args.includes("/") ? args.split("/").pop() : parts.length === 4 ? parts[3] : undefined;
+        if (alpha === undefined) return false;
+        const a = fraction(alpha);
+        return Number.isFinite(a) && a < 1;
+      })
       .map((m) => m[0]),
-    ...[...p.css.matchAll(/(rgb|hsl)\([^)]*\/\s*([\d.]+%?)\s*\)/gi)].filter((m) => !/^(1|100%)$/.test(m[2] ?? "")).map((m) => m[0]),
-    ...declarations(p.css, "opacity").filter((v) => Number(v) < 1).map((v) => `opacity:${v}`),
-    ...[...p.css.matchAll(/#[0-9a-f]{8}\b/gi)].map((m) => m[0]),
+    ...declarations(p.css, "opacity").filter((v) => fraction(v) < 1).map((v) => `opacity:${v}`),
+    ...[...values.matchAll(/#[0-9a-f]{8}\b/gi)].map((m) => m[0]),
     ...[...p.css.matchAll(/color-mix\([^)]*\)/gi)].map((m) => m[0]),
   ]);
   const palette = new Set([...cfg.palette, ...house.hexes, "#FFFFFF", "#000000"].map(normHex));
-  const hexes = uniq([...p.css.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((m) => normHex(m[0])));
+  const hexes = uniq([...values.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((m) => normHex(m[0])));
   const offPalette = cfg.palette.length ? hexes.filter((h) => !palette.has(h)) : [];
   const status7: Status = translucent.length > b.translucent || offPalette.length ? "review" : "clear";
   add(7, status7,
@@ -324,7 +386,8 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
   // 11. Code breadcrumbs
   const crumbs = p.segments.filter((s) =>
     /(^|\s)\/\/\s*[a-z]/i.test(s.replace(/https?:\/\/\S+/g, "")) ||
-    /^[~$>]\s|^\$ \w|\b[\w-]+\/[\w-]+\.(ts|tsx|js|json|py|md)\b|^<\/?\w+>$/.test(s));
+    // a shell prompt is "$ npm i ...", not a price ("$ 20 off")
+    /^\$ [a-z][\w-]* (-{1,2}\w|[./~@]\S*|[a-z])|\b[\w-]+\/[\w-]+\.(ts|tsx|js|json|py|md)\b|^<\/?\w+>$/.test(s));
   // a breadcrumb is a decoration and fails; a <code> element may be a real path in an internal report
   add(11, crumbs.length ? "fail" : p.codeCount ? "review" : "clear",
     crumbs.length || p.codeCount
@@ -365,7 +428,7 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
     [...asciiArt, ...asciiClasses]);
 
   // 16. Squircles: soft-cornered tiles and icon squares
-  const rounded = radii.filter((r) => { const px = toPx(r); return px !== null && px >= 12 && px < 100; });
+  const rounded = radii.filter((r) => { const px = radiusPx(r); return px !== null && px >= 12 && px < 100; });
   add(16, rounded.length > b.rounded ? "review" : "judgment",
     rounded.length > b.rounded
       ? `${rounded.length} soft-cornered rule(s) (12px+); budget ${b.rounded}. No icon tiles.`
@@ -373,7 +436,7 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
     rounded);
 
   // 17. Excessive mono fonts
-  const monoRules = declarations(p.css, "font-family").filter((v) =>
+  const monoRules = fontFamilyValues(p.css).filter((v) =>
     MONO_HINT.test(v) || cfg.mono_fonts.some((m) => v.toLowerCase().includes(m.toLowerCase())));
   add(17, monoRules.length > b.mono ? "review" : "clear",
     `${monoRules.length} mono font rule(s); budget ${b.mono}. Mono is for small CTAs and eyebrows only.`);
@@ -394,7 +457,9 @@ export function lint(html: string, cfg: Config, house: HouseCanon = { hexes: [],
 
   // 21. Em-dashes, and 22. "X, not Y" headlines (house copy rules)
   // a spaced en-dash between numbers or dates is a range ("Aug 21 – Sep 19"); anywhere else it is a dash
-  const dashes = p.segments.filter((s) => /—|\s–\s/.test(s.replace(/(\d)\s–\s(?=[\dA-Z])/g, "$1-")));
+  const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\b";
+  const range = new RegExp(`(\\d)\\s–\\s(?=\\d|${MONTH})`, "g");
+  const dashes = p.segments.filter((s) => /—|\s–\s/.test(s.replace(range, "$1-")));
   add(21, dashes.length ? "fail" : "clear",
     dashes.length ? "Em-dashes or spaced en-dashes in copy. Use a comma, colon or full stop." : "No em-dashes.", dashes);
   const xNotY = p.headings.filter((h) => /,\s*not\s+\w|\bnot\s+[\w\s]+,\s*but\b/i.test(h));

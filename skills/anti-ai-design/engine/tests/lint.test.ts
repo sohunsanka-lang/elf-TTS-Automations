@@ -106,3 +106,61 @@ describe("calibrated against the house goldens", () => {
     expect(one("<span>// how it works</span>", 11)).toBe("fail");
   });
 });
+
+describe("review fixes (PR #13)", () => {
+  const nat = (html: string, n: number) => status(lint(html, naturium), n);
+  const bare = (html: string, n: number) => status(lint(html, withDefaults({})), n);
+
+  test("commented-out CSS is not linted", () => {
+    expect(bare("<style>/* old: letter-spacing:-0.02em; font-family:'Instrument Serif' */ h1{color:#000}</style>", 4)).toBe("clear");
+    expect(bare("<style>/* background:linear-gradient(#fff,#000) */</style>", 19)).toBe("clear");
+  });
+
+  test("the font shorthand is read for faces and mono", () => {
+    expect(nat("<style>h1{font:400 48px 'Instrument Serif',serif}</style>", 3)).toBe("fail");
+    expect(nat("<style>h1{font:400 48px/1.2 Canela,serif}</style>", 3)).toBe("clear");
+  });
+
+  test("a var() fallback is a face, not a stray paren", () => {
+    expect(nat("<style>h1{font-family:var(--h, Georgia)}</style>", 3)).toBe("clear");
+  });
+
+  test("a spaced en-dash after a year before a word is a dash", () => {
+    expect(bare("<p>Launch in 2026 – Every day matters</p>", 21)).toBe("fail");
+    expect(bare("<p>Nov 9 – Nov 15</p>", 21)).toBe("clear");
+  });
+
+  test("prices and approximations are not shell prompts", () => {
+    expect(bare("<p>$ 20 off today</p>", 11)).toBe("clear");
+    expect(bare("<p>~ 3 drops per use</p>", 11)).toBe("clear");
+    expect(bare("<p>$ npm i @halftone/sdk</p>", 11)).toBe("fail");
+  });
+
+  test("multi-value radii are read by their largest corner", () => {
+    const pills = Array.from({ length: 5 }, (_, i) => `.p${i}{border-radius:0 0 999px 999px}`).join("");
+    expect(bare(`<style>${pills}</style>`, 1)).toBe("review");
+  });
+
+  test("modern alpha syntax and percent opacity count as translucent", () => {
+    const css = ".a{color:rgba(0 0 0 / 45%)}.b{color:hsl(0 0% 0% / .4)}.c{opacity:45%}.d{opacity:.5 !important}";
+    expect(bare(`<style>${css}</style>`, 7)).toBe("review");
+  });
+
+  test("one pill rule styling the budget's worth of pills is not over budget", () => {
+    expect(nat(`<style>.pill{border-radius:999px}</style>${'<span class="pill">x</span>'.repeat(4)}`, 1)).toBe("clear");
+  });
+
+  test("an id selector spelled like a hex is not a colour", () => {
+    expect(nat("<style>#bed{color:#000}#cafe{color:#FD8F7D}</style>", 7)).toBe("clear");
+  });
+
+  test("italics set by class are checked against the brand's devices", () => {
+    expect(nat("<style>.x{font-style:italic}</style><p class=\"x\">A better kind of everyday</p>", 2)).toBe("review");
+    expect(nat("<style>.x{font-style:italic}</style><span class=\"x\">0.5% Salicylic Acid</span>", 2)).toBe("clear");
+    expect(nat("<style>@media screen{h1 span{font-style:italic}}</style>", 2)).toBe("review");
+  });
+
+  test("an invalid italic pattern is a config error, not a crash inside lint", () => {
+    expect(() => withDefaults({ italic_patterns: ["("] })).toThrow(/italic_patterns/);
+  });
+});
