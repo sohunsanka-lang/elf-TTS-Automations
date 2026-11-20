@@ -1,7 +1,7 @@
 {
   "source": "clankers-report-kit",
-  "commit": "87edcb5",
-  "synced": "2026-11-19",
+  "commit": "6828a3e",
+  "synced": "2026-11-20",
   "files": {
     "kit/report-chassis/components.ts": "dc21c7e1120c8ff3",
     "kit/report-chassis/index.ts": "535714bb46ab6cb2",
