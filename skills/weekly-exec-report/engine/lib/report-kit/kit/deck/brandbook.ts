@@ -25,8 +25,15 @@ ${S}{border:0;background:var(--card);color:var(--slate);padding:46px 64px 0;font
 ${S} .sl-head{align-items:flex-start;margin-bottom:26px}
 ${S} .sl-eyebrow{display:inline-block;background:var(--clay);color:var(--card);padding:5px 12px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.12em}
 ${S} h2.sl-title{margin:14px 0 0;font-family:var(--font-body);font-size:50px;line-height:.98;font-weight:900;letter-spacing:-.035em;text-transform:uppercase;color:var(--clay);max-width:840px}
+${S} h2.sl-title.long{font-size:42px;line-height:1}
+${S} h2.sl-title.xlong{font-size:36px;line-height:1.02}
+${S} .sl-head:has(h2.sl-title.long){margin-bottom:18px}
 ${S} .sl-sub{font-size:13px;line-height:1.45;color:var(--clay-deep);font-weight:700;max-width:300px;padding-top:6px}
 ${S} .sl-body{gap:16px}
+/* a slide with columns above more content is the crowded case: tighter gaps and section labels */
+${S} .sl-body:has(> .sl-cols){gap:10px}
+${S} .sl-head:has(+ .sl-body > .sl-cols){margin-bottom:16px}
+${S} .sl-body:has(> .sl-cols) .sl-h3{margin-bottom:8px}
 ${S} .sl-foot{border-top:0;height:44px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--clay)}
 ${S} .sl-foot .mark img{height:18px}
 

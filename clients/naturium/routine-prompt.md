@@ -99,6 +99,16 @@ Then run the COMPUTE engine command again with `--render-only`. Read
 clients/naturium/deliverables/weekly-exec-report-<END>/messages.md for the numbers and the open
 [[AGENT: ...]] slots, and WORKDIR/tiers.json and competitor-brands.json.
 
+VIDEO ANALYSIS (Cruva's own read of each video on the creator cards: hook, overview, selling points, tone)
+1. `bun skills/weekly-exec-report/engine/video-analysis.ts calls --dir WORKDIR --shop 6adba19eb9636dd660d577b0`.
+   Each line it prints is one search_videos call on the Cruva connector, with its exact arguments, and the
+   file to save to.
+2. For each line: make that call. It returns a CSV link: at once run curl -sf -o WORKDIR/<that file> '<link>'
+   (links expire in an hour). If a call fails twice, skip it: that card says no analysis is available.
+3. `bun skills/weekly-exec-report/engine/video-analysis.ts merge --dir WORKDIR`. It writes
+   WORKDIR/video-analysis.json and names any video Cruva has not analysed yet. Never write or edit
+   video-analysis.json yourself, and never describe a video in your own words on the cards.
+
 INSIGHTS
 Read skills/weekly-exec-report/SKILL.md "Step 5" and write WORKDIR/insights.json with every key it
 lists: hookClusters, takeaways, workingAds, workingAffiliates, spotlights, productTakeaway, glance,

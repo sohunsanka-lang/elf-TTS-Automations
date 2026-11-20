@@ -37,6 +37,27 @@ import { resolveBuckets, type Buckets, type Group, type MediaLedger, type Pick, 
 export type { VideoRef } from "./lib/media/buckets.ts";
 
 const ROOT = resolve(import.meta.dir, "../../..");
+
+/** Cruva's tone / integration / face fields as short card tags, in that order. */
+export function analysisTags(tone: string | null, integration: string | null, face: boolean | null): string[] {
+  const t: string[] = [];
+  if (tone) t.push(tone.replace(/_/g, " ").toLowerCase());
+  if (integration) t.push(integration.replace(/_/g, " ").toLowerCase());
+  if (face != null) t.push(face ? "face on camera" : "faceless");
+  return t;
+}
+
+/** One Cruva search_videos row (MCP) as the card's analysis: top hook, overview, top 2 selling points, tags. Null when Cruva has not analysed it. */
+export function analysisFromRow(r: Record<string, any>): { hook?: string; overview?: string; points?: string[]; tags?: string[] } | null {
+  if (!r || !r.analysis_time) return null;
+  const arr = (x: unknown): any[] => (Array.isArray(x) ? x : typeof x === "string" && x.trim().startsWith("[") ? (() => { try { return JSON.parse(x); } catch { return []; } })() : []);
+  const hook = arr(r.hooks).filter((h) => h?.hook).sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0))[0]?.hook;
+  const points = arr(r.top_selling_points).filter((p) => p?.selling_point).sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0)).slice(0, 2).map((p) => String(p.selling_point));
+  const face = r.face_visible === true || r.face_visible === "true" ? true : r.face_visible === false || r.face_visible === "false" ? false : null;
+  const tags = analysisTags(r.tone ? String(r.tone) : null, r.product_integration_type ? String(r.product_integration_type) : null, face);
+  const out = { ...(hook ? { hook: String(hook) } : {}), ...(r.content_overview ? { overview: String(r.content_overview) } : {}), ...(points.length ? { points } : {}), ...(tags.length ? { tags } : {}) };
+  return Object.keys(out).length ? out : null;
+}
 const MAX_CHARS = 3500;
 
 // ─── windows ──────────────────────────────────────────────────────────────── //
@@ -412,7 +433,9 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
   // the media step (media.ts + the Cruva download tool), then applyMedia() picks the top available. ─── //
   const ref = (v: HistVideo): VideoRef => {
     const c = toCreative(v);
-    return { id: v.id, handle: v.handle, url: canonicalUrl(v.url), gmv: v.gmv, views: v.views, posted: v.posted, product: c.product, hook: c.hook, overview: c.overview, points: (v.an?.sellingPoints ?? []).slice().sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.point) };
+    // the hook falls back to the video's own analysis when the separate hooks pull has none for it
+    const anHook = (v.an?.hooks ?? []).slice().sort((a, b) => b.score - a.score)[0]?.hook ?? null;
+    return { id: v.id, handle: v.handle, url: canonicalUrl(v.url), gmv: v.gmv, views: v.views, posted: v.posted, product: c.product, hook: c.hook ?? anHook, overview: c.overview, points: (v.an?.sellingPoints ?? []).slice().sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.point), tags: analysisTags(v.an?.tone ?? null, v.an?.integration ?? null, v.an?.faceVisible ?? null) };
   };
   const CANDIDATES = 8;
   const earningL30 = l30.filter((v) => v.gmv > 0).sort((a, b) => b.gmv - a.gmv);

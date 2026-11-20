@@ -28,8 +28,12 @@ ${S}{border:0;background:#FFFFFF;color:var(--pl-accent);padding:38px 60px 0;font
 ${S} .sl-head{align-items:flex-end;margin-bottom:16px}
 ${S} .sl-eyebrow{font-family:var(--font-body);font-size:11px;${LABEL};color:var(--pl-accent)}
 ${S} h2.sl-title{margin:8px 0 0;font-family:var(--font-heading);font-size:36px;line-height:1.04;font-weight:800;letter-spacing:-.02em;text-transform:uppercase;color:var(--pl-accent);max-width:880px}
+${S} h2.sl-title.long{font-size:31px}
 ${S} .sl-sub{font-size:13px;line-height:1.5;font-weight:500;color:var(--pl-accent);max-width:320px}
 ${S} .sl-body{gap:14px}
+/* a slide with columns above more content is the crowded case: tighter gaps and section labels */
+${S} .sl-body:has(> .sl-cols){gap:10px}
+${S} .sl-body:has(> .sl-cols) .sl-h3{margin-bottom:8px}
 ${S} .sl-foot{border-top:1.5px dashed var(--pl-light);height:40px;font-size:10px;${LABEL};letter-spacing:.2em;color:var(--pl-accent)}
 ${S} .sl-foot b{color:var(--pl-accent)}
 ${S} .sl-foot .src{color:${SOFT}}

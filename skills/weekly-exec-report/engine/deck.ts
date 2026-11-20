@@ -25,6 +25,7 @@ import { dayLabel } from "./lib/report-kit/kit/deck/slides.ts";
 import { productImageUri } from "./lib/media/product-images.ts";
 import { cohortCell, cohortRead, retentionTitle, int, md, monthName, pct, retentionRead, shownCohorts, shortName, signed, span, usd, winningTraits, type Insights, type Trending } from "./format.ts";
 import type { Facts, VideoRef } from "./weekly-exec-report.ts";
+import { analysisFromRow } from "./weekly-exec-report.ts";
 import type { PatternBlock } from "./lib/cruva/patterns.ts";
 import type { TiersFile } from "./tiers.ts";
 import { checkNumbers, checksMarkdown } from "./check-numbers.ts";
@@ -72,6 +73,8 @@ export interface DeckInputs {
   insights: Insights | null;
   /** Inline frame (data URI) for a video id: 0 = opening frame, 1 = mid-video frame. Undefined when none was cut. */
   coverOf?: (id: string | undefined, which?: 0 | 1) => string | undefined;
+  /** Cruva's analysis per video id, from video-analysis.json (the routine's MCP search_videos pull). Wins over the engine's copy. */
+  analysisOf?: (id: string) => { hook?: string; overview?: string; points?: string[]; tags?: string[] } | null;
   /** Inline product photo (data URI) for a product id. Undefined when none is saved. */
   productImageOf?: (id: string) => string | undefined;
   /** Peer rows for the category slides; null = no category section. */
@@ -195,7 +198,17 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
   };
 
   // ─── video-led sections (absent in facts written before 2026-11-09) ─── //
-  const card = (v: VideoRef, stats: { value: string; label: string }[], extra: { title?: string; caption?: string; second?: boolean } = {}) => ({
+  // Cruva's own read of the video: the MCP pull when there is one, else what the engine pulled over REST. Verbatim, clipped to the kit's caps.
+  const analysisFor = (v: VideoRef) => {
+    const m = inp.analysisOf?.(v.id) ?? null;
+    const hook = m?.hook ?? v.hook ?? undefined, overview = m?.overview ?? v.overview ?? undefined;
+    const points = (m?.points?.length ? m.points : v.points).slice(0, 2), tags = (m?.tags?.length ? m.tags : v.tags ?? []).slice(0, 3);
+    return hook || overview || points.length || tags.length
+      ? { ...(hook ? { hook: clip(hook, 100) } : {}), ...(overview ? { overview: clip(overview, 150) } : {}), ...(points.length ? { points: points.map((x) => clip(x, 70)) } : {}), ...(tags.length ? { tags: tags.map((x) => clip(x, 22)) } : {}) }
+      : undefined;
+  };
+  const card = (v: VideoRef, stats: { value: string; label: string }[], extra: { title?: string; caption?: string; second?: boolean; analysis?: boolean } = {}) => ({
+    ...(extra.analysis ? { analysis: analysisFor(v) ?? {} } : {}),
     ...(extra.title ? { title: clip(extra.title, 48) } : {}),
     handle: clip(at(v.handle), 30),
     url: v.url,
@@ -218,13 +231,13 @@ export function toDeckData(inp: DeckInputs, slots: string[] = []): WeeklyExecDat
     };
   });
   const creatorCards = (f.creatorCards ?? []).filter((c) => c.best).map((c) =>
-    card(c.best!, [{ value: moneyShort(c.gmv), label: "GMV to date" }, { value: String(c.videos), label: `videos, ${c.earning} earning` }], { caption: c.best!.hook ? `Best video: "${c.best!.hook}"` : undefined }),
+    card(c.best!, [{ value: moneyShort(c.gmv), label: "GMV to date" }, { value: String(c.videos), label: `videos, ${c.earning} earning` }], { analysis: true }),
   );
   const products = (f.productsW ?? []).filter((x) => x.best).map((x) =>
     card(x.best!, [
       { value: moneyShort(x.gmv), label: x.gmvP ? `GMV, ${signed(((x.gmv - x.gmvP) / x.gmvP) * 100)} vs prior` : "GMV this week" },
       ...(x.affiliateShare != null ? [{ value: pct(x.affiliateShare), label: "from affiliates" }] : []),
-    ], { title: x.name, caption: x.best!.hook ? `Best video: "${x.best!.hook}"` : undefined }),
+    ], { title: x.name, analysis: true }),
   );
   const levels = f.levels?.length
     ? { note: "Creators who posted in the last 30 days, ranked by GMV from those posts.", rows: f.levels.map((r) => ({ level: r.level, creators: r.creators, gmvShare: r.gmvShare, gmv: r.gmv, medianVideos: r.medianVideos, activeThisWeek: pct(r.postedInW) })) }
@@ -587,7 +600,11 @@ if (import.meta.main) {
   if (facts.productBoard?.length && noPhoto.length) console.log(`product board: no saved photo for ${noPhoto.join(", ")}${imgDir ? "" : " (config product_images is not set)"}. Run product-images.ts to fetch them; the slide says "Photo unavailable" meanwhile.`);
   const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: rc.timezone ?? "UTC" });
   const compFile = read<CompetitorBrands & { _pulled?: string }>("competitor-brands.json");
-  const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json"), coverOf, productImageOf, competitors: compFile, competitorsPulled: compFile?._pulled ? dayLabel(compFile._pulled) : undefined, tiers: read<TiersFile>("tiers.json"), pulled: facts.generatedAt ? day(facts.generatedAt) : undefined }, slots);
+  // video-analysis.json: Cruva search_videos rows (MCP) for the videos on the slides, written by the routine
+  const vaRows = read<Array<Record<string, any>> | { rows: Array<Record<string, any>> }>("video-analysis.json");
+  const vaById = new Map((Array.isArray(vaRows) ? vaRows : vaRows?.rows ?? []).map((r) => [String(r.video_id), analysisFromRow(r)] as const));
+  const analysisOf = (id: string) => vaById.get(id) ?? null;
+  const data = toDeckData({ config: rc, facts, trending: read<Trending>("trending.json"), insights: read<Insights>("insights.json"), coverOf, analysisOf, productImageOf, competitors: compFile, competitorsPulled: compFile?._pulled ? dayLabel(compFile._pulled) : undefined, tiers: read<TiersFile>("tiers.json"), pulled: facts.generatedAt ? day(facts.generatedAt) : undefined }, slots);
   const dataUri = logoFromConfig(rc);
   const cover = coverFromConfig(rc);
   if (cover) data.coverPhoto = cover;

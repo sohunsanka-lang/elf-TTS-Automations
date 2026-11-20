@@ -71,8 +71,8 @@ export function banner(body: string, tone: "" | "warn" | "alert" | "quiet" = "")
  * The scrolling wrapper every table sits in. A table wider than the page
  * scrolls sideways inside its card instead of squeezing its columns.
  */
-export function tableWrap(tableHtml: string, opts: { fit?: boolean } = {}): string {
-  return `<div class="table-wrap"${opts.fit ? ` data-fit="1"` : ""}>${tableHtml}</div>`;
+export function tableWrap(tableHtml: string, opts: { fit?: boolean; dense?: boolean } = {}): string {
+  return `<div class="table-wrap${opts.dense ? " dense" : ""}"${opts.fit ? ` data-fit="1"` : ""}>${tableHtml}</div>`;
 }
 
 /** The footer: client mark or name, the document name, and the data-basis line. */
