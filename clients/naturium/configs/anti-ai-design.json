@@ -1,0 +1,34 @@
+{
+  "_comment": "Naturium rulings for /anti-ai-design (skills/anti-ai-design/SKILL.md). Every value is from clients/naturium/brand/BRAND.md (Naturium Brand Guide 2026, read 2026-11-08) or configs/brand-tokens.json. The creative team's own template for an asset outranks this file: if it uses a face, colour or pill this file does not list, add it here with a _source note.",
+  "brand": "Naturium",
+  "fonts": ["Canela", "Canela Light", "Averta", "Playfair Display", "Space Grotesk", "Georgia", "Helvetica", "Arial"],
+  "mono_fonts": ["Calling Code"],
+  "_fonts_source": "BRAND.md Type: Canela (headers, product names, headlines), Averta (eyebrows, subheads, body), Calling Code (mono, small CTAs and eyebrows). Playfair Display and Space Grotesk are the web fallbacks named in brand-tokens.json.",
+  "palette": ["#FD8F7D", "#EBEAE8", "#FDF2A3", "#000000", "#FFFFFF", "#FFAD01", "#6DB1C6", "#2AA499", "#A7BCD6", "#A59C94", "#DFE43F", "#FF8674", "#FFC29D"],
+  "_palette_source": "BRAND.md Colour: core (Brand Coral, Bone, Glow Getter Yellow), text (black, white) and the eight brand-world colours. Coral, yellow and world colours are fills, never text on light ground.",
+  "italic_words": ["one", "where", "day", "every one", "every where", "every day"],
+  "italic_patterns": ["^\\d+(\\.\\d+)?% [A-Z]"],
+  "_italic_source": "BRAND.md: italic one / where / day is the signature device; ingredient callouts are Averta Semibold Italic in Title Case, e.g. 0.5% Salicylic Acid. No other italic.",
+  "approved_lines": [
+    "Every one. Every where. Every day.",
+    "Consistency is the Key to Skin You Love",
+    "Biocompatible, Clinically-Effective Skincare",
+    "Luxurious Formulas From Head to Toe"
+  ],
+  "_approved_source": "BRAND.md Voice and In use: the approved brand lines, which keep their own punctuation.",
+  "allow_gradients": false,
+  "budgets": {
+    "pills": 4,
+    "italics": 0,
+    "dividers": 6,
+    "translucent": 3,
+    "boxes": 8,
+    "rounded": 6,
+    "eyebrows": 4,
+    "mono": 3,
+    "caps_words": 5,
+    "paragraph_words": 60,
+    "title_fragment_words": 5
+  },
+  "_budgets_comment": "Starting budgets set 2026-11-20 by Clankers, not by the creative team [VERIFY with Alexandra]. A count over budget is a review, not a fail."
+}

@@ -1,0 +1,108 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { counts, lint, parse, toMarkdown, withDefaults, type Finding } from "../lib/lint.ts";
+
+const ROOT = join(import.meta.dir, "..", "..", "..", "..");
+const naturium = withDefaults(JSON.parse(readFileSync(join(ROOT, "clients/naturium/configs/anti-ai-design.json"), "utf8")));
+const fixture = (name: string) => readFileSync(join(import.meta.dir, "fixtures", name), "utf8");
+const status = (fs: Finding[], n: number) => fs.find((f) => f.n === n)?.status;
+
+describe("sloppy fixture (the video's examples)", () => {
+  const fs = lint(fixture("sloppy.html"), naturium);
+
+  test("every unambiguous tell fails", () => {
+    for (const n of [3, 4, 11, 14, 15, 19, 20, 21, 22]) expect(status(fs, n)).toBe("fail");
+  });
+
+  test("counted and pattern tells come back for review", () => {
+    for (const n of [2, 5, 7, 12, 18]) expect(status(fs, n)).toBe("review");
+  });
+
+  test("a period title is read with its inline italic joined", () => {
+    expect(fs.find((f) => f.n === 20)?.examples).toContain("A better kind of everyday.");
+  });
+
+  test("a hex inside an embedded font is not a colour decision", () => {
+    expect(fs.find((f) => f.n === 7)?.examples.join(" ")).not.toContain("#123456");
+  });
+});
+
+describe("clean fixture (Naturium's own devices)", () => {
+  const fs = lint(fixture("clean.html"), naturium);
+
+  test("nothing fails and nothing needs review", () => {
+    expect(counts(fs).fail).toBe(0);
+    expect(counts(fs).review).toBe(0);
+  });
+
+  test("one / where / day and ingredient callouts are allowed italics", () => {
+    expect(status(fs, 2)).toBe("clear");
+  });
+
+  test("an approved brand line keeps its periods", () => {
+    expect(status(fs, 20)).toBe("clear");
+  });
+});
+
+describe("rules in isolation", () => {
+  const cfg = withDefaults({});
+  const one = (html: string, n: number) => status(lint(html, cfg), n);
+
+  test("a long full-sentence headline with a period is a review, not a fail", () => {
+    expect(one("<h2>Skin love happens when science meets consistency every single day.</h2>", 20)).toBe("review");
+  });
+
+  test("a URL is not a code breadcrumb", () => {
+    expect(one("<p>See https://naturium.com for details</p>", 11)).toBe("clear");
+  });
+
+  test("number ranges with an en-dash are fine, a spaced dash is not", () => {
+    expect(one("<p>Use 2–3 drops</p>", 21)).toBe("clear");
+    expect(one("<p>Use it daily – morning and night</p>", 21)).toBe("fail");
+  });
+
+  test("pills over budget are a review", () => {
+    const html = `<style>.a{border-radius:9999px}</style>${'<span class="tag">x</span>'.repeat(6)}`;
+    expect(one(html, 1)).toBe("review");
+  });
+
+  test("gradients pass only when the config allows them", () => {
+    const html = "<style>.h{background:radial-gradient(#fff,#000)}</style>";
+    expect(one(html, 19)).toBe("fail");
+    expect(status(lint(html, withDefaults({ allow_gradients: true })), 19)).toBe("clear");
+  });
+
+  test("without a brand config, fonts other than Instrument Serif are not judged", () => {
+    expect(one("<style>body{font-family:Inter,sans-serif}</style>", 3)).toBe("clear");
+  });
+
+  test("parse keeps script and svg text out of the copy", () => {
+    const p = parse("<script>var a='// x'</script><svg><text>01 Step</text></svg><p>Hello</p>");
+    expect(p.text).toBe("Hello");
+  });
+
+  test("markdown escapes pipes in examples", () => {
+    const md = toMarkdown("x.html", cfg, lint("<h1>A | B.</h1>", cfg));
+    expect(md).toContain("A \\| B.");
+  });
+});
+
+describe("calibrated against the house goldens", () => {
+  const cfg = withDefaults({});
+  const one = (html: string, n: number) => status(lint(html, cfg), n);
+
+  test("a date range with a spaced en-dash is not a dash", () => {
+    expect(one("<p>Aug 21 – Sep 19, 2026</p>", 21)).toBe("clear");
+  });
+
+  test("dates and percentage ranges are not section numbers", () => {
+    expect(one("<p>06-27</p><p>85–98% chasing</p><p>10-order floor</p>", 12)).toBe("clear");
+    expect(one("<h2>01 Overview</h2>", 12)).toBe("review");
+  });
+
+  test("a code element alone is a review; a breadcrumb label fails", () => {
+    expect(one("<p>Read <code>/shop/stats</code></p>", 11)).toBe("review");
+    expect(one("<span>// how it works</span>", 11)).toBe("fail");
+  });
+});
