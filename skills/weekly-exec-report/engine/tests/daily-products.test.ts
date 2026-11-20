@@ -50,6 +50,10 @@ describe("stalled GMV Max feed", () => {
   test("enabled campaigns with zero spend at the end of the week read as a stall", () => {
     expect(adsStaleOf(dates, naturium, 21, 6)).toEqual({ lastSpendDay: "2026-11-02", zeroDays: 6, enabled: 6 });
   });
+  test("missing rows at the end count as zero: a feed can stall by dropping rows", () => {
+    const dropped = naturium.map((v, i) => (i >= 22 ? null : v));
+    expect(adsStaleOf(dates, dropped, 21, 6)).toEqual({ lastSpendDay: "2026-11-02", zeroDays: 6, enabled: 6 });
+  });
   test("no stall when campaigns are off, the gap is short, or spend never started", () => {
     expect(adsStaleOf(dates, naturium, 21, 0)).toBeNull();
     expect(adsStaleOf(dates, [...naturium.slice(0, 26), 0, 0].map((v, i) => (i < 26 ? v || 100 : v)), 21, 6)).toBeNull();

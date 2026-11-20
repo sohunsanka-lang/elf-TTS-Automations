@@ -108,6 +108,8 @@ export interface DailyFacts {
   adRevenue?: Array<number | null>;
   /** Set when enabled campaigns exist but spend is exactly 0 on the last days of W after earlier spend: the feed may have stopped, so no week-over-week ad claim is made. */
   adsStale?: AdsStale | null;
+  /** Set when the daily ad spend and the campaign total for W disagree by more than 2%: one Cruva feed lags. */
+  adSpendGap?: { daily: number; campaigns: number } | null;
 }
 export interface AdsStale {
   /** Last day in the 28-day window with spend. */
@@ -121,7 +123,7 @@ export interface AdsStale {
 /** Spend that stops dead while campaigns stay enabled reads like a stalled feed, not a pause. Needs 3+ trailing zero days in W. */
 export function adsStaleOf(dates: string[], spend: Array<number | null>, highlightFrom: number, enabled: number): AdsStale | null {
   let z = 0;
-  for (let i = spend.length - 1; i >= highlightFrom && spend[i] === 0; i--) z++;
+  for (let i = spend.length - 1; i >= highlightFrom && (spend[i] ?? 0) === 0; i--) z++; // a missing row counts as zero: a stalled feed can drop rows instead of reporting 0
   let last = -1;
   for (let i = spend.length - 1; i >= 0; i--) if ((spend[i] ?? 0) > 0) { last = i; break; }
   return enabled > 0 && z >= 3 && last >= 0 ? { lastSpendDay: dates[last]!, zeroDays: z, enabled } : null;
@@ -467,9 +469,14 @@ export async function gather(cfg: CruvaConfig, rc: ReportConfig, end: string, lo
     const sp = dRaw.series.ad_spend ?? [];
     log(`daily GMV Max revenue: ${sp.filter((v) => (v ?? 0) > 0).length} days with spend, one call each`);
     const byDay = await adTotalsByDay(cfg, dRaw.dates, (i) => !((sp[i] ?? 0) > 0));
-    daily.adRevenue = byDay.map((x, i) => (x ? x.revenue : sp[i] === 0 ? 0 : null));
     const wkSpend = byDay.slice(-7).reduce((a, x) => a + (x?.spend ?? 0), 0);
-    if (Math.abs(wkSpend - campW.totals.ad_spend) > Math.max(1, campW.totals.ad_spend * 0.02)) throw new Error(`daily GMV Max spend sums to ${wkSpend.toFixed(2)} in W but the campaign total is ${campW.totals.ad_spend.toFixed(2)}`);
+    // The two feeds can disagree when one lags (Nov 2-8: /shop/stats said $0, /ads/campaigns later $18.0K).
+    // That is a data gap, not a reason to stop an unattended run: the campaign totals still lead the paid
+    // slide, and the daily ad line is left off rather than drawn from partial days.
+    if (Math.abs(wkSpend - campW.totals.ad_spend) > Math.max(1, campW.totals.ad_spend * 0.02)) {
+      daily.adSpendGap = { daily: Math.round(wkSpend * 100) / 100, campaigns: Math.round(campW.totals.ad_spend * 100) / 100 };
+      log(`  WARNING: daily GMV Max spend sums to ${wkSpend.toFixed(2)} in W but the campaign total is ${campW.totals.ad_spend.toFixed(2)} (one feed is lagging). The daily ad line is left off; campaign totals stand.`);
+    } else daily.adRevenue = byDay.map((x, i) => (x ? x.revenue : sp[i] === 0 ? 0 : null));
     const enabled = campW.campaigns.filter((c) => c.operation_status === "ENABLE").length;
     daily.adsStale = adsStaleOf(dRaw.dates, sp, daily.highlightFrom, enabled);
     if (daily.adsStale) log(`  WARNING: no GMV Max spend reported after ${daily.adsStale.lastSpendDay} (${daily.adsStale.zeroDays} days at the end of W) with ${enabled} campaigns enabled. Ad week-over-week claims are suppressed; confirm in Seller Center.`);
