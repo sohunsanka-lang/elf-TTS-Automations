@@ -50,6 +50,15 @@ live shop), not assumptions — they're baked into the defensive parsing in the 
   active and new creators for a window WITHOUT walking the affiliate list, and their absence from
   the first list is why `creators` and `active_creators` being invalid was read as "no creator
   count exists" rather than "you guessed the wrong name".
+  **Probed on Naturium 2026-11-10:** `daily_active_affiliates` (creators posting each day; a 7-day
+  sum is NOT the week's distinct count: 328 summed vs 210), `ads_gmv` (Cruva's Organic/Ads split of
+  affiliate orders, a different basis from GMV Max revenue: never chart it beside spend) and
+  `ad_roi` are valid. With `include_charts: true` every key above returns `daily_counts`, and for
+  `total_units_sold`, `video_views`, `first_time_posters` and `samples_shipped` the last 7 days
+  summed to the W total exactly. `creator_id`, `affiliate_id`, `handle`, `creator_handle` and
+  `affiliate_handle` are ACCEPTED BUT IGNORED on `/shop/stats` (each returned the shop total), so
+  there is no per-creator daily series. `/ads/campaigns` honours a one-day `date_range` (Oct 20:
+  $3,089.90 spend, matching `ad_spend`'s daily value to the cent); `include_charts` there is ignored.
   Plausible-but-INVALID: `commission_paid` (use `commission`), `messages_sent` (use `dms_sent`),
   `creators_with_posts`, `creators`, `active_creators` (use `distinct_creators`), `lives`,
   `orders`, `ad_revenue`.

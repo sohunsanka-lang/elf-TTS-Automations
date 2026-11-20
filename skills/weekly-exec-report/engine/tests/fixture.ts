@@ -76,3 +76,17 @@ export const rc: ReportConfig = {
   timezone: "America/Los_Angeles",
   budget_sentinel: false,
 };
+
+/** The shared fixture with its week-over-week % made consistent with its raw W and P values (the shared one is synthetic). */
+export const consistentFacts = (): Facts => {
+  const f = facts();
+  for (const k of Object.keys(f.statsW) as Array<keyof typeof f.statsW>) {
+    const w = f.statsW[k].total_count, p = f.statsP[k].total_count;
+    f.statsW[k].percent_change = p ? ((w - p) / p) * 100 : null;
+  }
+  f.statsW.distinct_creators.total_count = f.retentionW.active;
+  f.statsP.distinct_creators.total_count = f.retentionP.active;
+  f.statsW.distinct_creators.percent_change = ((f.retentionW.active - f.retentionP.active) / f.retentionP.active) * 100;
+  f.weeks.push({ week: f.W, active: f.retentionW.active, new: f.retentionW.new, returning: f.retentionW.returning, affiliateGmv: 1 });
+  return f;
+};

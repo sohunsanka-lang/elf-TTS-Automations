@@ -41,6 +41,10 @@ from `clients/<client>/configs/weekly-exec-report.json`, and record the trigger 
   (`cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`) and the npm
   registry, since `bunx playwright install chromium` fetches the package first. A blocked host answers
   403 "request blocked: no rule or allowlist entry allows host"; add the host named in the error.
+- A new top product's photo (PRODUCT PHOTOS) needs `shop.tiktok.com` and `*.ttcdn-us.com`; without them the board shows "Photo unavailable".
+- The media step also needs `uptikdownloads.s3.amazonaws.com` (the MP4 links the Cruva download tool
+  returns; blocked, every fetch errors and no frames are cut) and an ffmpeg source: the distro's apt
+  mirrors, or `johnvansickle.com` for the static build.
 - The engine has no runtime dependencies, so the routine runs no `bun install`.
 
 ## What has been settled
@@ -134,7 +138,10 @@ zero-fill or invent a file.
 COMPUTE
 Variant A (MCP compute) is not shipped in this repo, which is Bun-only: use Variant B below. Its engine prints the cross-check line. If
 active handles and the "Creators With Posts" stat differ by more than 3 percent, stop and send the
-failure note. Read {{WORKDIR}}/messages.md for the numbers and the open [[AGENT: ...]] slots.
+failure note.
+Then bun skills/weekly-exec-report/engine/tiers.ts --config {{CONFIG}} --client {{CLIENT}} --end <END>
+(the L3+ pyramid and the sample funnel). If its shipped count and "stat shipped" differ by more than 3
+percent, add one line saying so to the delivery message and carry on; the slide is still built. Read {{WORKDIR}}/messages.md for the numbers and the open [[AGENT: ...]] slots.
 
 INSIGHTS
 Write {{WORKDIR}}/insights.json:
@@ -142,7 +149,7 @@ Write {{WORKDIR}}/insights.json:
 Slide space is fixed, so length is enforced: a passage over its cap fails the build. Write short.
 - hookClusters: up to 3 sentences, each under 140 characters, on the hooks and selling points in
   message 6. Quote only hooks printed there.
-- workingAds / workingAffiliates: two sentences, under 250 characters in total, the same shape on
+- workingAds / workingAffiliates: two sentences, under 220 characters in total (the slide also carries a daily chart), the same shape on
   both slides. First, the three winning traits printed in that block, each with its percentage.
   Second, what to brief creators on next, naming one hook or selling point printed there. This is an
   exec report: no comparisons to weaker videos. Skip a key if its block says too few are analysed.
@@ -157,6 +164,14 @@ BUILD
 `bun skills/weekly-exec-report/engine/deck.ts --config {{CONFIG}} --dir {{WORKDIR}} --pdf --final`. It must
 exit 0 and write {{WORKDIR}}/deck.pdf and {{WORKDIR}}/headline.txt. A cap error names the field: shorten
 that passage and rerun, at most 3 attempts, then send the failure note and end.
+
+CHECK
+The build also writes {{WORKDIR}}/checks.md (numbers and claims check, SKILL.md Step 6b); --final
+stops on any FAIL. Read every FAIL line: a direction word that disagrees with its number, a figure not
+in the data, a sum that does not add up. Fix your wording in insights.json and rebuild (counts toward
+the 3 attempts). A number you took from a Cruva re-check goes in insights.json "checked" with its source.
+A FAIL in Sums or Deltas is a data problem, not a wording one: send the failure note and end. Then read
+each slide title against its chart and table once more before delivery.
 
 DELIVERY
 cp {{WORKDIR}}/deck.pdf {{WORKDIR}}/{{CLIENT}}-weekly-<END>.pdf, then one command:
@@ -190,7 +205,7 @@ Register the same prompt with these differences. Remove `routine/compute.py` fro
   `api.cruva.com` to the allowlist. The shop id comes from the config.
 - `{{WORKDIR}}` is `clients/{{CLIENT}}/data/weekly-exec-report/<END>` (inside the checkout). The engine
   writes `facts.json` there, `deck.ts --dir` builds into it, and DELIVERY attaches `{{WORKDIR}}/deck.pdf`.
-- Replace the SETUP, FETCH and COMPUTE sections with:
+- Replace the SETUP, FETCH, COMPUTE and MEDIA sections with:
 
 ```
 SETUP
@@ -198,8 +213,11 @@ mkdir -p {{WORKDIR}}. Check CRUVA_API_KEY is set (print set/MISSING only, never 
 the failure note if it is missing. Run `bun skills/weekly-exec-report/engine/lib/slack.ts doctor
 --channel {{CHANNEL}}`; on exit 1 handle it as in the main prompt's SETUP.
 `bunx playwright install chromium` (the deck is printed to PDF with it).
+ffmpeg cuts the video frames: `command -v ffmpeg && command -v ffprobe || (apt-get install -y -qq ffmpeg || sudo -n apt-get install -y -qq ffmpeg)`.
+If that fails: `mkdir -p $HOME/bin && curl -sfL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar -xJ -C /tmp && cp /tmp/ffmpeg-*-static/ffmpeg /tmp/ffmpeg-*-static/ffprobe $HOME/bin/`.
+If both fail, carry on: availability is still checked and the deck shows linked cards without frames.
 
-FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches everything else itself)
+FETCH (read-only, on the Cruva connector; the engine fetches everything else itself)
 1. list_gmv_max_creatives(shop_id {{SHOP_ID}}, performance_from/performance_to = L30, as_csv:true). The
    tool returns a presigned link: download it immediately with curl -sf -o
    {{WORKDIR}}/gmvmax-creatives-L30.csv '<link>' (links expire in an hour) and check the file is
@@ -214,13 +232,46 @@ FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches eve
    product search itself fails, write {{WORKDIR}}/trending.json yourself: {"query": "{{TRENDING_QUERY}}", "window":
    {"from": W start, "to": END}, "products": [], "note": "Trending: marketplace data unavailable this run"}.
    The deck shows that note; without a trending.json it would stop at --final with an open marker.
+3. Category peers, only when the config has "competitors" (SKILL.md Step 3b): search_marketplace_brands
+   for {{TIKTOK_BRAND_ID}} and each competitor brand_id, for W and for L30, never more than 3 calls at once.
+   Write {{WORKDIR}}/competitor-brands.json in the SKILL.md shape (creators = cumulative roster). Then
+   list_marketplace_brand_videos for the peers over W, sort by GMV, and write the top 3 as
+   {{WORKDIR}}/competitor-videos.json with "product". If the brand search fails, skip both files: the
+   deck then has no category section, which is a visible gap, not a failure.
+   Lead the category copy with GMV per video (brand GMV ÷ videos posted), then volume. Before naming a
+   peer as missing, search it by name over 180 days.
+4. Checks before writing insights: list_gmv_max_campaigns for W end+1 through yesterday (is spend still
+   $0?) and, for any top product that fell, search_brand_skus for its stock. Use what they return in
+   "paidTitle", "productTakeaway" and the actions; never say a figure is unavailable without the call.
 
 COMPUTE
 bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config {{CONFIG}} --client {{CLIENT}} --end <END>.
 It gathers every number over REST, builds trending.json from the CSV, and prints the cross-check line. If
 active handles and the "Creators With Posts" stat differ by more than 3 percent, stop and send the
-failure note. Read clients/{{CLIENT}}/deliverables/weekly-exec-report-<END>/messages.md for the numbers and
-the open [[AGENT: ...]] slots.
+failure note.
+
+MEDIA (which videos the deck may show; only the top few per section are checked, never every video)
+Budget: 30 get_video_download_url calls in total (a normal week needs 12 to 16). Loop:
+1. `bun skills/weekly-exec-report/engine/media.ts next --dir {{WORKDIR}}`. Each line it prints is one call to
+   make, with its exact arguments. It ends with remaining=N; at remaining=0 the loop is done.
+2. For each printed line, one at a time: get_video_download_url(shop_id, video_id, handle) on the Cruva connector.
+   - It returns an https link: at once run `bun skills/weekly-exec-report/engine/media.ts fetch --dir {{WORKDIR}} --id <video_id> --url '<link>'`
+     (it downloads the MP4, cuts two frames and deletes the MP4; the link expires in an hour).
+     If fetch prints "error", ask the tool once more for a fresh link and fetch again.
+   - It answers with text containing "No download URL found": `bun skills/weekly-exec-report/engine/media.ts mark --dir {{WORKDIR}} --id <video_id> --status unavailable --note '<the tool's text, verbatim>'`.
+     That video is private, deleted or region-blocked and is left out of the deck; the next one in line takes its place.
+   - Any other failure, twice: `... media.ts mark --dir {{WORKDIR}} --id <video_id> --status error --note '<the error>'`.
+   Never mark a video unavailable from your own judgement: only the tool's words count (mark refuses otherwise).
+3. If the budget is spent and remaining is still above 0: `bun skills/weekly-exec-report/engine/media.ts close --dir {{WORKDIR}}`.
+   The unchecked slots stay empty and the deck shows fewer videos. Never fail or delay the report over videos.
+
+PRODUCT PHOTOS (the product board; photos are committed per client, so this usually only prints "have")
+`bun skills/weekly-exec-report/engine/product-images.ts --config clients/{{CLIENT}}/configs/weekly-exec-report.json --dir {{WORKDIR}}`. It fetches a photo only for a
+top product that has none, from that product's TikTok Shop page. If it prints FAILED, carry on: the board says
+"Photo unavailable" for that product. Never fail or delay the report over photos.
+
+Then run the COMPUTE command again with `--render-only`. It prints a "videos:" line with the counts. Read
+clients/{{CLIENT}}/deliverables/weekly-exec-report-<END>/messages.md for the numbers and the open [[AGENT: ...]] slots.
 ```
 
 The first run in a fresh sandbox walks the client's whole posted-video history (no cache survives between

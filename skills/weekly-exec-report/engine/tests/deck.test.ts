@@ -8,8 +8,8 @@ import { join, resolve } from "node:path";
 import { renderDeck } from "../lib/report-kit/kit/deck.ts";
 import { assertDeckFits, findChrome } from "../lib/report-kit/kit/render-probe.ts";
 import deck from "../lib/report-kit/decks/weekly-exec-deck.ts";
-import { toDeckData, headlineText, logoFromConfig } from "../deck.ts";
-import { facts, trending, rc } from "./fixture.ts";
+import { toDeckData, headlineText, logoFromConfig, friendlyCampaign } from "../deck.ts";
+import { consistentFacts, facts, trending, rc } from "./fixture.ts";
 
 const insights = {
   hookClusters: "Result-first openings recur. Direct questions to the viewer recur.",
@@ -30,17 +30,18 @@ describe("weekly-exec deck adapter", () => {
     const data = toDeckData({ config: rc, facts: facts(), trending, insights }, slots);
     expect(slots).toEqual([]);
     const { html, slides } = renderDeck(deck, data, { brand, logo: { dataUri: LOGO }, brandName: rc.brand });
-    // cover, program, creators, retention x2, ads, creatives, momentum, working ads, takeaways (affiliates not enough)
-    expect(slides).toBe(10);
+    // cover, program, creators, retention (one slide since kit f228269), ads, creatives, momentum, working ads, takeaways
+    expect(slides).toBe(9);
     expect(html).toContain("Example Brand");
   });
 
   test("cohort table shows settled rows plus still-filling ones, running months marked so far", () => {
     const data = toDeckData({ config: rc, facts: facts(), trending, insights });
-    expect(data.cohorts.map((c) => c.cohort)).toEqual(["May 2026", "Jun 2026", "Jul 2026", "Aug 2026"]);
-    expect(data.cohorts[1]).toMatchObject({ posted: "21.4% / 21.6%", earned: "1.8% / 1.4%" });
-    expect(data.cohorts[2]).toMatchObject({ posted: "24.5% / 10.3% so far", earned: "1.6% / 0.9% so far" });
-    expect(data.cohorts[3]).toMatchObject({ posted: "13.5% so far / -", earned: "0.7% so far / -" });
+    expect(data.cohorts.map((c) => c.cohort)).toEqual(["Jun 2026", "Jul 2026", "Aug 2026"]); // the slide shows the last 3; the read uses the same rows
+    expect(data.cohorts[0]).toMatchObject({ posted: "21.4% / 21.6%", earned: "1.8% / 1.4%" });
+    expect(data.cohorts[1]).toMatchObject({ posted: "24.5% / 10.3% so far", earned: "1.6% / 0.9% so far" });
+    expect(data.cohorts[2]).toMatchObject({ posted: "13.5% so far / -", earned: "0.7% so far / -" });
+    expect(data.retention.cohortRead).toContain("24.5% of the Jul 2026 cohort, up from 21.4% for Jun 2026");
   });
 
   test("facts without the full cohort list fall back to the settled rows", () => {
@@ -59,7 +60,7 @@ describe("weekly-exec deck adapter", () => {
     f.ads.detail = null;
     const data = toDeckData({ config: rc, facts: f, trending, insights });
     expect(data.ads).toBeNull();
-    expect(renderDeck(deck, data, { brand }).slides).toBe(9);
+    expect(renderDeck(deck, data, { brand }).slides).toBe(8);
   });
 
   test("missing insights leave visible agent slots", () => {
@@ -85,7 +86,8 @@ describe("weekly-exec deck adapter", () => {
 
   test("deck.ts CLI writes deck.html and headline.txt from a folder, and --final refuses open slots", () => {
     const dir = mkdtempSync(join(tmpdir(), "wer-deck-"));
-    writeFileSync(join(dir, "facts.json"), JSON.stringify(facts()));
+    // --final also runs the numbers check, which refuses the shared fixture's synthetic % changes
+    writeFileSync(join(dir, "facts.json"), JSON.stringify(consistentFacts()));
     writeFileSync(join(dir, "trending.json"), JSON.stringify(trending));
     const script = resolve(import.meta.dir, "../deck.ts");
     const draft = Bun.spawnSync(["bun", script, "--config", cfgFile(dir), "--dir", dir, "--final"], { stdout: "pipe", stderr: "pipe" });
@@ -112,7 +114,10 @@ describe("weekly-exec deck adapter", () => {
   test("too many hook sentences or takeaways fail the build instead of being dropped", () => {
     const four = "One. Two. Three. Four.";
     const six = "One. Two. Three. Four. Five. Six.";
-    expect(() => renderDeck(deck, toDeckData({ config: rc, facts: facts(), trending, insights: { ...insights, hookClusters: four } }), { brand })).toThrow(/cap/);
+    // hook clusters print only without the ROI table (the creatives slide has no room for both), so test them on a run with no ad detail
+    const noAds = facts();
+    noAds.ads.detail = null;
+    expect(() => renderDeck(deck, toDeckData({ config: rc, facts: noAds, trending, insights: { ...insights, hookClusters: four } }), { brand })).toThrow(/cap/);
     expect(() => renderDeck(deck, toDeckData({ config: rc, facts: facts(), trending, insights: { ...insights, takeaways: six } }), { brand })).toThrow(/cap/);
   });
 
@@ -166,5 +171,43 @@ describe("shop performance score", () => {
     expect(toDeckData({ config: rc, facts: f, trending, insights }).read).toContain("unavailable");
     f.sps = 3.1;
     expect(toDeckData({ config: rc, facts: f, trending, insights }).read).toContain("below the 3.5 floor");
+  });
+});
+
+describe("e.l.f. round 2 (2026-11-12)", () => {
+  const row = (level: string, creators: number, orderGmvW: number) => ({ level, creators, everPosted: 1, postedW: 1, gmvW: 0, orderGmvW, earnersW: 1, samplesW: 1 });
+  const tiersFile = (prev?: number) => ({
+    pulledAt: "2026-11-12T20:00:00Z",
+    window: { from: "2026-11-02", to: "2026-11-08" },
+    basis: "test",
+    rows: [{ ...row("L7", 0, 0) }, { ...row("L6", 2, 100), ...(prev != null ? { creatorsPrev: prev } : {}) }, row("L5", 3, 200), row("L4", 4, 300), row("L3", 5, 400)],
+    total: row("L3+ total", 14, 1000),
+    belowL3: { samplesW: 2, postedW: 9, orderGmvW: 3000, earnersW: 5 },
+    levelsAsOf: "2026-11-12",
+    funnel: { shipped: 10, posted: 4, earning: 1, asOf: "2026-11-12" },
+    check: { shippedRows: 10, shippedStat: 10, orderLines: 20, orderGmvEligible: 4000, orderGmvSummary: 4100, ineligibleGmv: 100 },
+  });
+
+  test("the pyramid shows affiliate order GMV per level, a below-L3 row, and reconciles to the week", () => {
+    const data = toDeckData({ config: rc, facts: facts(), trending, insights, tiers: tiersFile() as any });
+    const t = data.tiers!;
+    expect(t.head).toEqual(["Level", "Creators", "Ever posted", expect.stringMatching(/^Posted /), "Affiliate GMV", "Samples"]);
+    expect(t.rows.at(-1)![0]).toBe("Below L3");
+    expect(t.title).toContain("of $4K affiliate order GMV");
+    expect(t.title).toContain("25.0%");
+    expect(t.legend).toContain("is the shop stat, a separate source");
+  });
+
+  test("level movement shows only when a prior week exists", () => {
+    const first = toDeckData({ config: rc, facts: facts(), trending, insights, tiers: tiersFile() as any }).tiers!;
+    expect(first.rows[1]![1]).toBe("2");
+    const next = toDeckData({ config: rc, facts: facts(), trending, insights, tiers: tiersFile(1) as any }).tiers!;
+    expect(next.rows[1]![1]).toBe("2 (+1)");
+  });
+
+  test("campaign display names come from the config", () => {
+    expect(friendlyCampaign("Rest of PIDs - new", { "Rest of PIDs - new": "All other products" })).toBe("All other products");
+    expect(friendlyCampaign("Mandelic Body Wash_1729742754012369302_20260301", { "mandelic body wash": "Mandelic Body Wash 500ml" })).toBe("Mandelic Body Wash 500ml");
+    expect(friendlyCampaign("Mandelic Body Wash_1729742754012369302_20260301")).toBe("Mandelic Body Wash");
   });
 });

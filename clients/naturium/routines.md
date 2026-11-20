@@ -14,7 +14,7 @@ Clankers Slack app through `skills/weekly-exec-report/engine/lib/slack.ts`; see 
 | Model | `claude-sonnet-5`, Bash only |
 | Connectors | Cruva (`mcp.cruva.com`, lists "Naturium US"). Nothing else |
 | Repo | this one, branch `main` |
-| Environment | elf environment: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org` |
+| Environment | elf environment: `CRUVA_API_KEY` (Naturium's key), `SLACK_BOT_TOKEN` (Clankers), allowlist `api.cruva.com`, `slack.com`, `files.slack.com`, `cdn.playwright.dev`, `playwright.azureedge.net`, `playwright-akamai.azureedge.net`, `registry.npmjs.org`; the media step adds `uptikdownloads.s3.amazonaws.com` and an ffmpeg source (apt mirrors, or `johnvansickle.com`); a new top product's photo needs `shop.tiktok.com` and `*.ttcdn-us.com`. Not yet added to the live environment |
 | Delivery | `#elf-automations` `C0CFRUK6VU3` (Clankers is a member); failure notes DM Sohun `U0B5J6NH44T` |
 | Variant | B (REST engine; this repo is Bun-only). The two connector pulls are the GMV Max creative export and the marketplace trending pull |
 
@@ -57,6 +57,9 @@ the failure note if it is missing. Run `bun skills/weekly-exec-report/engine/lib
 failed), send the failure note with doctor's FAIL line, then end; when the token line itself failed,
 end (no message can be sent).
 `bunx playwright install chromium` (the deck is printed to PDF with it).
+ffmpeg cuts the video frames: `command -v ffmpeg && command -v ffprobe || (apt-get install -y -qq ffmpeg || sudo -n apt-get install -y -qq ffmpeg)`.
+If that fails: `mkdir -p $HOME/bin && curl -sfL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar -xJ -C /tmp && cp /tmp/ffmpeg-*-static/ffmpeg /tmp/ffmpeg-*-static/ffprobe $HOME/bin/`.
+If both fail, carry on: the media step still checks availability and the deck shows linked cards without frames.
 
 FETCH (read-only, two pulls, both on the Cruva connector; the engine fetches everything else itself)
 1. list_gmv_max_creatives(shop_id 6adba19eb9636dd660d577b0, performance_from/performance_to = L30, as_csv:true). The
@@ -78,19 +81,49 @@ COMPUTE
 bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config clients/naturium/configs/weekly-exec-report.json --client naturium --end <END>.
 It gathers every number over REST, builds trending.json from the CSV, and prints the cross-check line. If
 active handles and the "Creators With Posts" stat differ by more than 3 percent, stop and send the
-failure note. Read clients/naturium/deliverables/weekly-exec-report-<END>/messages.md for the numbers and
-the open [[AGENT: ...]] slots.
+failure note.
+
+MEDIA (which videos the deck may show; only the top few per section are checked, never every video)
+Let D = clients/naturium/data/weekly-exec-report/<END>. Budget: 30 get_video_download_url calls in total (a normal week needs 12 to 16). Loop:
+1. `bun skills/weekly-exec-report/engine/media.ts next --dir D`. Each line it prints is one call to make,
+   with its exact arguments. It ends with remaining=N; at remaining=0 the loop is done.
+2. For each printed line, one at a time: get_video_download_url(shop_id, video_id, handle) on the Cruva connector.
+   - It returns an https link: at once run `bun skills/weekly-exec-report/engine/media.ts fetch --dir D --id <video_id> --url '<link>'`
+     (it downloads the MP4, cuts two frames and deletes the MP4; the link expires in an hour).
+     If fetch prints "error", ask the tool once more for a fresh link and fetch again.
+   - It answers with text containing "No download URL found": `bun skills/weekly-exec-report/engine/media.ts mark --dir D --id <video_id> --status unavailable --note '<the tool's text, verbatim>'`.
+     That video is private, deleted or region-blocked and is left out of the deck; the next one in line takes its place.
+   - Any other failure, twice: `... media.ts mark --dir D --id <video_id> --status error --note '<the error>'`.
+   Never mark a video unavailable from your own judgement: only the tool's words count (mark refuses otherwise).
+3. If the budget is spent and remaining is still above 0: `bun skills/weekly-exec-report/engine/media.ts close --dir D`.
+   The unchecked slots stay empty and the deck shows fewer videos. Never fail or delay the report over videos.
+
+PRODUCT PHOTOS (the product board; photos are committed per client, so this usually only prints "have")
+`bun skills/weekly-exec-report/engine/product-images.ts --config clients/naturium/configs/weekly-exec-report.json --dir D`. It fetches a photo only for a
+top product that has none, from that product's TikTok Shop page. If it prints FAILED, carry on: the board says
+"Photo unavailable" for that product. Never fail or delay the report over photos.
+
+Then run `bun skills/weekly-exec-report/engine/weekly-exec-report.ts --config clients/naturium/configs/weekly-exec-report.json --client naturium --end <END> --render-only`.
+It prints a "videos:" line with the counts. Read clients/naturium/deliverables/weekly-exec-report-<END>/messages.md
+for the numbers and the open [[AGENT: ...]] slots.
 
 INSIGHTS
 Write clients/naturium/data/weekly-exec-report/<END>/insights.json:
-{"hookClusters": "...", "takeaways": "...", "workingAds": "...", "workingAffiliates": "..."}
+{"hookClusters": "...", "takeaways": "...", "workingAds": "...", "workingAffiliates": "...",
+ "spotlights": [{"why": [{"title": "...", "body": "..."}, {"title": "...", "body": "..."}]}, ...],
+ "productTakeaway": "..."}
 Slide space is fixed, so length is enforced: a passage over its cap fails the build. Write short.
-- hookClusters: up to 3 sentences, each under 140 characters, on the hooks and selling points in
-  message 6. Quote only hooks printed there.
-- workingAds / workingAffiliates: two sentences, under 250 characters in total, the same shape on
+- hookClusters: up to 3 sentences, each under 140 characters, on the hooks of the creatives the slide
+  shows (named in message 6 under "The creatives slide shows"). Quote only hooks printed there.
+- workingAds / workingAffiliates: two sentences, under 220 characters in total (the slide also carries a daily chart), the same shape on
   both slides. First, the three winning traits printed in that block, each with its percentage.
   Second, what to brief creators on next, naming one hook or selling point printed there. This is an
   exec report: no comparisons to weaker videos. Skip a key if its block says too few are analysed.
+- spotlights: one entry per "Spotlight N" in the Video deep dives message, in order, each with
+  exactly two "why this works" cards. title under 40 characters, body under 170. Ground each card
+  in that video's printed hook, overview and selling points only (e.g. what the hook makes the
+  viewer want to see, how the product is shown). No numbers that are not printed there.
+- productTakeaway: one sentence under 140 characters on the top products (growth, units, ads, daily trend, best video).
 - takeaways: 3 or 4 sentences, each under 190 characters. What moved most and why; one campaign
   that deserves a budget increase (or say none is budget-constrained); one campaign or creative to
   cut or review; the one retention fact worth repeating. Use only numbers already in the messages.
@@ -102,6 +135,14 @@ BUILD
 `bun skills/weekly-exec-report/engine/deck.ts --config clients/naturium/configs/weekly-exec-report.json --dir clients/naturium/data/weekly-exec-report/<END> --pdf --final`. It must
 exit 0 and write clients/naturium/data/weekly-exec-report/<END>/deck.pdf and clients/naturium/data/weekly-exec-report/<END>/headline.txt. A cap error names the field: shorten
 that passage and rerun, at most 3 attempts, then send the failure note and end.
+
+CHECK
+The build also writes clients/naturium/data/weekly-exec-report/<END>/checks.md (numbers and claims check, SKILL.md Step 6b); --final
+stops on any FAIL. Read every FAIL line: a direction word that disagrees with its number, a figure not
+in the data, a sum that does not add up. Fix your wording in insights.json and rebuild (counts toward
+the 3 attempts). A number you took from a Cruva re-check goes in insights.json "checked" with its source.
+A FAIL in Sums or Deltas is a data problem, not a wording one: send the failure note and end. Then read
+each slide title against its chart and table once more before delivery.
 
 DELIVERY
 cp clients/naturium/data/weekly-exec-report/<END>/deck.pdf clients/naturium/data/weekly-exec-report/<END>/naturium-weekly-<END>.pdf, then one command:

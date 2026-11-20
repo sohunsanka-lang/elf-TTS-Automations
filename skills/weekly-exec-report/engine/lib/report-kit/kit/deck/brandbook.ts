@@ -57,6 +57,9 @@ ${S} table{font-size:17px}
 ${S} thead th{background:${HEAD_ROW};color:var(--card);border:0;font-size:13px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;padding:14px 18px}
 ${S} tbody td{border:0;border-top:1px solid ${RULE};padding:13px 18px;color:var(--clay-deep);font-weight:600}
 ${S} tbody tr:first-child td{border-top:0}
+${S} .st thead th{padding-top:7px;padding-bottom:7px}
+${S} .st tbody td{padding:6px 16px;font-size:15px}
+${S} .tc{padding:10px 12px;gap:4px}
 ${S} tbody td:first-child{color:var(--clay);font-weight:900;text-transform:uppercase;letter-spacing:-.005em}
 
 /* charts: flat fills, no ink outline */
@@ -79,5 +82,34 @@ ${S}.cover .cv-logo{position:absolute;right:64px;bottom:44px;margin:0;padding:0;
 /* a single-colour wordmark goes white on the brand ground so it stays legible */
 ${S}.cover .cv-logo img{height:72px;filter:brightness(0) invert(1)}
 ${S}.cover .sl-foot{visibility:hidden}
+/* video-led slides: brand-book headlines run to three lines, so the phones are shorter */
+.deck.bb .slide .vc-phone.lg{height:290px}.deck.bb .slide .sp-phones.two .vc-phone.lg{height:250px}.deck.bb .slide .vc-phone.md{height:220px}.deck.bb .slide .vc-phone.sm{height:165px}
+.deck.bb .slide .sp-chips{width:200px}.deck.bb .slide .sp-why{gap:10px}
+/* daily charts and the product board: same reason, tighter rows */
+.deck.bb .slide .panel.lc{padding:8px 14px}.deck.bb .slide .lc .svgwrap svg{height:175px}.deck.bb .slide .wt .lc .svgwrap svg{height:88px}.deck.bb .slide .wt .panel.lc{padding:2px 14px}.deck.bb .slide .sl-body:has(> .wt){gap:6px}.deck.bb .slide .sl-body:has(> .wt) .sl-h3{margin-bottom:8px}.deck.bb .slide .sl-body:has(> .wt) .card.summary{padding:10px 14px}.deck.bb .slide .sl-body:has(> .wt) .sl-card{padding:8px 12px}.deck.bb .slide .pb + .card.summary{font-size:14px}.deck.bb .slide .pb + .card.summary{padding:8px 14px}.deck.bb .slide .mt .spark{height:32px}.deck.bb .slide .mt-v{font-size:20px}
+.deck.bb .slide .pb-row{padding:2px 0}.deck.bb .slide .pb-img{width:50px;height:50px}.deck.bb .slide .pb .pb-vid .vc-phone.sm{height:50px}.deck.bb .slide .pb-cell b{font-size:16px}.deck.bb .slide .pb-name b{font-size:13px;line-height:1.2}.deck.bb .slide .pb-name span{font-size:11px}.deck.bb .slide .pb-cell{gap:0}
+`;
+}
+
+/**
+ * Optional brand-book surface layer: when the brand kit carries a soft `surface` colour (a signature
+ * pale tint from its brand book), cards, chips, KPI tiles and the slide ground use it in place of
+ * accent mixes, and pull-quote lines use the heading face in italic sentence case. Status tones
+ * are untouched. Nothing here names a client.
+ */
+export function brandbookSurfaceCss(surface: string): string {
+  const S = ".deck.bb .slide";
+  const SOFT = "color-mix(in srgb, var(--bb-surface) 45%, #FFFFFF)";
+  return `
+/* theme: brandbook surface */
+.deck.bb{--bb-surface:${surface}}
+${S} .kpi,${S} .panel,${S} .card,${S} .sl-card,${S} .tc,${S} .sp-card,${S} .sp-chip{background:${SOFT}}
+${S} .sp-chip.alt{background:var(--bb-surface)}
+${S} .pb-img,${S} .vc-phone{background:${SOFT}}
+${S} .card.summary,${S} .gl-read,${S} .sp-ov{font-family:var(--font-heading);font-style:italic;font-weight:500;text-transform:none}
+${S} .cbar-track{background:${SOFT}}
+${S} .dv-right{background:var(--bb-surface)}
+${S} .pyr-band.b4,${S} .pyr-band.b5,${S} .pyr-band.b6{background:var(--bb-surface)}
+${S} .st tr.own td{background:var(--bb-surface)}
 `;
 }

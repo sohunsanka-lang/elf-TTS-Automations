@@ -35,6 +35,8 @@ export interface ExtraFace {
   base64: string;
   /** CSS format() keyword: woff2, woff, truetype or opentype. */
   format: "woff2" | "woff" | "truetype" | "opentype";
+  /** CSS font-weight for a static face, e.g. "700" (or a range "100 900"). Default: the full range, right for a variable face. */
+  weight?: string;
 }
 
 /**

@@ -65,7 +65,7 @@ Check the two stamps named above. Stale → `/cruva-probe` Step 1a first.
 - `trending_query`, `trending_kind`: the category text search, and what a real competitor product is.
 - `recipient` (optional): prints a "For …" line on the thread.
 - `brand_color`, `brand_color_deep` (optional), `logo` (optional, repo path): the deck's look.
-- `deck_theme` (optional, `house` or `brandbook`, default `house`): `brandbook` renders giant uppercase titles, a brand-colour cover with the deep-tone headline and the logo in white, pill labels and rounded tint cards. Same 10 or 11 slides and the same numbers; only the look changes.
+- `deck_theme` (optional, `house` or `brandbook`, default `house`): `brandbook` renders giant uppercase titles, a brand-colour cover with the deep-tone headline and the logo in white, pill labels and rounded tint cards. Same slides and the same numbers; only the look changes.
 - `slack_channel`, `fallback_dm`: where the deck goes, and who gets failure notes (never the channel).
 - `timezone`: the day boundary for "yesterday".
 - `storage` (optional, legacy): no longer read; the PDF is attached to the Slack message.
@@ -110,6 +110,49 @@ endpoint changed. The first REST run walks the whole video history; later runs r
 If a marketplace call errors, `trending.json` carries `products: []` and the note "Trending: marketplace
 data unavailable this run". That is a visible gap, not a failure.
 
+### Step 3b: category peers (Cruva MCP, when the config has `competitors`)
+
+The category section (divider, peer table, peer videos) renders only when `competitor-brands.json` exists.
+
+1. For the client and each entry in config `competitors` with a `brand_id`: `search_marketplace_brands`
+   (region us) for W and again for L30. Keep `gmv` and `videos` per window, and `creators`.
+   `creators` is the brand's cumulative affiliate roster, not a weekly count: the slide labels it
+   "Affiliate roster" and never divides GMV by it. Run at most 3 intelligence calls at once (a fourth
+   returns 429). REST `/intelligence/*` is 403 on this key, so this step is MCP only.
+2. Write `competitor-brands.json` next to `facts.json`:
+   `{ "_pulled": "YYYY-MM-DD", "windows": {"week": W, "l30": L30}, "brands": [{name, brand_id, own?, week: {gmv, videos}, l30: {gmv, videos}, creators}], "missing": [{name, note}] }`.
+   A peer with no brand id (or no rows) goes in `missing`; the legend names it.
+3. Peer videos: `list_marketplace_brand_videos` for the top peers over W, sorted by GMV. Write the top 3
+   to `competitor-videos.json` (`{brand, handle, gmv, views, hook|null, product, url}`). They join the
+   video media step (bucket `competitors`, 3 slots), so each one is checked and gets frames.
+
+Marketplace figures are estimates and will not match the shop's own GMV; the table legend says so and
+prints the shop-reported figure beside it.
+
+The peer table leads with **GMV per video** (brand GMV ÷ videos posted, for W and L30) as the conversion
+read, then videos and GMV for scale; brands with under 10 videos in W are listed muted and not ranked.
+Write the `category` lead and cards around that read (who converts, who wins on volume, and what the top
+peer videos show), from `competitor-brands.json` and the peer video rows only.
+
+Before calling a peer missing, search it again by name over the full 180-day window. Byoma had no US
+TikTok Shop brand on 2026-11-12 (checked twice).
+
+### Step 3c: creator levels and the sample funnel (REST, after Step 2)
+
+`bun skills/weekly-exec-report/engine/tiers.ts --client <slug> --end <W end>` writes `tiers.json`
+(the L3+ pyramid slide and the funnel on the creator-levels slide). Level = TikTok affiliate level by the
+creator's 30-day GMV across all shops, read from `med_gmv_revenue` on each CRM and sample row
+(L3 $25,000, L4 $60,000, L5 $150,001, L6 $400,001, L7 $1,500,001; `get_creator_tiers`, checked
+2026-11-12). The rows' `med_gmv_revenue_range` is a different bucket index: never read it as the level.
+The script prints "stat shipped" next to its own count; they should match.
+
+The pyramid follows e.l.f.'s template (2026-11-11): per level, creators (L3+ in the shop's CRM, prospects
+included), ever posted for the shop, posted in W, **affiliate GMV in W** and samples shipped in W, plus a
+"Below L3" row. Affiliate GMV comes from REST `/affiliate/orders/list` for W in the shop's timezone,
+cancelled/refunded lines dropped, summed by creator handle; sellers outside the L3+ list fall in "Below
+L3". The script prints `eligible = levels`; the two must be equal. When last week's `tiers.json` exists,
+the creators column adds the change since then; a first run shows none (never back-filled).
+
 ## Step 4 — the GMV Max creative export
 
 `list_gmv_max_creatives` with `performance_from`/`performance_to` = L30 (the 30 days ending on W's last
@@ -128,21 +171,80 @@ name it or guess what it is.
 Write `insights.json` next to `facts.json`:
 
 ```json
-{ "hookClusters": "…", "takeaways": "…", "workingAds": "…", "workingAffiliates": "…" }
+{ "hookClusters": "…", "takeaways": "…", "workingAds": "…", "workingAffiliates": "…",
+  "spotlights": [{ "why": [{ "title": "…", "body": "…" }, { "title": "…", "body": "…" }] }],
+  "productTakeaway": "…",
+  "glance": { "figure": "$33.4K", "figureLabel": "…", "read": "…", "actions": [{ "tag": "Confirm", "title": "…", "body": "…" }] },
+  "category": { "lead": "…", "actions": [{ "tag": "Watch", "title": "…", "body": "…" }], "captions": { "<video id>": "…" } },
+  "actions": [{ "action": "…", "detail": "…", "owner": "[owner]", "due": "Fri Nov 13" }] }
 ```
 
 Slide space is fixed, so length is enforced: a passage over its cap fails the build and names the field.
 
-- `hookClusters`: up to 3 sentences, each under 140 characters, on the hooks and selling points in the
-  top-creatives part of `messages.md`. Quote only hooks printed there.
-- `workingAds` / `workingAffiliates`: two sentences, under 250 characters in total, the same shape on
+- `hookClusters`: up to 3 sentences, each under 140 characters, on the hooks of the creatives the slide
+  shows (named in `messages.md` under "The creatives slide shows"). Quote only hooks printed there.
+- `workingAds` / `workingAffiliates`: two sentences, under 220 characters in total (the slide also carries a daily chart), the same shape on
   both slides. First, the three winning traits printed in that block, each with its percentage. Second,
   what to brief creators on next, naming one hook or selling point printed there. Exec framing: no
   comparison to weaker videos. Leave a key out when its block says too few videos are analysed.
 - `takeaways`: 3 or 4 sentences, each under 190 characters. What moved most and why; one campaign that
   deserves more budget (or say none is budget-constrained); one campaign or creative to cut or review;
   the one retention fact worth repeating. Use only numbers already printed in `messages.md`.
+- `spotlights`: one entry per "Spotlight N" in the Video deep dives message, in order, each with exactly
+  two "why this works" cards (title under 40 characters, body under 170). Ground each card in that
+  video's printed hook, overview and selling points only. No numbers that are not printed there.
+- `productTakeaway`: one sentence under 200 characters on the top products (growth, units, ads, daily trend, best video).
+  When a product falls, check it in the Cruva MCP before saying why: `search_brand_skus` for stock and
+  `list_gmv_max_campaigns` for its campaign's spend. Never write "not in this data" without that check.
+- `paidTitle` (optional, under 70): the paid slide title when GMV Max was re-checked after the pull, e.g.
+  "GMV Max: $0 spend Nov 3 to 11, after $22.2K the 9 days before" (`list_gmv_max_campaigns` through the
+  day before the run; its `prev` block is the comparison).
+- `spotlights[i].brief` (optional): the one thing that video puts in the next creator brief, under 140
+  characters, grounded in its printed hook and overview.
+- `glance`: the at-a-glance page. `figure` under 14 characters, `figureLabel` under 60, `read` under
+  420 (what moved, what is building, where the gaps are), and up to 4 tagged decisions (tag under 16,
+  title under 48, body under 150). Numbers from `messages.md`, `tiers.json` and `competitor-brands.json` only.
+- `category` (only with Step 3b): `lead` under 200 for the divider, up to 2 tagged actions under the
+  peer table, and one caption per peer video id (under 110) saying only what its frames and caption show.
+- `checked` (when needed): numbers from a Cruva MCP re-check that are not in the pulled files, each
+  with its source. Step 6b accepts no other untraced number.
+- `actions`: 3 to 5 rows for next week (action under 90, detail under 110, due under 16). Owners are
+  never invented: write `[owner]` until the account team names one.
+- Hooks or selling points containing a config `claims_review` phrase are tagged "claims review" on the
+  slides. Do not recommend them in `workingAds`, `workingAffiliates` or a brief.
 - No em-dashes. Client-facing copy: tight, plain, number-led.
+
+### Video media (between Step 2 and Step 5)
+
+Every video slide (spotlights, top creators, top products, creatives, competitor videos) shows only
+videos that are still public. Shop GMV totals are untouched. Only the videos a slide would show are
+checked: the top 3 per section (2 competitor videos), walking down the ranked list when one is gone.
+That is about 12 to 16 checks a week, never the whole history.
+
+The one source is the Cruva connector tool `get_video_download_url(shop_id, video_id, handle)`:
+an https link back means the video is available (the MP4 also gives the frames), and the text
+"No download URL found for this video. It may be private, deleted, or unavailable in this region."
+means it is not. TikTok's oEmbed, Embed Player and video pages are not used; the tested reasons are in
+[`reference/tiktok/video-media-notes.md`](../../reference/tiktok/video-media-notes.md).
+
+```bash
+bun skills/weekly-exec-report/engine/media.ts next  --dir <data dir>     # the calls still to make; remaining=0 when done
+bun skills/weekly-exec-report/engine/media.ts fetch --dir <data dir> --id <video_id> --url '<the tool's link>'
+bun skills/weekly-exec-report/engine/media.ts mark  --dir <data dir> --id <video_id> --status unavailable|error --note '<the tool's text>'
+bun skills/weekly-exec-report/engine/media.ts close --dir <data dir>     # call budget (30) spent: settle short, empty slots
+bun skills/weekly-exec-report/engine/product-images.ts --client <client> --dir <data dir>   # photo for any top product without one
+bun skills/weekly-exec-report/engine/weekly-exec-report.ts --client <client> --end <W end> --render-only
+```
+
+`fetch` downloads the MP4, checks it is a video, cuts an opening frame and a mid-video frame (540px
+JPEG, `frames/<id>-a.jpg`, `-b.jpg`) with ffmpeg, and deletes the MP4. `mark --status unavailable`
+refuses unless the note carries the tool's own words. A creator whose first 2 checks fail is skipped (a private account fails on every video). After 30 calls, `close` settles with what is confirmed, so the report never fails over videos. The ledger is `media.json`; `--render-only`
+settles the picks onto `facts.json` so `messages.md` and the deck agree. `deck.ts --final` refuses while
+a needed video is unchecked. Without ffmpeg (`apt-get install -y ffmpeg`, or a static build in
+`$HOME/bin`) availability is still checked and the cards show no frame.
+
+Turn the step off per client with `"video_media": false` (videos are then shown as ranked, unchecked,
+and messages.md says so); set the creator-level cuts with `"creator_levels": [10, 50]`.
 
 ## Step 6 — build the deck
 
@@ -154,6 +256,30 @@ bun skills/weekly-exec-report/engine/deck.ts --config clients/<client>/configs/w
 `--final` refuses to finish while any `[[AGENT: …]]` marker is left, whether the script placed it or the
 agent typed it into `insights.json`, and while any slide clips its content (it measures every slide in a
 real browser). `--pdf` checks the page count equals the slide count and deletes the PDF if not.
+
+## Step 6b — check the numbers and the headlines
+
+Every build runs `engine/check-numbers.ts` and writes `checks.md` and `checks.json` beside the deck.
+`--final` refuses while any check fails. It proves:
+
+- **Sums**: new + returning = active, retained + reactivated = returning, retained + churned = last
+  week's active, the chart's last bar = the table, pyramid levels + below L3 = eligible order GMV,
+  posted ≤ shipped and earning ≤ posted, the products title = the sum of its rows.
+- **Deltas**: each KPI tile's % equals (W - P) / P from the raw stats.
+- **Direction words**: "up / rose / more" or "down / fell / less" beside a metric agrees with that
+  metric's change, in every title and every passage you wrote. A clause about one product, peer or
+  creator is not read against shop totals.
+- **Same name, same number**: "affiliate GMV $X" or "shop GMV $X" equals the tile unless the clause
+  names its other basis ("affiliate order GMV", "marketplace").
+- **Traced numbers**: every number in a title or passage is in facts.json, tiers.json,
+  competitor-brands.json, competitor-videos.json or the engine's own slide data. A number you got from a
+  Cruva MCP re-check after the pull (stock from `search_brand_skus`, spend from `list_gmv_max_campaigns`)
+  goes in `insights.json` as `"checked": [{"value": "10,979", "source": "search_brand_skus, Mandelic 500ml, pulled Nov 12"}]`.
+- **Dates**: each action's due day matches its date and falls after W (a date before the run date warns).
+
+Then read the deck slide by slide yourself: does the title say what the chart and table on that slide
+show? A WARN is yours to judge; say what you decided in the delivery note. Fix copy in `insights.json`,
+never by editing the check.
 
 ## Step 7 — deliver, only when told to
 
@@ -179,21 +305,31 @@ The slides are the kit's `weekly-exec-deck` (`engine/lib/report-kit`, vendored f
 `scripts/check-kit.ts` fails on any local edit). 1280×720, one slide per PDF page, cover on the brand
 colour with the logo on a paper chip, fonts embedded, no external requests. In order:
 
-1. **Cover** — brand, period, one number-led verdict sentence.
-2. **Program performance** — W vs P tiles; the shop-health score is a tile.
-3. **Top creators** — ranked on GMV to date.
-4. **Retention** — 8-week active-creator and GMV trend, and this week's new / returning / retained / reactivated / churned.
-5. **Settled cohorts** — share posting again and earning again, and the sample pipeline's biggest drop-off.
-6. **GMV Max** — spend, revenue, ROI tiles and the campaign table. Omitted when the shop has no campaigns.
-7. **Top creatives** — cards with TikTok links, ad figures and hooks, labelled with their real window.
-8. **New and trending** — new creators earning, and the marketplace sample.
-9. **What's working: ads** — exactly three winning traits (those the top half leads on first, then the most common among top performers). Omitted when too few creatives are analysed.
-10. **What's working: affiliates** — same, for affiliate videos.
-11. **Takeaways** — what to do next week.
+1. **Cover**: brand, period, one number-led verdict sentence.
+2. **Program performance**: W vs P tiles; the shop-health score is a line under them.
+3. **Daily trend**: shop and affiliate GMV per day for the 28 days ending END, W shaded, titled with W's best day; under it units sold, video views and samples shipped, each with W's figure and a daily line. The last 7 daily values must add up to the W tiles for every summable series (the engine fails the run otherwise); creators per day never sum to the week and are not checked.
+4. **Spotlight 1**: the first available new video of W that has a Cruva hook. Two phone frames (opening and mid-video), GMV and views chips, Cruva's overview and two "why this works" cards.
+5. **Spotlight 2**: the first available video of L30 by GMV, same layout.
+6. **Top creators**: the top 3 creators of W with an available video, each with a frame of their best one.
+7. **Products**: the top 5 products by W GMV as a board: product photo, price, GMV and units vs P, share from affiliates, GMV Max ROI and spend, daily GMV over 28 days, the best available video when there is one, and the product takeaway. Photos come from `product-images.ts` (config `product_images`); a product without one says "Photo unavailable". Facts written before 2026-11-10 get the older video-card products slide.
+8. **Creator levels**: GMV share by rank band (`creator_levels`), creators, median videos, share posting in W.
+9. **Retention**: 8-week trend, this week's new / returning / retained / reactivated / churned, the last 3 settled cohorts and the sample pipeline's biggest drop-off.
+10. **GMV Max**: spend, revenue, ROAS tiles and the campaign table. Omitted when the shop has no campaigns. When spend is exactly 0 for the last 3+ days of W while campaigns are enabled (`daily.adsStale`), the tiles drop their week-over-week changes and say where the spend stops, the Slack headline says so instead of quoting ROAS, and messages.md tells the insights writer not to claim a spend drop.
+11. **Top creatives**: the top 3 available ad creatives by L30 spend (L30 GMV without the export), with frames, figures and hooks.
+12. **New and trending**: top new videos of W (unavailable ones left out), the marketplace sample and 2 competitor videos.
+13. **What's working: ads**: three winning traits, two hooks, two selling points and a daily line of GMV Max spend and revenue for the 28 days (one `/ads/campaigns` call per day with spend; their W sum must match the campaign total). After a stalled feed the line stops at the last day with spend. Omitted when too few creatives are analysed.
+14. **What's working: affiliates**: same, for affiliate videos, with a daily line of videos posted, creators posting (per day) and first-time posters.
+15. **Takeaways**: what to do next week.
 
-Copy rules: number-led titles, no metaphors, no em-dashes. The retention title says what it measures
-("Newer creator cohorts are posting again more/less", "Cohort retention is mixed"); it never says
-"improving" while active creators fall. Exec framing on What's Working: only what is working, never "vs the rest".
+Every video frame links to its TikTok video. A slide with no available video drops it.
+
+Copy rules: number-led titles, no metaphors, no em-dashes. A title states what its own slide's chart and
+table show. The retention title leads with the week's active creators against last week ("322 active
+creators, up 4.2% on the prior week; 77 also posted last week"); the cohort read sits under the cohort
+table and names the months it compares, using only the rows shown and month 1 only where that month is
+finished (e.l.f. review 2026-11-18: "posting again less" sat over a week that improved).
+One metric name means one number: when two bases differ (shop-stat affiliate GMV vs affiliate order
+GMV; shop GMV per video vs marketplace GMV per video), the label names the basis. Exec framing on What's Working: only what is working, never "vs the rest".
 
 ## Data-basis rules
 

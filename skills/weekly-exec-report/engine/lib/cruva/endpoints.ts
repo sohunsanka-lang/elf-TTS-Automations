@@ -46,7 +46,7 @@ export const STAT_KEYS = [
   "affiliate_gmv", "total_gmv", "affiliate_units_sold", "total_units_sold", "videos_posted",
   "affiliate_videos_posted", "videos_with_sales", "video_views", "commission", "sample_requests",
   "samples_approved", "samples_shipped", "samples_delivered", "samples_refunded", "dms_sent",
-  "live_gmv", "gpm", "ad_spend", "distinct_creators", "first_time_posters",
+  "live_gmv", "gpm", "ad_spend", "distinct_creators", "first_time_posters", "daily_active_affiliates",
 ] as const;
 export type StatKey = (typeof STAT_KEYS)[number];
 
@@ -79,6 +79,46 @@ export async function shopSps(cfg: CruvaConfig): Promise<number | null> {
   const res = await get<{ data: { sps: number | null } }>(cfg, "/shop/sps");
   return requireKeys(res.data, ["sps"], "GET /shop/sps").sps;
 }
+
+/** One value per calendar day of the window; null where Cruva returned no row for that day. */
+export interface DailySeries {
+  dates: string[];
+  series: Partial<Record<StatKey, Array<number | null>>>;
+  totals: Partial<Record<StatKey, number>>;
+}
+
+/** Every date from `from` to `to`, inclusive. */
+export function daysOf(w: DateRange): string[] {
+  const out: string[] = [];
+  for (let t = Date.parse(w.from + "T00:00:00Z"); t <= Date.parse(w.to + "T00:00:00Z"); t += 86_400_000) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+}
+
+/**
+ * Day-by-day stats (`include_charts`: each stat row gains `daily_counts: [{date, count}]`, probed on
+ * Naturium 2026-11-10). With `productId` only the GMV and units keys are product-scoped; ad_spend,
+ * commission and the order counts return 0 by design, so callers must not chart them per product.
+ */
+export async function shopDaily(cfg: CruvaConfig, window: DateRange, keys: readonly StatKey[], opts: { productId?: string } = {}): Promise<DailySeries> {
+  const body: Record<string, unknown> = { date_range: window, stats: keys, include_charts: true };
+  if (opts.productId) body.product_id = opts.productId;
+  const res = await post<{ data: { stats: Array<StatRow & { daily_counts?: Array<{ date: string; count: number | null }> }> } }>(cfg, "/shop/stats", body);
+  const rows = requireKeys(res.data, ["stats"], "POST /shop/stats (charts)").stats;
+  requireRowKeys(rows, ["key", "total_count", "daily_counts"], "POST /shop/stats (charts) row");
+  const dates = daysOf(window);
+  const out: DailySeries = { dates, series: {}, totals: {} };
+  for (const r of rows) {
+    const by = new Map((r.daily_counts ?? []).map((d) => [d.date, d.count]));
+    out.series[r.key] = dates.map((d) => (by.has(d) && typeof by.get(d) === "number" ? (by.get(d) as number) : null));
+    out.totals[r.key] = r.total_count;
+  }
+  const missing = keys.filter((k) => !(k in out.series));
+  if (missing.length) throw new SchemaDriftError("POST /shop/stats (charts: requested keys absent)", missing, Object.keys(out.series));
+  return out;
+}
+
+/** Sum of the series over the last `n` days (nulls count as 0). */
+export const lastDays = (vals: Array<number | null> | undefined, n: number): number => (vals ?? []).slice(-n).reduce<number>((a, v) => a + (v ?? 0), 0);
 
 // ─── paging helper ────────────────────────────────────────────────────────── //
 

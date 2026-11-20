@@ -131,6 +131,22 @@ export async function fetchCampaigns(cfg: CruvaConfig, window: DateRange): Promi
   return { window, totals: totals!, campaigns, total_count: totalCount };
 }
 
+/**
+ * GMV Max spend and revenue for each day, one /ads/campaigns call per day (a one-day date_range
+ * is honoured: Oct 20 2026 on Naturium matched /shop/stats ad_spend to the cent). Days in `skip`
+ * are not requested and come back null, so the caller can leave out days with no spend.
+ */
+export async function adTotalsByDay(cfg: CruvaConfig, dates: string[], skip: (i: number) => boolean = () => false): Promise<Array<{ spend: number; revenue: number } | null>> {
+  const out: Array<{ spend: number; revenue: number } | null> = [];
+  for (let i = 0; i < dates.length; i++) {
+    if (skip(i)) { out.push(null); continue; }
+    const json = await post<{ data: Record<string, any> }>(cfg, "/ads/campaigns", { date_range: { from: dates[i], to: dates[i] }, page: 1, page_size: 1 });
+    const t = requireKeys(requireKeys(json.data, ["totals"], "POST /ads/campaigns (one day) data").totals, ["ad_spend", "ad_revenue"], "POST /ads/campaigns (one day) data.totals");
+    out.push({ spend: num(t.ad_spend), revenue: num(t.ad_revenue) });
+  }
+  return out;
+}
+
 // ─── creatives (lifetime) ─────────────────────────────────────────────────── //
 
 export interface GmvMaxCreative {
