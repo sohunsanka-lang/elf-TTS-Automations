@@ -225,3 +225,12 @@ describe("italic classes match whole class tokens", () => {
     expect(nat('<style>.em{font-style:italic}</style><p class="lede em big">A better kind of everyday</p>')).toBe("review");
   });
 });
+
+describe("a title ending in an abbreviation is not a period title", () => {
+  const bare = (html: string) => status(lint(html, withDefaults({})), 20);
+
+  test("the brand name and U.S. at the end of a title pass", () => {
+    expect(bare("<h2>Meet e.l.f.</h2>")).toBe("clear");
+    expect(bare("<h2>Made in the U.S.</h2>")).toBe("clear");
+  });
+});
