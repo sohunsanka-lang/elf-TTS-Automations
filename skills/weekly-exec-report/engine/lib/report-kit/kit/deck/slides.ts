@@ -43,11 +43,16 @@ export interface Row {
 }
 
 /** A must-fit table. `head` and rows are plain text and escaped; the first column is left, the rest right-aligned. */
-export function simpleTable(head: string[], rows: string[][], opts: { maxRows: number; where: string; links?: boolean } = { maxRows: 10, where: "table" }): string {
+/**
+ * A plain table. `dense` tightens the rows (for a table that shares a slide with a chart or a second
+ * table); a table of more than 4 rows is always dense, because the roomier themes (brandbook, pill)
+ * set ~46px rows and a 6-row table then pushes everything below it off its box.
+ */
+export function simpleTable(head: string[], rows: string[][], opts: { maxRows: number; where: string; links?: boolean; dense?: boolean } = { maxRows: 10, where: "table" }): string {
   capList(opts.where, rows, opts.maxRows);
   const th = head.map((h, i) => `<th${i ? ' class="num"' : ""}>${esc(h)}</th>`).join("");
   const body = rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ""}>${esc(capText(opts.where, c, 40))}</td>`).join("")}</tr>`).join("");
-  return tableWrap(`<table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`, { fit: true });
+  return tableWrap(`<table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`, { fit: true, dense: opts.dense || rows.length > 4 });
 }
 
 export function ranked(rows: RankedBar[], where = "ranked"): string {
@@ -117,6 +122,23 @@ export interface VideoCard {
   stats: VideoStat[];
   /** One short line under the stats: the hook, or a best-video note. */
   caption?: string;
+  /** Cruva's qualitative read of this video. Shown beside the cover in the "row" layout; ignored by the plain grid. */
+  analysis?: VideoAnalysisNote;
+}
+
+/** What a video does, in Cruva's words: its top hook, a one-line overview, its strongest selling points and a few tags (tone, integration, face on camera). Never invented: absent fields stay out. */
+export interface VideoAnalysisNote {
+  hook?: string;
+  overview?: string;
+  points?: string[];
+  tags?: string[];
+}
+
+function analysisBlock(a: VideoAnalysisNote | undefined, where: string, caps: { overview: number; points: number }): string {
+  if (!a || !(a.hook || a.overview || a.points?.length || a.tags?.length)) return `<div class="vc-an empty">No content analysis from Cruva for this video yet.</div>`;
+  const pts = capList(`${where}.points`, a.points ?? [], 2);
+  const tags = capList(`${where}.tags`, a.tags ?? [], 3);
+  return `<div class="vc-an">${a.hook ? `<div class="vc-hook">\u201C${esc(capText(`${where}.hook`, a.hook, 100))}\u201D</div>` : ""}${a.overview ? `<div class="vc-ov">${esc(capText(`${where}.overview`, a.overview, caps.overview))}</div>` : ""}${pts.length ? `<ul class="vc-pts">${pts.map((p) => `<li>${esc(capText(`${where}.point`, p, caps.points))}</li>`).join("")}</ul>` : ""}${tags.length ? `<div class="vc-tags">${tags.map((t) => `<span>${esc(capText(`${where}.tag`, t, 22))}</span>`).join("")}</div>` : ""}</div>`;
 }
 
 const safeCover = (c: string | undefined): string | null => (c && /^data:image\/(png|jpe?g|webp);base64,/.test(c) ? c : null);
@@ -133,14 +155,32 @@ export function phone(v: Pick<VideoCard, "url" | "cover" | "handle">, size: "lg"
 }
 
 /** A row of phone-framed videos with their figures. Max 6. */
-export function videoGrid(cards: VideoCard[], where: string, opts: { size?: "md" | "sm"; max?: number } = {}): string {
+export function videoGrid(cards: VideoCard[], where: string, opts: { size?: "md" | "sm"; max?: number; layout?: "grid" | "row" } = {}): string {
   const size = opts.size ?? "sm";
   capList(where, cards, opts.max ?? 6);
+  if (opts.layout === "row") return videoRows(cards, where, Math.min(cards.length, opts.max ?? 3));
   return `<div class="vc-grid n${cards.length} ${size}">${cards
     .map(
       (v) => `<div class="vc">${phone(v, size)}<div class="vc-meta">${v.title ? `<div class="vc-title">${esc(capText(`${where}.title`, v.title, 48))}</div>` : ""}<div class="vc-handle">${esc(capText(`${where}.handle`, v.handle, 30))}</div>${capList(`${where}.stats`, v.stats, 3)
         .map((s) => `<div class="vc-stat"><b>${esc(capText(`${where}.stat`, s.value, 14))}</b> ${esc(capText(`${where}.stat`, s.label, 26))}</div>`)
         .join("")}${v.caption ? `<div class="vc-cap">${esc(capText(`${where}.caption`, v.caption, 110))}</div>` : ""}</div></div>`,
+    )
+    .join("")}</div>`;
+}
+
+/**
+ * Up to 3 videos, each a full-width column: the cover on the left, and beside it the handle, figures and
+ * Cruva's read of the video (hook, overview, selling points, tags). Columns share the slide width evenly,
+ * so there is no dead space beside or under the covers.
+ */
+function videoRows(cards: VideoCard[], where: string, n: number): string {
+  capList(where, cards, 3);
+  const caps = n >= 3 ? { overview: 150, points: 70 } : { overview: 220, points: 100 };
+  return `<div class="vr-grid n${n}">${cards
+    .map(
+      (v, i) => `<div class="vr">${phone(v, "md")}<div class="vr-side"><div class="vc-meta">${v.title ? `<div class="vc-title">${esc(capText(`${where}.title`, v.title, 48))}</div>` : ""}<div class="vc-handle">${esc(capText(`${where}.handle`, v.handle, 30))}</div>${capList(`${where}.stats`, v.stats, 3)
+        .map((s) => `<div class="vc-stat"><b>${esc(capText(`${where}.stat`, s.value, 14))}</b> ${esc(capText(`${where}.stat`, s.label, 26))}</div>`)
+        .join("")}</div>${analysisBlock(v.analysis, `${where}[${i}]`, caps)}</div></div>`,
     )
     .join("")}</div>`;
 }

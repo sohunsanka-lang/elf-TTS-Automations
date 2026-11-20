@@ -34,6 +34,11 @@ body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust
 .slide h2.sl-title{margin:4px 0 0;font-size:30px;line-height:1.1;letter-spacing:-.02em;display:block;background:none;color:var(--ink);box-shadow:none;padding:0;border:0}
 .slide .sl-sub{font-size:13px;color:var(--muted);text-align:right;max-width:340px}
 .slide .sl-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+/* dense tables: every theme but editorial, whose rows are already tight (its design-team spec stays as drawn). Specific enough to beat each theme's row padding */
+.deck:not(.ed) .slide .table-wrap.dense thead th{padding-top:7px;padding-bottom:7px}
+.deck:not(.ed) .slide .table-wrap.dense tbody td{padding-top:5px;padding-bottom:5px;line-height:1.3}
+/* a chart in a column with more content below it: cap its height (it keeps its aspect and centres) so it cannot paint over the next block */
+.deck.bb .slide .sl-cols:not(:only-child) .svgwrap svg{max-height:170px}
 .slide .sl-foot{display:flex;justify-content:space-between;align-items:center;height:40px;margin-top:auto;border-top:3px solid var(--ink);font-size:11px;color:var(--muted)}
 .slide .sl-foot .mark img{height:18px;display:block}
 .slide .kpis{margin:0;gap:12px;grid-template-columns:repeat(4,1fr)}
@@ -72,6 +77,19 @@ body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust
 .slide .vc-stat{font-size:12px;color:var(--slate)}
 .slide .vc-stat b{color:var(--ink)}
 .slide .vc-cap{font-size:12px;line-height:1.3;color:var(--ink);margin-top:3px}
+.slide .vr-grid{display:grid;gap:28px;align-items:start}
+.slide .vr-grid.n1{grid-template-columns:minmax(0,640px)}.slide .vr-grid.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.slide .vr-grid.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.slide .vr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start;min-width:0}
+.slide .vr .vc-phone.md{height:300px}
+.slide .vr-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.slide .vc-an{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}
+.slide .vc-an.empty{font-size:11px;color:var(--muted)}
+.slide .vc-hook{font-size:14px;line-height:1.3;font-weight:700;color:var(--ink)}
+.slide .vc-ov{font-size:12px;line-height:1.35;color:var(--slate)}
+.slide .vc-pts{margin:0;padding-left:14px;display:flex;flex-direction:column;gap:3px}
+.slide .vc-pts li{font-size:12px;line-height:1.3;color:var(--ink)}
+.slide .vc-tags{display:flex;flex-wrap:wrap;gap:5px}
+.slide .vc-tags span{font-size:10px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);padding:2px 6px;color:var(--slate)}
 .slide .sp{display:grid;grid-template-columns:auto 1fr;gap:48px;flex:1;min-height:0}
 .slide .sp-left{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .slide .sp-phones{display:flex;gap:12px}
@@ -171,8 +189,8 @@ body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust
 .slide .pyr-band b,.slide .pyr-band span{color:inherit}
 .slide .pyr-band.b0{background:var(--ink);color:var(--paper)}
 .slide .pyr-band.b1{background:color-mix(in srgb, var(--ink) 65%, var(--clay));color:var(--paper)}
-.slide .pyr-band.b2{background:color-mix(in srgb, var(--ink) 30%, var(--clay))}
-.slide .pyr-band.b3{background:var(--clay)}
+.slide .pyr-band.b2{background:color-mix(in srgb, var(--ink) 30%, var(--clay));color:var(--paper)}
+.slide .pyr-band.b3{background:var(--clay);color:var(--paper)}
 .slide .pyr-band.b4,.slide .pyr-band.b5,.slide .pyr-band.b6{background:color-mix(in srgb, var(--clay) 45%, var(--paper))}
 .slide .sf{display:grid;gap:0}
 .slide .sf.n2{grid-template-columns:repeat(2,1fr)}.slide .sf.n3{grid-template-columns:repeat(3,1fr)}.slide .sf.n4{grid-template-columns:repeat(4,1fr)}.slide .sf.n5{grid-template-columns:repeat(5,1fr)}
@@ -212,7 +230,7 @@ export function slideFrame(opts: { eyebrow: string; title: string; sub?: string;
   const mark = opts.brand.logoSrc && !cover ? `<span class="mark"><img src="${opts.brand.logoSrc}" alt=""></span>` : `<b>${esc(opts.brand.name)}</b>`;
   const coverLogo = cover && opts.brand.logoSrc ? `<div class="cv-logo"><img src="${opts.brand.logoSrc}" alt="${esc(opts.brand.name)}"></div>` : "";
   return `<section class="slide${opts.cls ? ` ${opts.cls}` : ""}" data-slide="${opts.n}"${cover && !opts.brand.logoSrc ? ` data-mark="${esc(opts.brand.name.toUpperCase())}"` : ""}>
-${opts.bare ? "" : `<div class="sl-head"><div data-slot="title"><div class="sl-eyebrow">${esc(opts.eyebrow)}</div><h2 class="sl-title${opts.title.length > 44 ? " long" : ""}">${esc(opts.title)}</h2></div>${opts.sub ? `<div class="sl-sub${opts.sub.length > 40 ? " long" : ""}" data-slot="sub">${esc(opts.sub)}</div>` : ""}</div>`}
+${opts.bare ? "" : `<div class="sl-head"><div data-slot="title"><div class="sl-eyebrow">${esc(opts.eyebrow)}</div><h2 class="sl-title${opts.title.length > 44 ? " long" : ""}${opts.title.length > 64 ? " xlong" : ""}">${esc(opts.title)}</h2></div>${opts.sub ? `<div class="sl-sub${opts.sub.length > 40 ? " long" : ""}" data-slot="sub">${esc(opts.sub)}</div>` : ""}</div>`}
 <div class="sl-body" data-slot="body">${coverLogo}${opts.body}</div>
 <div class="sl-foot"><span>${mark} &nbsp;&middot;&nbsp; ${esc(opts.label)}${opts.source ? ` &nbsp;&middot;&nbsp; <span class="src">Source: ${esc(opts.source)}</span>` : ""}</span><span>${opts.n} / ${opts.total}</span></div>
 </section>`;

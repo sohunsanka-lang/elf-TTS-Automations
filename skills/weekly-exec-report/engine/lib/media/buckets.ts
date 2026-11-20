@@ -22,6 +22,8 @@ export interface VideoRef {
   overview: string | null;
   /** Cruva's top selling points for this video, best first. */
   points: string[];
+  /** Cruva's tags for the video: tone, product integration, face on camera. Empty when unanalysed. */
+  tags?: string[];
 }
 
 /** One ranked slot in a bucket: a video (newW, l30), a creator, a product, an ad creative or a competitor video. */

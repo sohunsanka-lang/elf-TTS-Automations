@@ -214,6 +214,20 @@ Slide space is fixed, so length is enforced: a passage over its cap fails the bu
   slides. Do not recommend them in `workingAds`, `workingAffiliates` or a brief.
 - No em-dashes. Client-facing copy: tight, plain, number-led.
 
+### Video analysis on the cards (after the media step)
+
+The top-creator cards (and product cards, when the deck has no product board) show Cruva's own read of
+each video beside its cover: the top hook, the content overview, the two strongest selling points, and tags
+(tone, product integration, face on camera). The source is the Cruva connector tool `search_videos`
+(CSV, analysis columns only), pulled by `engine/video-analysis.ts calls` / `merge` into
+`video-analysis.json`. When a video has no analysis yet the engine's own copy from the REST pull is used,
+and failing that the card says Cruva has not analysed it. Nobody writes this text by hand.
+
+```bash
+bun skills/weekly-exec-report/engine/video-analysis.ts calls --dir <data dir> --shop <shop_id>   # one search_videos call per card video
+bun skills/weekly-exec-report/engine/video-analysis.ts merge --dir <data dir>                    # CSVs -> video-analysis.json
+```
+
 ### Video media (between Step 2 and Step 5)
 
 Every video slide (spotlights, top creators, top products, creatives, competitor videos) shows only

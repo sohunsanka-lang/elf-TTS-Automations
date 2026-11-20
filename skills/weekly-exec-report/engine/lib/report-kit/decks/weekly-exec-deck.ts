@@ -12,7 +12,7 @@ import { esc } from "../kit/house-skin/index.ts";
 
 const KPI = { label: "string", value: "string", delta: "number?", note: "string?", goodWhen: "string?" };
 const TAG = { tag: "string", title: "string", body: "string" };
-const VIDEO = { title: "string?", handle: "string", url: "string", cover: "string?", cover2: "string?", stats: [{ value: "string", label: "string" }], caption: "string?" };
+const VIDEO = { title: "string?", handle: "string", url: "string", cover: "string?", cover2: "string?", stats: [{ value: "string", label: "string" }], caption: "string?", analysis: { "?": "optional", hook: "string?", overview: "string?", points: "array?", tags: "array?" } };
 const WORKING = {
   "?": "optional",
   coverage: "string",
@@ -307,8 +307,9 @@ const deck: Deck<WeeklyExecData> = {
     creatorCards: {
       sub: "Posts from this week, GMV to date. Cover = each creator's best video",
       items: [
-        { handle: "@creator_one", url: "https://www.tiktok.com/@creator_one/video/1", stats: [{ value: "$21.4K", label: "GMV" }, { value: "9", label: "videos" }], caption: "Best video: the shower routine" },
-        { handle: "@creator_two", url: "https://www.tiktok.com/@creator_two/video/2", stats: [{ value: "$17.3K", label: "GMV" }, { value: "6", label: "videos" }] },
+        { handle: "@creator_one", url: "https://www.tiktok.com/@creator_one/video/1", stats: [{ value: "$21.4K", label: "GMV to date" }, { value: "9", label: "videos, 5 earning" }], analysis: { hook: "Your body deserves skincare too.", overview: "A shelf of body care products with a voiceover on upgrading the shower routine for softer skin.", points: ["Upgrading your shower routine is easy", "Soft, smooth, moisturized skin"], tags: ["casual", "review", "faceless"] } },
+        { handle: "@creator_two", url: "https://www.tiktok.com/@creator_two/video/2", stats: [{ value: "$17.3K", label: "GMV to date" }, { value: "6", label: "videos, 4 earning" }], analysis: { hook: "Stop. Watch this before you buy a body wash.", overview: "A creator tests the wash on camera and compares it with the one she used before.", points: ["Visible exfoliation after one use"], tags: ["energetic", "demo", "face on camera"] } },
+        { handle: "@creator_three", url: "https://www.tiktok.com/@creator_three/video/3", stats: [{ value: "$9.8K", label: "GMV to date" }, { value: "4", label: "videos, 2 earning" }] },
       ],
     },
     products: {
@@ -405,7 +406,7 @@ const deck: Deck<WeeklyExecData> = {
     }
     push(
       d.creatorCards?.items.length
-        ? { eyebrow: "Creators", title: "Top creators this week", sub: capText("creatorCards.sub", d.creatorCards.sub, 90), body: videoGrid(d.creatorCards.items, "creatorCards", { size: "md", max: 4 }) }
+        ? { eyebrow: "Creators", title: "Top creators this week", sub: capText("creatorCards.sub", d.creatorCards.sub, 90), body: videoGrid(d.creatorCards.items, "creatorCards", d.creatorCards.items.some((x) => x.analysis) ? { layout: "row", max: 3 } : { size: "md", max: 4 }) }
         : {
             eyebrow: "Creators",
             title: "Top creators by GMV",
@@ -426,7 +427,7 @@ const deck: Deck<WeeklyExecData> = {
         eyebrow: "Products",
         title: "What sold, and the video selling it",
         sub: capText("products.sub", d.products.sub, 90),
-        body: videoGrid(d.products.items, "products", { size: "md", max: 3 }) + (d.products.takeaway ? `<div class="card summary" data-slot="products.takeaway">${esc(capText("products.takeaway", d.products.takeaway, 200))}</div>` : ""),
+        body: videoGrid(d.products.items, "products", d.products.items.some((x) => x.analysis) ? { layout: "row", max: 3 } : { size: "md", max: 3 }) + (d.products.takeaway ? `<div class="card summary" data-slot="products.takeaway">${esc(capText("products.takeaway", d.products.takeaway, 200))}</div>` : ""),
       });
     }
     if (d.levels?.rows.length) {
@@ -438,7 +439,7 @@ const deck: Deck<WeeklyExecData> = {
           columns(
             "two",
             ranked(d.levels.rows.map((r) => ({ label: r.level, value: r.gmvShare, display: `${r.gmvShare.toFixed(0)}% of GMV · ${money(r.gmv)}` })), "levels"),
-            simpleTable(["Rank", "Creators", "Median videos", "Posted this week"], d.levels.rows.map((r) => [r.level, compact(r.creators), String(r.medianVideos), r.activeThisWeek]), { maxRows: 5, where: "levels.rows" }),
+            simpleTable(["Rank", "Creators", "Median videos", "Posted this week"], d.levels.rows.map((r) => [r.level, compact(r.creators), String(r.medianVideos), r.activeThisWeek]), { maxRows: 5, where: "levels.rows", dense: true }),
           ) +
           (d.funnel ? heading(capText("funnel.title", d.funnel.title, 60)) + stepFunnel(d.funnel.steps) + `<p class="legend">${esc(capText("funnel.note", d.funnel.note, 160))}</p>` : "") +
           `<p class="legend">${esc(capText("levels.note", d.levels.note, 160))}</p>`,
@@ -463,12 +464,14 @@ const deck: Deck<WeeklyExecData> = {
         columns(
           "wide-left",
           trend(d.retention.weeks.map((w) => ({ label: w.week, bar: w.active, line: w.gmv })), { barLabel: "Active creators", lineLabel: "Affiliate GMV", fmtLine: (n) => "$" + compact(n) }),
-          heading("Week over week") + simpleTable(["This week", "Creators"], d.retention.window.map((w) => [w.label, w.value]), { maxRows: 6, where: "retention.window" }),
+          simpleTable(["Week over week", "Creators"], d.retention.window.map((w) => [w.label, w.value]), { maxRows: 6, where: "retention.window", dense: true }),
         ) +
         heading("Monthly cohorts: share posting and earning again in months 1 and 2") +
-        simpleTable(["Cohort", "Creators", "Posted again (m1 / m2)", "Earned again (m1 / m2)"], d.cohorts.slice(-3).map((c) => [c.cohort, compact(c.size), c.posted, c.earned]), { maxRows: 3, where: "cohorts" }) +
-        (d.retention.cohortRead ? `<p class="legend">${esc(capText("retention.cohortRead", d.retention.cohortRead, 160))}</p>` : "") +
-        (d.bottleneck ? `<p class="legend">${esc(capText("bottleneck", d.bottleneck, 200))}</p>` : ""),
+        simpleTable(["Cohort", "Creators", "Posted again (m1 / m2)", "Earned again (m1 / m2)"], d.cohorts.slice(-3).map((c) => [c.cohort, compact(c.size), c.posted, c.earned]), { maxRows: 3, where: "cohorts", dense: true }) +
+        // the cohort read and the sample bottleneck share one legend line: two paragraphs cost a gap the slide does not have
+        (d.retention.cohortRead || d.bottleneck
+          ? `<p class="legend">${[d.retention.cohortRead ? esc(capText("retention.cohortRead", d.retention.cohortRead, 160)) : "", d.bottleneck ? esc(capText("bottleneck", d.bottleneck, 200)) : ""].filter(Boolean).join(" ")}</p>`
+          : ""),
     });
     if (d.ads) {
       push({
@@ -488,7 +491,7 @@ const deck: Deck<WeeklyExecData> = {
       sub: capText("creativesSub", d.creativesSub, 90),
       body:
         (d.creativesByRoi
-          ? columns("wide-left", cards, heading(capText("creativesByRoi.title", d.creativesByRoi.title, 40)) + simpleTable(["Creator", "ROI", "Spend", "Orders"], d.creativesByRoi.rows, { maxRows: 5, where: "creativesByRoi" }) + `<p class="legend">${esc(capText("creativesByRoi.note", d.creativesByRoi.note, 120))}</p>`)
+          ? columns("wide-left", cards, heading(capText("creativesByRoi.title", d.creativesByRoi.title, 40)) + simpleTable(["Creator", "ROI", "Spend", "Orders"], d.creativesByRoi.rows, { maxRows: 5, where: "creativesByRoi", dense: true }) + `<p class="legend">${esc(capText("creativesByRoi.note", d.creativesByRoi.note, 120))}</p>`)
           : cards) + (d.hookClusters.length && !d.creativesByRoi ? bulletList(d.hookClusters, "hookClusters", 3, 150) : ""),
     });
     if (!d.category) {
@@ -528,7 +531,7 @@ deck.stress = {
   workingAffiliates: { coverage: near(140), lead: near(260), traits: nth(6, (i) => ({ label: `Trait label ${i + 1}`, value: "A value near forty chars wide ok" })), hooks: nth(3, () => near(150)), points: nth(3, () => near(150)) },
   takeaways: nth(5, () => near(200)),
   spotlights: { items: nth(2, (i) => ({ tag: "#1 video this week, a tag", title: near(90), video: { handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", cover: PX, cover2: PX, stats: [{ value: "$12,345", label: "GMV to date, near cap" }, { value: "1.2M", label: "Views" }] }, overview: near(330), why: nth(2, () => ({ title: "A why-card title near forty chars", body: near(170) })) })) },
-  creatorCards: { sub: near(90), items: nth(4, (i) => ({ handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "$12,345", label: "GMV" }, { value: "17", label: "videos, 6 earning" }], caption: near(110) })) },
+  creatorCards: { sub: near(90), items: nth(3, (i) => ({ handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "$12,345", label: "GMV to date" }, { value: "17", label: "videos, 6 earning" }], analysis: { hook: near(100), overview: near(150), points: [near(70), near(70)], tags: [near(22), near(22), near(22)] } })) },
   products: { sub: near(90), takeaway: near(200), items: nth(3, (i) => ({ title: "A product name that runs to the cap of 48", handle: `@a_long_creator_handle_${i}`, url: "https://www.tiktok.com/@c/video/1", stats: [{ value: "$12,345", label: "GMV, +123% vs prior" }, { value: "100%", label: "from affiliates" }], caption: near(110) })) },
   levels: { note: near(160), rows: ex.levels!.rows },
   daily: { ...ex.daily!, title: near(70), sub: near(90), dates: Array.from({ length: 35 }, (_, i) => new Date(Date.UTC(2026, 7, 24 + i)).toISOString().slice(0, 10)), highlightFrom: 28, series: nth(3, (k) => ({ label: `Series label near forty chars wide ${k}`, values: nth(35, (i) => (i === 10 ? null : 1_234_000 + i * 9000 * (k + 1))) })), minis: nth(4, (k) => ({ label: `Mini label near thirty c ${k}`, value: "$1,234.5K", note: "a note near its cap of forty char", values: nth(35, (i) => 100 + ((i * 37 * (k + 1)) % 60)) })) },

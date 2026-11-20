@@ -125,6 +125,12 @@ ${S} .vc-title{${LBL};font-size:9.3px;letter-spacing:.06em;color:${INK}}
 ${S} .vc-stat{font-family:var(--font-body);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:${SOFT}}
 ${S} .vc-stat b{font-family:var(--font-body);color:${INK};font-weight:700}
 ${S} .vc-cap{font-size:11px;color:${SOFT}}
+${S} .vc-an{border-top:1px solid ${HAIR}}
+${S} .vc-hook{font-family:var(--font-heading);font-weight:600;font-size:15px;color:${INK}}
+${S} .vc-ov{font-family:var(--font-body);font-size:11.5px;color:${SOFT}}
+${S} .vc-pts li{font-family:var(--font-body);font-size:11.5px;color:${INK}}
+${S} .vc-pts li::marker{color:var(--ed-accent)}
+${S} .vc-tags span{font-family:var(--font-body);font-size:9px;letter-spacing:.1em;border:1px solid ${HAIR};color:${SOFT}}
 ${S} .sp-chip{background:#FFFFFF;border:1px solid ${HAIR};border-radius:0;align-items:center;text-align:center}
 ${S} .sp-chip.alt{background:var(--ed-accent);border-color:var(--ed-accent)}
 ${S} .sp-chip b{font-family:var(--font-heading);font-weight:600;font-size:29px;color:${INK}}
