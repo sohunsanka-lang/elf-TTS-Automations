@@ -116,10 +116,7 @@ contest/incentive surface.
   `data.series[]` of `{ type, total, stats:[{day, value}] }` covering GMV, views, videos and
   spend. Takes flat `date_from` / `date_to`. **READ**
 
-**REST-absent (MCP-only):** `/community/campaigns/participants/list` and
-`/community/campaigns/videos/list` both 404. The Cruva MCP `list_campaign_participants` tool is
-the **only** way to read per-creator `amount_owed` and paid state, so any "who are we about to
-stiff" check has to go through MCP, not REST.
+**Corrected 2026-11-09.** The old 404s were the wrong paths (`.../participants/list`, `.../videos/list`). The real REST routes are `POST /community/campaigns/participants` and `POST /community/campaigns/videos` (also `/community/campaigns/lives`), body `{campaign_id}`. Probed live on CAKES 2026-11-09: participants returns `amount_owed_total`, `amount_owed_note`, `counts` (approved/pending/rejected/under_review) and per-creator rows, so payout checks no longer need the MCP. A missing or wrong `campaign_id` returns 404 `Campaign not found`, which is not the same as the route being absent.
 
 ## 12. Idempotency (standard tier)
 
@@ -211,8 +208,7 @@ These API endpoints don't have a clear MCP equivalent. They're the candidates fo
   `timeseries` boolean.** `timeseries=false` → `/affiliate/videos/list` and
   `/affiliate/crm/list`; `timeseries=true` → `/timeseries/videos` and `/timeseries/affiliates`.
   Neither is an API-only gap.
-- **`list_campaign_participants` — MCP-ONLY, confirmed** (`/community/campaigns/participants/list`
-  is 404). It is the only source for per-creator `amount_owed` / paid state.
+- **`list_campaign_participants` ↔ `POST /community/campaigns/participants` (body `{campaign_id}`)** — REST equivalent confirmed 2026-11-09; the 2026-08-12 "MCP-only" verdict probed the wrong path (`/participants/list`). Both return per-creator `amount_owed` / paid state.
 - **`get_performance_score` / `GET /shop/sps`** — currently 400s `"Cookies expired. Please try
   again in 3-5 minutes."` on **both** MCP and REST, across repeated attempts hours apart. Treat
   as an upstream flake, keep null-tolerant handling, and never fabricate an SPS.
@@ -264,5 +260,4 @@ workflows, tags and lists, so only the envelope is confirmed. Per
 contains is unknown. Do not name a field from these three in a skill until a populated shop has
 been probed.
 
-**Still 404** (re-confirmed 2026-09-04): `/email/campaigns/list`,
-`/community/campaigns/participants/list`, `/shop/sample-funnel`.
+**Still 404** (re-confirmed 2026-11-09): `/shop/sample-funnel`. The other two once listed here were wrong paths: email campaigns live at `/emails/campaigns/list` (plural) and participants at `/community/campaigns/participants` (no `/list`); both 200.

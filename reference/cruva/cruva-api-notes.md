@@ -233,10 +233,7 @@ can't do that" conclusions were wrongly based on:
   `outreach_audience`, `status`, `last_updated_at` and per-campaign `messages_sent` /
   `replies_received`. Campaign copy and estate health are auditable without any extra call.
 
-**Confirmed REST-absent** (404, MCP-only — do not build REST fetchers for these):
-`/community/campaigns/participants/list`, `/community/campaigns/videos/list`, and
-`/email/campaigns/list` (re-confirmed 404 on 2026-09-04). `list_campaign_participants` is the only
-way to read what a creator is **owed**, so incentive-payout checks stay MCP-only.
+**REST-absent list corrected 2026-11-09.** `/email/campaigns/list` 404s because the real path is `/emails/campaigns/list` (plural; 200 on 2026-11-09). **Corrected 2026-11-09.** The old 404s were the wrong paths (`.../participants/list`, `.../videos/list`). The real REST routes are `POST /community/campaigns/participants` and `POST /community/campaigns/videos` (also `/community/campaigns/lives`), body `{campaign_id}`. Probed live on CAKES 2026-11-09: participants returns `amount_owed_total`, `amount_owed_note`, `counts` (approved/pending/rejected/under_review) and per-creator rows, so payout checks no longer need the MCP. A missing or wrong `campaign_id` returns 404 `Campaign not found`, which is not the same as the route being absent.
 
 **`/affiliate/samples/funnel` is NOT absent — corrected 2026-09-04.** This file and
 `cruva-api-reference.md` both recorded it as a 404 and told you to use the MCP's

@@ -171,7 +171,7 @@ Four families this file previously omitted. All **STANDARD** tier, all verified 
 - **`get_community_campaign`** · `POST /community/campaigns/get` — full config incl. tiers and join requirements. · **MCP + API · READ · STANDARD**
 - **`get_community_balance`** · `POST /community/balance` — the payout wallet. **Read this alongside any budget**: a campaign can advertise a $5,000 budget while the wallet holds $0 with zero top-ups, in which case payouts are rejected and creators go unpaid. Budget is an intention; balance is the money. · **MCP + API · READ · STANDARD**
 - **`get_community_stats`** · `POST /community/stats` — day series of community GMV/views/videos/spend. · **MCP + API · READ · STANDARD**
-- **`list_campaign_participants`** — per-creator progress, paid state, and **`amount_owed`**. · **MCP-ONLY · READ · STANDARD**
+- **`list_campaign_participants`** — per-creator progress, paid state, and **`amount_owed`**. · **MCP + REST `/community/campaigns/participants` (2026-11-09) · READ · STANDARD**
 - Write surface (gated): `create_community_campaign`, `update_community_campaign`, `set_community_campaign_status`, `set_campaign_participant_status`, `authorize_campaign_payout`, `record_manual_payout`. · **ACTION · STANDARD**
 
 ---
@@ -192,14 +192,12 @@ keyed equivalent), and the three marketplace video listings (`/intelligence/{cre
 are `list_marketplace_creator_videos` / `list_marketplace_brand_videos` /
 `list_marketplace_product_videos` — see `cruva-mcp-reference.md` §7 and §10.
 
-# Summary of MCP-only gaps (no REST equivalent — verified 404)
+# Summary of MCP-only gaps (no REST equivalent, verified 404)
 
-| Job | MCP tool | Why it matters |
-|---|---|---|
-| What a creator is currently **owed** on a contest/retainer | `list_campaign_participants` | The only view of unpaid creator obligations |
-| Videos/lives posted under a community campaign | `list_campaign_videos`, `list_campaign_lives` | — |
-
-A REST-only client cannot answer these two. Route them through MCP.
+**Removed from this table 2026-11-09: campaign participants, videos and lives.** All three are on
+REST: `POST /community/campaigns/participants`, `/community/campaigns/videos` and
+`/community/campaigns/lives`, each with `{campaign_id}` (participants include `amount_owed`). See
+`cruva-api-endpoints.md`. No MCP-only gaps remain in this table.
 
 **Removed from this table 2026-09-04: the sample funnel.** It was listed here as MCP-only on the
 strength of a 404, but `POST /affiliate/samples/funnel` returns **200** and a richer payload than

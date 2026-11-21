@@ -148,8 +148,8 @@ Stripe-funded wallet that is **separate from a campaign's stated budget**.
 - **`get_community_campaign`** — One campaign's full config: tiers, payout terms, join requirements, guidelines, reminders. **READ**
 - **`get_community_balance`** — The payout wallet: `balance`, top-ups (`total_charges`/`charges_count`), payouts sent (`total_transfers`/`transfers_count`). **The funding check.** A campaign can advertise a $5,000 budget while the wallet holds $0 with zero top-ups; payouts are then rejected and creators go unpaid. Budget is an intention, balance is the money — always read both. **READ**
 - **`get_community_stats`** — Day series of community GMV, views, videos and spend, scoped to one campaign or the whole program. **READ**
-- **`list_campaign_participants`** — Creators in a campaign with progress, payment state and **`amount_owed`**. **MCP-only — there is no REST equivalent** (`/community/campaigns/participants/list` 404s), so this is the sole way to see what a shop currently owes creators. **READ**
-- **`list_campaign_videos`** / **`list_campaign_lives`** — Content posted under a campaign. **READ**
+- **`list_campaign_participants`** — Creators in a campaign with progress, payment state and **`amount_owed`**. REST equivalent: `POST /community/campaigns/participants` with `{campaign_id}` (confirmed 2026-11-09; the earlier "MCP-only" note probed the wrong `/participants/list` path). **READ**
+- **`list_campaign_videos`** / **`list_campaign_lives`** — Content posted under a campaign. REST equivalents: `POST /community/campaigns/videos` and `/community/campaigns/lives` with `{campaign_id}` (confirmed 2026-11-09). **READ**
 - Write surface (gated, never default-on): `create_community_campaign`, `update_community_campaign`, `set_community_campaign_status`, `delete_community_campaign`, `set_campaign_participant_status`, `authorize_campaign_payout`, `record_manual_payout`. **ACTION**
 
 ## 13. Help center
@@ -200,7 +200,7 @@ don't appear. Metrics come from a daily ClickHouse mirror, summed over the windo
 - **`list_outreach_logs`** — Per-message activity log across DM/invite automations and email campaigns: handle, campaign, channel, timestamp, error. Answers "did campaign X message @handle" and "what is failing on Y". **READ**
 - **`search_brand_skus`** — SKU-level catalog search (price, COGS, stock per variant) or per-SKU timeseries performance over a date range. **READ**
 - **`search_refundable_sample_requests`** — Refundable samples (creator buys, brand refunds after posting): reduced status set, refund fields, SKU detail, commission offered. Period totals belong to `get_shop_stats`' refundable stat keys. **READ**
-- **`search_slideshows`** — TikTok photo-mode posts, tracked separately from videos (a slideshow never appears in `search_videos`). Lifetime list or date-window timeseries. **READ**
+- **`search_slideshows`** — (REST renamed 2026-11-09: `/affiliate/carousels/list` + `/timeseries/carousels`; the old `slideshows` paths still answer as aliases. The MCP tool name may follow.) TikTok photo-mode posts, tracked separately from videos (a slideshow never appears in `search_videos`). Lifetime list or date-window timeseries. **READ**
 - **`get_creator_tags`** — See §14g. **READ**
 
 ### 14f. Workflows (trigger-driven creator journeys)
