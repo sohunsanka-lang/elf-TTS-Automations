@@ -33,6 +33,10 @@ write drop files the bot reads (`NATURIUM_BOT_DATA_DIR`). Runbook: `../clients/n
 - [Contest launch](contest-launch/SKILL.md): a Cruva community campaign from a brief, wallet checked first. Writes to Cruva.
 - [Applicant review](applicant-review/SKILL.md): approve or reject campaign applicants on confirmation. Writes to Cruva.
 
+## Creator email
+
+- [Creator-community newsletter](creator-community-newsletter/SKILL.md): creator email templates as a six-artboard Claude Design canvas in Naturium's tokens (default), or a single Figma newsletter frame. Copied from the library. Mode 1's Cruva reads use the MCP, which this repo does not configure (REST only).
+
 ## Supporting
 
 - [Anti-AI design check](anti-ai-design/SKILL.md): any designed HTML (deck, brief, newsletter, page)
