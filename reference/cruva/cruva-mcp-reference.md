@@ -149,7 +149,7 @@ Stripe-funded wallet that is **separate from a campaign's stated budget**.
 - **`get_community_balance`** — The payout wallet: `balance`, top-ups (`total_charges`/`charges_count`), payouts sent (`total_transfers`/`transfers_count`). **The funding check.** A campaign can advertise a $5,000 budget while the wallet holds $0 with zero top-ups; payouts are then rejected and creators go unpaid. Budget is an intention, balance is the money — always read both. **READ**
 - **`get_community_stats`** — Day series of community GMV, views, videos and spend, scoped to one campaign or the whole program. **READ**
 - **`list_campaign_participants`** — Creators in a campaign with progress, payment state and **`amount_owed`**. REST equivalent: `POST /community/campaigns/participants` with `{campaign_id}` (confirmed 2026-11-09; the earlier "MCP-only" note probed the wrong `/participants/list` path). **READ**
-- **`list_campaign_videos`** / **`list_campaign_lives`** — Content posted under a campaign. **READ**
+- **`list_campaign_videos`** / **`list_campaign_lives`** — Content posted under a campaign. REST equivalents: `POST /community/campaigns/videos` and `/community/campaigns/lives` with `{campaign_id}` (confirmed 2026-11-09). **READ**
 - Write surface (gated, never default-on): `create_community_campaign`, `update_community_campaign`, `set_community_campaign_status`, `delete_community_campaign`, `set_campaign_participant_status`, `authorize_campaign_payout`, `record_manual_payout`. **ACTION**
 
 ## 13. Help center

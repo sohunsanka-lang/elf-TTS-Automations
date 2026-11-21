@@ -135,8 +135,11 @@ function candidateRoutes(): Probe[] {
     // field proves the route without creating or toggling anything. Never send a valid body here.
     { path: "/workflows/create", method: "POST", documented: "standard", body: {}, note: "400 \"name is required\" is a pass — nothing is created" },
     { path: "/workflows/toggle", method: "POST", documented: "standard", body: {}, note: "400 \"Missing workflow_id\" is a pass — nothing is toggled" },
-    { path: "/community/campaigns/participants/list", method: "POST", documented: "absent", body: { page_size: 5 }, note: "MCP-only; re-proving the 404" },
-    { path: "/email/campaigns/list", method: "POST", documented: "absent", body: { page_size: 5 }, note: "re-proving the 404" },
+    // Corrected 2026-11-09: the old rows probed /community/campaigns/participants/list and
+    // /email/campaigns/list, which 404, and so kept "confirming" a wrong MCP-only claim. The real
+    // community routes (/community/campaigns/participants, /videos, /lives) answer 404 "Campaign not
+    // found" without a real campaign_id, which this probe reads as "route moved", so they are not probed.
+    { path: "/emails/campaigns/list", method: "POST", documented: "standard", body: { page_size: 5 } },
   ];
 }
 

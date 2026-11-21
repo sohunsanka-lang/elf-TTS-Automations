@@ -192,15 +192,12 @@ keyed equivalent), and the three marketplace video listings (`/intelligence/{cre
 are `list_marketplace_creator_videos` / `list_marketplace_brand_videos` /
 `list_marketplace_product_videos` — see `cruva-mcp-reference.md` §7 and §10.
 
-# Summary of MCP-only gaps (no REST equivalent — verified 404)
+# Summary of MCP-only gaps (no REST equivalent, verified 404)
 
-**Removed from this table 2026-11-09: campaign participants.** `POST /community/campaigns/participants` (body `{campaign_id}`) is a REST twin of `list_campaign_participants`, `amount_owed` included. See `cruva-api-endpoints.md`.
-
-| Job | MCP tool | Why it matters |
-|---|---|---|
-| Videos/lives posted under a community campaign | `list_campaign_videos`, `list_campaign_lives` | — |
-
-A REST-only client cannot answer these two. Route them through MCP.
+**Removed from this table 2026-11-09: campaign participants, videos and lives.** All three are on
+REST: `POST /community/campaigns/participants`, `/community/campaigns/videos` and
+`/community/campaigns/lives`, each with `{campaign_id}` (participants include `amount_owed`). See
+`cruva-api-endpoints.md`. No MCP-only gaps remain in this table.
 
 **Removed from this table 2026-09-04: the sample funnel.** It was listed here as MCP-only on the
 strength of a 404, but `POST /affiliate/samples/funnel` returns **200** and a richer payload than
