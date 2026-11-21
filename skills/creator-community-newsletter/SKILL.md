@@ -122,8 +122,12 @@ One single-frame Figma newsletter (default 1080×1920, 9:16 — inserts into a d
 ## Prerequisites
 
 - **Figma MCP server** enabled and authenticated (`whoami` returns an account) with edit access to the target file.
-- **Brand tokens** in `clients/<client>/configs/brand.json` (colors, typography, `figma_style_names`) — same schema the
-  `/creative-brief` skill uses. Never hardcode a palette; read it from the config.
+- **Brand tokens**, in the same order as Mode 2: `clients/<client>/configs/brand-tokens.json` or
+  `clients/<client>/configs/brand.json` (colors, typography, `figma_style_names` when present), plus
+  `clients/<client>/brand/BRAND.md`. Never hardcode a palette; read it from the config.
+- **Cruva MCP connector**, for real-data mode only. Check it is connected and `list_shops` shows the
+  client's shop. If it is not, stop and say so; do not fall back to masked demo content unless the
+  user asked for demo mode.
 - **Content**: either real Cruva data (Steps 2–5 below) or **masked-but-realistic** demo content for a deck. Which one is
   a decision up front (see Step 0).
 
@@ -134,12 +138,13 @@ One single-frame Figma newsletter (default 1080×1920, 9:16 — inserts into a d
 - **Data mode:** *real* (pull from Cruva) or *masked demo* (plausible, anonymized handles/numbers for a deck — label it
   "structure real, numbers masked"). Default to masked demo unless asked for a live newsletter, since real handles/earnings
   are sensitive.
-- **Brand palette:** load from `configs/brand.json`; if absent, sample the deck/brand site and build tokens first.
+- **Brand palette:** load `configs/brand-tokens.json`, else `configs/brand.json`; only if neither exists, sample the
+  deck/brand site and build tokens first.
 
 ## Step 1 — layout the frame in brand tokens
 
 Open the file (by `file_key`, else create), add one auto-layout frame `newsletter-<DATE>` (vertical, ~32px gap, ~56px
-horizontal padding). Treat `brand.json`'s `colors` / `typography` / `figma_style_names` as the source of truth for every
+horizontal padding). Treat the token file's colors / typography (and `figma_style_names` when present) as the source of truth for every
 fill and text style (headings = the brand's display face; body/UI = its sans). Chips/pills = 999 radius; cards = ~16–20
 radius, ~24–28 padding, 1px hairline border on white. Keep generous whitespace — this is a presentation asset, not a wall
 of text.
@@ -166,8 +171,8 @@ of text.
   boosted-commission / open-offer state.)* Default to sourcing deal rows from the client's brief
   instead — that was always the documented fallback and is now the primary path until a real field
   is found.
-- **E · Personalized brief** — optional per-creator variant: their next angle, derived from `/creator-coaching`'s
-  per-creator read (their last videos vs the winning DNA). Only include when producing personalized copies.
+- **E · Personalized brief** — optional per-creator variant: their next angle, derived from `/content-feedback`'s
+  per-creator read (their last videos vs the `/creative-brief` winning pattern). Only include when producing personalized copies.
 
 ## Step 6 — export & return
 
@@ -180,7 +185,7 @@ PNG paths + one line on anything that didn't render cleanly. To fix a single zon
   anyone; a real send is a separate, human-gated step.
 - **No fabrication of real numbers.** In real-data mode every figure comes from a Cruva read. In demo mode, numbers are
   **masked and labeled** as illustrative ("structure real, numbers masked") — never present masked demo numbers as real.
-- **Brand-token-driven, house chassis.** All fills/type come from `configs/brand.json`, never
+- **Brand-token-driven, house chassis.** All fills/type come from the brand token file (`configs/brand-tokens.json` or `configs/brand.json`), never
   hardcoded colors — applied over a house skin from
   [`reference/design-system.md`](../../reference/design-system.md) (brand tokens recolor the
   accent; the chassis, chip semantics, and `↳` citation style stay house).
