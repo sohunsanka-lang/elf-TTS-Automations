@@ -118,10 +118,23 @@ describe("adaptToKit on the example fixture", () => {
     expect(r.yoy!.rows[0]!.note).toContain("inside the ramp");
   });
 
+  test("overrides that put the cases out of order are refused", () => {
+    expect(() => adaptToKit(withCases({ base: 0.3 }), pull, peers)).toThrow(/worst ≤ base ≤ best/);
+    expect(() => adaptToKit(withCases({ worst: 0.1, base: 0, best: 0.2 }), pull, peers)).toThrow(ProjectionConfigError);
+    expect(adaptToKit(withCases({ worst: -0.05, base: 0.02, best: 0.1 }), pull, peers).scenarios.map((s) => s.growth)).toEqual([-0.05, 0.02, 0.1]);
+  });
+
   test("a seasonality value in the config wins over last year's index", () => {
     const s = adaptToKit({ ...cfg, projection: { ...cfg.projection, seasonality: [null, 1, 1] } }, pull, peers);
     expect(s.yoy!.rows.map((r) => r.used)).toEqual([true, false, false]);
+    expect(s.yoy!.rows[1]!.note).toContain("the account team set 1.00x");
     expect(s.months[3]!.gross).toBe(Math.round(rate * 31));
+  });
+
+  test("the next-$1,000 value is the marginal response at the current month's pace", () => {
+    const r = d.paidLayer!.response!;
+    expect(r.marginalPerDollar).toBeGreaterThan(0);
+    expect(r.marginalPerDollar!).toBeLessThanOrEqual(r.perDollar);
   });
 
   test("placeholders are labelled; implied cohort rows restate the base case", () => {

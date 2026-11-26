@@ -4,7 +4,7 @@
  * The forecast canon (skills/forecast in the library) on the house chassis:
  * 1 creator retention & efficiency → 2 competitor funnel matrix → 3 revenue
  * trend + assumptions → 4 monthly P&L → 5 where each GMV dollar goes →
- * 6 next-month waterfall → 7 scenario bottom line → 8 paid layer →
+ * 6 month waterfall → 7 scenario bottom line → 8 paid layer →
  * 9 sensitivity (forward contribution by monthly growth rate and product cost).
  *
  * The page does no projecting. `months` and `scenarios[].perMonth` arrive
@@ -18,6 +18,9 @@
  * `trend[].adSpend` (section 3), and `paidLayer.response` (section 8, the
  * measured GMV-per-ad-dollar response and the economics of the next $1,000).
  * With `paidLayer`, GMV Max spend is a cost in sections 4 to 7 and 9.
+ *
+ * Sections 5 and 6 cover the month flagged `next`. When that month carries
+ * `booked` it is the current, part-elapsed month and the page says so.
  *
  * The P&L identity is the engine's `pnl()` verbatim (whole-shop: every per-order
  * cost runs on total GMV, commission only on the affiliate slice), so a config
@@ -94,7 +97,15 @@ export interface ForecastData {
     spend: number[];
     note: string;
     /** Measured response: shop GMV/day = organicPerDay + perDollar × GMV Max spend/day, fitted over `months` settled months. */
-    response?: { organicPerDay: number; perDollar: number; r2: number; months: number; maxSpendPerDay: number };
+    response?: {
+      organicPerDay: number;
+      perDollar: number;
+      r2: number;
+      months: number;
+      maxSpendPerDay: number;
+      /** GMV per extra ad dollar at the flagged month's planned daily spend (perDollar inside the measured range, half above it). The page uses perDollar when absent. */
+      marginalPerDollar?: number;
+    };
   };
   footerBasis: string;
 }
@@ -124,7 +135,7 @@ const SCEN_TONE: Record<"down" | "base" | "up", Tone> = { down: "bad", base: "ho
 
 const page: Page<ForecastData> = {
   name: "forecast",
-  description: "Affiliate P&L forecast: creator cohort, peer matrix, GMV trend, monthly P&L, next-month waterfall, down/base/up scenarios.",
+  description: "Affiliate P&L forecast: creator cohort, peer matrix, GMV trend, monthly P&L, month waterfall, down/base/up scenarios.",
   skin: "B",
   shape: {
     brand: "string",
@@ -160,7 +171,7 @@ const page: Page<ForecastData> = {
       rows: [{ label: "string", spend: "number", revenue: "number", orders: "number" }],
       spend: ["number"],
       note: "string",
-      response: { "?": "boolean?", organicPerDay: "number", perDollar: "number", r2: "number", months: "number", maxSpendPerDay: "number" },
+      response: { "?": "boolean?", organicPerDay: "number", perDollar: "number", r2: "number", months: "number", maxSpendPerDay: "number", marginalPerDollar: "number?" },
     },
     footerBasis: "string",
   },
@@ -243,7 +254,7 @@ const page: Page<ForecastData> = {
       ],
       spend: [8000, 9000, 9500, 9800],
       note: "Example: GMV Max spend holds at the recent daily pace in every case.",
-      response: { organicPerDay: 1200, perDollar: 1.8, r2: 0.82, months: 6, maxSpendPerDay: 400 },
+      response: { organicPerDay: 1200, perDollar: 1.8, r2: 0.82, months: 6, maxSpendPerDay: 400, marginalPerDollar: 1.8 },
     },
     footerBasis: "Example data",  },
   render(d, doc) {
@@ -252,6 +263,7 @@ const page: Page<ForecastData> = {
     const pls = d.months.map((m) => ({ m, pl: pnl(m, a) }));
     const fc = d.months.filter((m) => !m.actual);
     const next = pls.find((x) => x.m.next) ?? pls.find((x) => !x.m.actual) ?? pls[0]!;
+    const isCurrent = next.m.booked != null;
     const byLabel = Object.fromEntries(pls.map((x) => [x.m.label, x.pl]));
     const hasAff = d.months.some((m) => m.affiliate != null);
     const sMoney = (n: number) => (n < 0 ? "−" + money(-n) : money(n));
@@ -264,7 +276,7 @@ const page: Page<ForecastData> = {
       eyebrow: "TikTok Shop · Affiliate Program Forecast",
       title: `${esc(d.brand)}: Affiliate P&L Forecast`,
       dek: esc(N.heroDek),
-      metaline: `<b>${esc(d.brand)}</b> &nbsp;·&nbsp; as of ${esc(d.asOf)} &nbsp;·&nbsp; next month: ${esc(next.m.label)}`,
+      metaline: `<b>${esc(d.brand)}</b> &nbsp;·&nbsp; as of ${esc(d.asOf)} &nbsp;·&nbsp; ${isCurrent ? "current month" : "next month"}: ${esc(next.m.label)}`,
       extra: kpiRow(N.heroStats.map((s) => kpiTile({ label: s.label, value: s.value, note: s.note }))),
     });
     const read = banner(`<span class="bh">The read: ${esc(N.read.headline)}</span>${esc(N.read.body)}`, (["", "warn", "alert"].includes(N.read.tone) ? N.read.tone : "") as "" | "warn" | "alert");
@@ -333,7 +345,7 @@ ${strategyCards(N.reasons.map((r) => ({ title: r.title, chip: r.tone === "base" 
     // 4 P&L
     const line = (label: string, f: (p: PL) => number, cls = "", neg = true) =>
       `<tr${cls ? ` class="${cls}"` : ""}><td class="text">${label}</td>${pls.map((x) => `<td class="num">${neg && f(x.pl) ? "(" + money(f(x.pl)) + ")" : sMoney(f(x.pl))}</td>`).join("")}</tr>`;
-    const head = pls.map((x) => `<th class="num">${esc(x.m.label)}${x.m.actual ? " (act)" : x.m.next ? " ▸ next" : ""}${x.m.bookedNote ? `<span class="cap">${esc(x.m.bookedNote)}</span>` : ""}</th>`).join("");
+    const head = pls.map((x) => `<th class="num">${esc(x.m.label)}${x.m.actual ? " (act)" : x.m.next ? (isCurrent ? " ▸ current" : " ▸ next") : ""}${x.m.bookedNote ? `<span class="cap">${esc(x.m.bookedNote)}</span>` : ""}</th>`).join("");
     const hasBooked = d.months.some((m) => m.booked != null);
     const s4 = `${numberedH2(4, "Monthly P&L, base case")}
 <p class="sub">${esc(N.pnlIntro)}</p>
@@ -354,7 +366,7 @@ ${d.paidLayer ? `<tr><td class="text muted">Margin after GMV Max</td>${pls.map((
 </tbody></table>`, { fit: true })}
 <p class="legend">Every per-order cost runs on total GMV; commission only on the affiliate slice. ${d.paidLayer ? "GMV Max spend sits below contribution because its attributed revenue overlaps the GMV above (section 8)." : "Ad spend is not in this P&L (section 8)."}</p>`;
 
-    // 5 where each dollar goes (next month)
+    // 5 where each dollar goes (the flagged month)
     const p = next.pl;
     const nextAds = adsAt(pls.indexOf(next));
     const after = p.contribution - nextAds;
@@ -376,7 +388,7 @@ ${stackBar([
 ${after < 0 ? `<p class="legend">Costs exceed GMV by ${money(-after)} this month, so the bar is drawn against total cost (${money(totalOut)}) and there is no contribution segment.</p>` : ""}`;
 
     // 6 waterfall
-    const s6 = `${numberedH2(6, `Next-month waterfall, ${esc(next.m.label)}`)}
+    const s6 = `${numberedH2(6, `${isCurrent ? "Current-month" : "Next-month"} waterfall, ${esc(next.m.label)}`)}
 ${rankedBars(
       [
         { label: "Total GMV", value: p.gross, display: money(p.gross), tone: "ink" },
@@ -426,16 +438,18 @@ ${banner(esc(N.scenarioBanner), "warn")}`;
     const paidRows = P
       ? P.rows.map((r) => `<tr><td class="text"><b>${esc(r.label)}</b></td><td class="num">${money(r.spend)}</td><td class="num">${money(r.revenue)}</td><td class="num">${r.spend ? (r.revenue / r.spend).toFixed(2) + "x" : "-"}</td><td class="num">${fmt(r.orders)}</td><td class="num">${r.orders ? "$" + (r.spend / r.orders).toFixed(2) : "-"}</td></tr>`).join("")
       : "";
-    // The next $1,000 of spend: GMV from the measured response, contribution at next month's cost structure.
+    // The next $1,000 of spend: GMV from the marginal response, contribution at the flagged month's cost structure.
     const R = P?.response;
     let responseBlock = "";
     if (R) {
-      const dG = 1000 * R.perDollar;
+      const perDollar = R.marginalPerDollar ?? R.perDollar;
+      const halved = R.marginalPerDollar != null && R.marginalPerDollar < R.perDollar;
+      const dG = 1000 * perDollar;
       const scale = p.gross ? (p.gross + dG) / p.gross : 1;
       const dC = pnl({ gross: p.gross + dG, affiliate: p.affiliate * scale, commission: p.commission * scale }, a).contribution - p.contribution;
       const net = dC - 1000;
       responseBlock = `<p class="sub">Across ${R.months} settled months, each extra $1 of daily GMV Max spend has come with <b>$${R.perDollar.toFixed(2)}</b> of shop GMV, on top of about <b>${money(R.organicPerDay)}/day</b> that arrived regardless (fit R² ${R.r2.toFixed(2)}). Above ${money(R.maxSpendPerDay)}/day, the highest month measured, the forecast assumes half that response.</p>
-${banner(`<span class="bh">At the margin:</span> an extra $1,000 of spend in ${esc(next.m.label)} brings about ${money(dG)} of GMV and ${sMoney(dC)} of contribution before ads, so each extra $1,000 ${net >= 0 ? "adds" : "loses"} about ${money(Math.abs(net))} after its own cost. This is a correlation across months, not a lift test, and it uses the cost inputs in section 3.`, net >= 0 ? "" : "warn")}`;
+${banner(`<span class="bh">At the margin:</span> an extra $1,000 of spend in ${esc(next.m.label)} brings about ${money(dG)} of GMV${halved ? ` ($${perDollar.toFixed(2)} per dollar, because the planned spend is already above the highest month measured)` : ""} and ${sMoney(dC)} of contribution before ads, so each extra $1,000 ${net >= 0 ? "adds" : "loses"} about ${money(Math.abs(net))} after its own cost. This is a correlation across months, not a lift test, and it uses the cost inputs in section 3.`, net >= 0 ? "" : "warn")}`;
     }
     const s8 = P
       ? `${numberedH2(8, "Paid layer: GMV Max")}

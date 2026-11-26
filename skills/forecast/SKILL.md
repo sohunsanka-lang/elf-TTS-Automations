@@ -14,8 +14,9 @@ peer capture, a rate or index the account team set, or a labelled placeholder.
 ## Freshness (rules: [`../../reference/FRESHNESS.md`](../../reference/FRESHNESS.md))
 
 - Vendor: cruva. Depends on `reference/cruva/cruva-api-notes.md` (`/shop/stats` needs `stats[]`;
-  `/affiliate/videos/list` pages by `page_offset` with `data.results` + `has_more`; `/ads/campaigns`
-  takes a nested `date_range`). Shapes last probed live 2026-09-28.
+  `/affiliate/videos/list` takes `filters.date_range` with an exclusive `to`, pages by `page_number`
+  with `data.results` + `has_more`, and counts with `just_count`; `/ads/campaigns` takes a nested
+  `date_range`). Shapes last probed live 2026-09-28; the video list form 2026-11-26.
 - Step 0: check those stamps. Stale per FRESHNESS.md §2 → run `/cruva-probe <client>` first.
 - The engine never coalesces a missing stat to 0: a missing key is a `drift` error and the run stops.
 - Peers come from the MCP marketplace brand search, whose `gmv` follows `date_from`/`date_to`. Every
@@ -107,15 +108,24 @@ All projection logic is in `engine/lib/forecast/model.ts`; `adapt-kit.ts` feeds 
 - **Peer growth comps.** For each pair of consecutive windows in the capture, the panel is the category
   brands within `peers.band`x of the brand's GMV **in the earlier window** with at least
   `peers.minVideos` videos. Choosing on the later window would favour brands that grew into range.
+  A panel brand missing from the later export is counted at that export's lowest GMV (the capture's
+  `floors`), an upper bound on its change; dropping it would keep only the brands that held up. The
+  month-to-date comp uses the newest partial window against the same days of the month before.
 - **Scenario rates, derived unless set.** Worst = the lower quartile of the shop's own month-over-month
   changes (never above 0). Base = hold the run rate (0). Best = the latest peer panel's median change
   (never below 0). Derived rates are clamped to ±25% a month. A number in `cases.<case>.growth`
-  replaces that case's rate as given and is labelled as set by the account team.
+  replaces that case's rate as given and is labelled as set by the account team. The cases must still
+  run worst ≤ base ≤ best after the overrides, or the render stops and says which to set.
+- **Last year's windows** feed only the seasonal comp. If they cannot be read (a new shop), the
+  forecast runs with an index of 1 and `forecast.run.json` lists it under `degraded`.
 - **P&L identity.** This is the kit page's `pnl()`. Returns, referral, product cost and shipping run
   on total GMV. Sampling is samples per month × unit product cost. Commission runs only on the
   affiliate slice, split from total GMV at the measured affiliate share. GMV Max spend sits *below*
   contribution, because its attributed revenue overlaps shop GMV; contribution after it is signed.
-- **Cohort** (`lib/forecast/cohort.ts`) comes from the full affiliate video roster: posting creators,
+- **Cohort** (`lib/forecast/cohort.ts`) comes from the full affiliate video roster, read month by
+  month, each range counted first and split until it is at most 2,000 posts; a range that returns
+  less than 99.5% of its count is split and read again, and a single day that still cannot be read
+  whole stops the pull: posting creators,
   retention, new creators, top-50 kept. It is evidence. "(implied)" rows restate the base case as
   creators at the last full month's GMV per creator.
 - **Sensitivity** moves every forward month off the base path at one monthly rate, across the
@@ -138,7 +148,8 @@ through hand-written HTML. It has 9 numbered sections:
 5. where each GMV dollar goes
 6. current-month waterfall, before and after GMV Max
 7. scenario bottom line (cards plus total GMV by month)
-8. paid layer: GMV Max, with the measured response and the next $1,000 of spend
+8. paid layer: GMV Max, with the measured response and the next $1,000 of spend at the current
+   month's planned pace (half the response above the highest month measured)
 9. sensitivity: growth rate × product cost
 
 Eyebrow: `TikTok Shop · Affiliate Program Forecast`. The brand accent may recolour; the chassis

@@ -60,7 +60,7 @@
     {
       "label": "Growth, best case",
       "value": "+7.2% a month",
-      "source": "The median change of 17 scale-matched peers, Sep 1–27 vs Aug 1–27 (7.2%)"
+      "source": "The median change of 17 scale-matched peers, Sep 1–27 vs Aug 1–27 (+7.2%)"
     },
     {
       "label": "Platform referral fee",
@@ -466,7 +466,7 @@
       {
         "title": "C · Best case",
         "tone": "up",
-        "gap": "Example: why this path happens. Modelled at +7.2% a month: the median change of 17 scale-matched peers, Sep 1–27 vs Aug 1–27 (7.2%).",
+        "gap": "Example: why this path happens. Modelled at +7.2% a month: the median change of 17 scale-matched peers, Sep 1–27 vs Aug 1–27 (+7.2%).",
         "todo": "Example: what makes it happen."
       }
     ],
@@ -533,7 +533,8 @@
       "perDollar": 1.89,
       "r2": 0.99,
       "months": 6,
-      "maxSpendPerDay": 387
+      "maxSpendPerDay": 387,
+      "marginalPerDollar": 0.95
     }
   },
   "footerBasis": "Shop data through 2026-09-27 · peers: marketplace GMV, 2026-08-01 to 2026-08-31, Example Category"

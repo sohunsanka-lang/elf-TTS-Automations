@@ -78,8 +78,13 @@ describe("project", () => {
     const p = project({ ...base, current: { ...base.current, daysBooked: 0, mtdGross: 0, mtdSpend: 0 } });
     expect(p.months[0]!.gross).toBeCloseTo(30 * 12_000, 6);
   });
+  test("a spend cut never takes the current month below what is booked", () => {
+    // 5 days left: 5 x 12,000 x 0.5 = 30,000 of run rate, minus 5 x 2 x 4,000 = 40,000 for stopping spend.
+    const p = project({ ...base, current: { ...base.current, seasonal: 0.5, planSpendRemaining: 0 } });
+    expect(p.months[0]!.gross).toBe(240_000);
+    expect(p.scenarios.up[0]).toBe(240_000);
+  });
 });
-
 const cap: PeerCapture = {
   capturedAt: "2026-11-26",
   category: "Beauty",
@@ -127,17 +132,44 @@ describe("comps", () => {
     expect(r.base).toBe(0);
   });
   test("derived rates are clamped and ordered", () => {
-    const hot = { label: "x", prevKey: "a", curKey: "b", self: 0, p25: 0.5, median: 0.9, p75: 1, n: 10, selfPercentile: 0 };
+    const hot = { label: "x", prevKey: "a", curKey: "b", self: 0, p25: 0.5, median: 0.9, p75: 1, n: 10, atFloor: 0, missing: 0, selfPercentile: 0 };
     const r = scenarioRates([-0.9, -0.8, -0.7], hot);
     expect(r.down).toBe(-RATE_CLAMP);
     expect(r.up).toBe(RATE_CLAMP);
+    expect(r.downBasis).toContain("held at the −25% limit");
+    expect(r.upBasis).toContain("held at the +25% limit");
     const flat = scenarioRates([0.1, 0.2], undefined);
     expect(flat.down).toBe(0);
     expect(flat.up).toBe(0);
     expect(flat.upBasis).toContain("no peer comp");
+    expect(flat.downBasis).toContain("was a gain, so the worst case holds the run rate");
+    const falling = scenarioRates([-0.1, 0.1], { ...hot, median: -0.08 });
+    expect(falling.up).toBe(0);
+    expect(falling.upBasis).toContain("(-8.0%) was a decline, so the best case holds the run rate");
+  });
+  test("the newest month-to-date window is compared with the same days of the month before", () => {
+    const w = [
+      { key: "oct", from: "2026-10-01", to: "2026-10-31" },
+      { key: "oct25", from: "2026-10-01", to: "2026-10-25" },
+      { key: "nov25", from: "2026-11-01", to: "2026-11-25" },
+      { key: "oct26", from: "2026-10-01", to: "2026-10-26" },
+      { key: "nov26", from: "2026-11-01", to: "2026-11-26" },
+      { key: "sep26", from: "2026-09-01", to: "2026-09-26" },
+    ];
+    expect(compPairs(w).at(-1)).toEqual({ label: "Nov 1–26 vs Oct 1–26", prevKey: "oct26", curKey: "nov26" });
+    // Mar 1-30 against February: the prior window is all of February.
+    const mar = [{ key: "feb", from: "2026-02-01", to: "2026-02-28" }, { key: "mar30", from: "2026-03-01", to: "2026-03-30" }];
+    expect(compPairs(mar).at(-1)).toMatchObject({ prevKey: "feb", curKey: "mar30" });
+  });
+  test("a panel brand missing from the later export is counted at its floor, or reported when there is none", () => {
+    const gone = { ...cap, brands: cap.brands.map((b) => (b.id === "a" ? { ...b, gmv: { sep: 120, oct25: 120 }, videos: { sep: 200, oct25: 200 } } : b)) };
+    const without = growthComps(gone, { band: 2 });
+    expect(without[0]!).toMatchObject({ n: 1, atFloor: 0, missing: 1 });
+    const floored = growthComps({ ...gone, floors: { oct: 60, nov25: 60 } }, { band: 2 });
+    expect(floored[0]!).toMatchObject({ n: 2, atFloor: 1, missing: 0 });
+    expect(floored[0]!.median).toBeCloseTo((60 / 120 - 1 + 0.1) / 2, 6);
   });
 });
-
 describe("yoyComp", () => {
   test("inside the launch ramp it is shown, not used", () => {
     const y = yoyComp({ label: "Dec", target: { gross: 310, days: 31 }, ref: { gross: 70, days: 7 }, monthsSinceLaunch: 2 });

@@ -1,6 +1,6 @@
 {
   "source": "clankers-report-kit",
-  "commit": "644353e",
+  "commit": "606639a",
   "synced": "2026-11-26",
   "files": {
     "kit/report-chassis/components.ts": "dc21c7e1120c8ff3",
@@ -30,7 +30,7 @@
     "pages/gmv-max-weekly-audit.ts": "098e6e58e610fc43",
     "pages/program-diagnostic.ts": "b54958ee78f057c8",
     "pages/index.ts": "60a489c6f8d45069",
-    "pages/forecast.ts": "7d4e170f32f27c49",
+    "pages/forecast.ts": "0dd0f23919e1ec3a",
     "pages/creative-brief.ts": "4c08da5fc49f1dba",
     "decks/weekly-exec-deck.ts": "3e6534b69ba245e0",
     "decks/index.ts": "7bd04e56de967326",

@@ -10,7 +10,7 @@
 import { buildCohort, type CohortRow } from "./cohort.ts";
 import type { ForecastPull, MonthPull, Period, PeriodPull } from "./pull.ts";
 import {
-  expandCapture, fitGmvMax, growthComps, isFullMonth, matrixPeers, project, RAMP_MONTHS, scenarioRates, yoyComp,
+  expandCapture, fitGmvMax, growthComps, isFullMonth, matrixPeers, project, RAMP_MONTHS, scenarioRates, spendDelta, yoyComp,
   type GrowthComp, type PeerCaptureFile, type YoyComp,
 } from "./model.ts";
 
@@ -109,7 +109,7 @@ export interface KitForecastData {
     rows: Array<{ label: string; spend: number; revenue: number; orders: number }>;
     spend: number[];
     note: string;
-    response?: { organicPerDay: number; perDollar: number; r2: number; months: number; maxSpendPerDay: number };
+    response?: { organicPerDay: number; perDollar: number; r2: number; months: number; maxSpendPerDay: number; marginalPerDollar?: number };
   };
   footerBasis: string;
 }
@@ -318,6 +318,11 @@ export function adaptToKit(cfg: ClientForecastConfig, pull: ForecastPull, captur
     const o = caseRate(P_.cases[key]);
     if (o != null) rateOf[key] = { r: o, basis: `set by the account team (the model's rate was ${rateLabel(rateOf[key].r)})` };
   }
+  if (!(rateOf.worst.r <= rateOf.base.r && rateOf.base.r <= rateOf.best.r)) {
+    throw new ProjectionConfigError([
+      `case rates must run worst ≤ base ≤ best, got worst ${rateLabel(rateOf.worst.r)}, base ${rateLabel(rateOf.base.r)}, best ${rateLabel(rateOf.best.r)} after the overrides in projection.cases. Set the other cases' growth too, or remove the override.`,
+    ]);
+  }
 
   // Projection.
   const mtd = partial?.stats ?? null;
@@ -390,6 +395,14 @@ export function adaptToKit(cfg: ClientForecastConfig, pull: ForecastPull, captur
   const trend = pull.months.slice(-11).map((m) => ({ label: labelOf(m, year), gmv: r0(m.stats.total_gmv), affiliate: r0(m.stats.affiliate_gmv), videos: m.stats.videos_posted, adSpend: r0(m.stats.ad_spend) }));
 
   // GMV Max: cost line in every month; measured layer from the campaign pull.
+  /** GMV per extra ad dollar at the current month's planned pace, through the same response the projection uses (halved above the measured range). */
+  const marginalPerDollar = () => {
+    const m0 = P.months[0]!;
+    const days = cur.booked ? cur.days - cur.booked : cur.days;
+    if (days <= 0) return fit.k ?? 0;
+    const perDay = (m0.adSpend - (cur.booked ? mtd?.ad_spend ?? 0 : 0)) / days;
+    return spendDelta(fit, days, perDay, perDay + 1000 / days) / 1000;
+  };
   let paidLayer: KitForecastData["paidLayer"];
   const anySpend = settled.some((m) => m.stats.ad_spend > 0) || P.months.some((m) => m.adSpend > 0);
   if (cfg.gmvMax?.include !== false && anySpend) {
@@ -410,7 +423,7 @@ export function adaptToKit(cfg: ClientForecastConfig, pull: ForecastPull, captur
           ? `Spend follows the plan in section 3 where one is set, and the last ${trailingDays} days' pace of $${fmtN(P.spendPerDay)}/day elsewhere; GMV moves with the measured response.`
           : `The forecast holds GMV Max spend at the last ${trailingDays} days' pace of $${fmtN(P.spendPerDay)}/day in every case.`) +
         (fit.k == null ? ` The spend response is not used: ${fit.reason}.` : ""),
-      ...(fit.k != null ? { response: { organicPerDay: r0(fit.organicPerDay), perDollar: +fit.k.toFixed(2), r2: +fit.r2.toFixed(2), months: fit.n, maxSpendPerDay: r0(fit.maxSpendPerDay) } } : {}),
+      ...(fit.k != null ? { response: { organicPerDay: r0(fit.organicPerDay), perDollar: +fit.k.toFixed(2), r2: +fit.r2.toFixed(2), months: fit.n, maxSpendPerDay: r0(fit.maxSpendPerDay), marginalPerDollar: +marginalPerDollar().toFixed(2) } } : {}),
     };
   }
 
@@ -449,12 +462,23 @@ export function adaptToKit(cfg: ClientForecastConfig, pull: ForecastPull, captur
     ? {
         intro: capNote,
         rows: comps.map((c) => ({ label: c.label, self: c.self, p25: c.p25, median: c.median, p75: c.p75, percentile: c.selfPercentile, n: c.n })),
-        note: "Marketplace GMV is a different basis from the shop's own figures, so this compares changes, never levels. The upside case uses the latest median.",
+        note:
+          "Marketplace GMV is a different basis from the shop's own figures, so this compares changes, never levels. The upside case uses the latest median." +
+          comps
+            .filter((c) => c.atFloor || c.missing)
+            .map((c) =>
+              (c.atFloor ? ` ${c.label}: ${c.atFloor} panel brand${c.atFloor > 1 ? "s" : ""} fell out of the later export and ${c.atFloor > 1 ? "are" : "is"} counted at its lowest GMV, an upper bound on the change.` : "") +
+              (c.missing ? ` ${c.label}: ${c.missing} panel brand${c.missing > 1 ? "s" : ""} missing from the later export ${c.missing > 1 ? "are" : "is"} left out (the capture has no floor for it), so the median leans high.` : ""),
+            )
+            .join(""),
       }
     : undefined;
   const yoyBlock: KitForecastData["yoy"] = {
     intro: `${cfg.brand}'s own daily GMV in each forecast period last year, against last year's version of the last ${trailingDays} days. An index is used as a seasonal lift only when last year's month was at least ${RAMP_MONTHS} months after launch; a launch-ramp month measures growth, not season.`,
-    rows: yoy.map((y) => ({ label: y.label, index: y.index == null ? null : +y.index.toFixed(2), used: y.usable && P_.seasonality?.[yoy.indexOf(y)] == null, note: y.note })),
+    rows: yoy.map((y, i) => {
+      const set = P_.seasonality?.[i];
+      return { label: y.label, index: y.index == null ? null : +y.index.toFixed(2), used: y.usable && set == null, note: set != null ? `not used: the account team set ${set.toFixed(2)}x for this month; last year's index is shown for reference` : y.note };
+    }),
   };
 
   return {

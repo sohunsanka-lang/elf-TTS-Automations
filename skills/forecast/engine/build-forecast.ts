@@ -79,8 +79,12 @@ async function doPull(cfg: ClientForecastConfig, outDir: string): Promise<string
 
   const stats = await pullMonthlyStats(t, windows);
   if (!stats.ok) die(`pull failed, ${explain(stats.error)}`);
-  const periods = await pullPeriods(t, periodPlan(windowEnd, cfg.projection.horizon, cfg.projection.trailingDays ?? 14));
+  const plan = periodPlan(windowEnd, cfg.projection.horizon, cfg.projection.trailingDays ?? 14);
+  const periods = await pullPeriods(t, plan.filter((p) => !p.key.startsWith("ly-")));
   if (!periods.ok) die(`pull failed, ${explain(periods.error)}`);
+  // Last year's windows only feed the seasonal comp; a shop with no history there still gets a forecast.
+  const ly = await pullPeriods(t, plan.filter((p) => p.key.startsWith("ly-")));
+  if (!ly.ok && ly.error.kind === "auth") die(`pull failed, ${explain(ly.error)}`);
   const vids = await pullVideos(t, windows[0]!.from, windowEnd);
   if (!vids.ok) die(`pull failed, ${explain(vids.error)}`);
   const adMonths = Math.max(cfg.pull.cohortMonths, (cfg.pull.fitMonths ?? 6) + 1);
@@ -91,10 +95,11 @@ async function doPull(cfg: ClientForecastConfig, outDir: string): Promise<string
     windowEnd,
     pulledAt: new Date().toISOString(),
     months: stats.value,
-    periods: periods.value,
+    periods: [...periods.value, ...(ly.ok ? ly.value : [])],
     videos: vids.value,
     gmvMax: ads && ads.ok ? ads.value : null,
     ...(ads && !ads.ok ? { gmvMaxError: ads.error } : {}),
+    ...(!ly.ok ? { lastYearError: ly.error } : {}),
   };
   mkdirSync(outDir, { recursive: true });
   const inputs = join(outDir, "forecast.inputs.json");
@@ -148,6 +153,7 @@ async function doRender(cfg: ClientForecastConfig, inputsPath: string, outPath: 
 
   const degraded: Degraded[] = [];
   if (pull.gmvMaxError) degraded.push({ step: "gmv-max", reason: `${pull.gmvMaxError.kind}: ${pull.gmvMaxError.detail}`, fallback: "section 8 omitted; contribution shown before ad spend" });
+  if (pull.lastYearError) degraded.push({ step: "last-year", reason: `${pull.lastYearError.kind}: ${pull.lastYearError.detail}`, fallback: "no seasonal comp; index 1 unless the config sets projection.seasonality" });
   if (!brandPath || !existsSync(brandPath)) degraded.push({ step: "brand", reason: "no brand-tokens.json", fallback: "house accent" });
   if (!logo) degraded.push({ step: "logo", reason: "no logo file", fallback: "brand name in text" });
   if (!capture) degraded.push({ step: "peers", reason: "no peers.capture in the config", fallback: `${cfg.comps?.rows?.length ? "hand-filled matrix rows" : "no matrix"}; no growth comps; the best case holds the run rate unless the config sets its rate` });

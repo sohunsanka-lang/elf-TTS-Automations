@@ -12,8 +12,11 @@
  * Shapes (probed 2026-09-28 on a live shop; see reference/cruva/cruva-api-notes.md):
  *   POST /shop/stats            {date_range:{from,to}, stats:[...]}  → stats[] of {key,total_count}
  *                               (at top level or under data). `stats[]` is required by the API.
- *   POST /affiliate/videos/list {date_from,date_to,page_size,page_offset,...} → data.results[] +
- *                               data.has_more. Pages by page_offset (at most 10000); post_time is MM/DD/YYYY.
+ *   POST /affiliate/videos/list {page_size,page_number,filters:{date_range:{from,to},sort_by,...}}
+ *                               → data.results[] + data.has_more; {just_count:true,filters:{date_range}}
+ *                               → data.total_count. date_range is midnight instants, `to` exclusive;
+ *                               the flat date_from/date_to form is ignored (lifetime rows, measured
+ *                               2026-11-26). Paging stops at offset 10000; post_time is MM/DD/YYYY.
  *   POST /ads/campaigns         {date_range:{from,to}, page_size} → data.campaigns[]
  *
  * The run-rate and last-year windows reuse /shop/stats with only total_gmv and ad_spend.
@@ -175,79 +178,113 @@ export interface VideoRow {
   gmv: number;
 }
 
-/** The list refuses a page_offset above this ("Maximum offset is 10000", observed 2026-11-26). */
+/** The list refuses a page offset above this ("Maximum offset is 10000", measured 2026-09-24 and 2026-11-26). */
 export const MAX_OFFSET = 10000;
+/** Deep pages drift (a 15-day range of ~5,300 posts lost 3%, measured 2026-09-24), so ranges are split to at most this many posts. */
+export const CHUNK = 2000;
+/** A range that returns fewer distinct videos than this share of its count is split and fetched again. */
+const COVERAGE = 0.995;
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const addDays = (d: string, n: number) => isoDay(Date.parse(`${d}T00:00:00Z`) + n * 864e5);
+const spanDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
 
-/** [from, to] cut at calendar-month boundaries. */
-export function monthRanges(from: string, to: string): Array<[string, string]> {
+/**
+ * Days `from` through `toInclusive` as half-open [start, end) ranges cut at month starts. The list
+ * reads `filters.date_range` as midnight instants with `to` exclusive, so a month is [1st, 1st of
+ * the next month) and a single day is [d, d + 1).
+ */
+export function monthRanges(from: string, toInclusive: string): Array<[string, string]> {
+  const end = addDays(toInclusive, 1);
   const out: Array<[string, string]> = [];
   let a = from;
-  while (a <= to) {
+  while (a < end) {
     const [y, m] = a.split("-").map(Number) as [number, number];
-    const end = isoDay(Date.UTC(y, m, 0));
-    const b = end < to ? end : to;
+    const next = isoDay(Date.UTC(y, m, 1));
+    const b = next < end ? next : end;
     out.push([a, b]);
-    a = isoDay(Date.parse(b) + 864e5);
+    a = b;
   }
   return out;
 }
 
-/**
- * The affiliate video roster posted between `from` and `to`. Fetched one calendar month at a time,
- * because the list cannot page past MAX_OFFSET; a range that still reaches the cap is halved and
- * fetched again (rows are de-duplicated by video id, so the overlap costs calls, not accuracy).
- */
-export async function pullVideos(t: Transport, from: string, to: string, maxRows = 200000): Promise<Result<VideoRow[]>> {
-  const rows: VideoRow[] = [];
-  const seen = new Set<string>();
-  const PAGE = 100;
-  const ranges = monthRanges(from, to);
-  while (ranges.length && rows.length < maxRows) {
-    const [a, b] = ranges.shift()!;
-    const inRange = new Set<string>();
-    let complete = false;
-    for (let offset = 0; offset <= MAX_OFFSET; offset += PAGE) {
-      const ctx = `/affiliate/videos/list ${a}..${b} offset ${offset}`;
-      const r = await post(t, "/affiliate/videos/list", {
-        date_from: a,
-        date_to: b,
-        page_size: PAGE,
-        page_offset: offset,
-        page_number: offset / PAGE + 1,
-        sort_by: "gmv",
-        sort_direction: "desc",
-      });
-      if (!r.ok) return fail(r.error.kind, ctx, r.error.detail);
-      const data = r.value?.data;
-      if (!data || !Array.isArray(data.results)) return fail("drift", ctx, "expected data.results[]");
-      let fresh = 0;
-      for (const v of data.results) {
-        const id = String(v?.video_id ?? v?.id ?? "");
-        if (!id || inRange.has(id)) continue;
-        if (typeof v.handle !== "string" || typeof v.post_time !== "string") return fail("drift", ctx, "video row without handle or post_time");
-        inRange.add(id);
-        fresh++;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        rows.push({ id, handle: v.handle, postTime: v.post_time, gmv: typeof v.gmv === "number" ? v.gmv : 0 });
-      }
-      // Stop on the API's own signal, or when a page repeats (the offset was ignored).
-      if (!data.has_more || fresh === 0) {
-        complete = true;
-        break;
-      }
-    }
-    if (complete) continue;
-    if (a === b) return fail("http", `/affiliate/videos/list ${a}`, `more than ${MAX_OFFSET + PAGE} videos were posted on ${a}; the list cannot page past offset ${MAX_OFFSET}`);
-    const mid = isoDay(Date.parse(a) + Math.floor((Date.parse(b) - Date.parse(a)) / 864e5 / 2) * 864e5);
-    ranges.unshift([a, mid], [isoDay(Date.parse(mid) + 864e5), b]);
-  }
-  if (!rows.length) return fail("empty", "/affiliate/videos/list", `no affiliate videos between ${from} and ${to}`);
-  return ok(rows);
+async function countPosted(t: Transport, from: string, to: string): Promise<Result<number>> {
+  const ctx = `/affiliate/videos/list count ${from}..${to}`;
+  const r = await post(t, "/affiliate/videos/list", { just_count: true, filters: { date_range: { from, to } } });
+  if (!r.ok) return fail(r.error.kind, ctx, r.error.detail);
+  const n = r.value?.data?.total_count;
+  return typeof n === "number" ? ok(n) : fail("drift", ctx, "expected data.total_count");
 }
-// ───────────────────────── GMV Max (paid layer) ─────────────────────────
+
+/** Every page of one range, oldest post first; returns how many distinct videos the range gave. */
+async function pullRange(t: Transport, from: string, to: string, count: number, rows: Map<string, VideoRow>): Promise<Result<number>> {
+  const PAGE = 100;
+  const got = new Set<string>();
+  for (let page = 1; page <= Math.ceil(count / PAGE) + 1; page++) {
+    const ctx = `/affiliate/videos/list ${from}..${to} page ${page}`;
+    const r = await post(t, "/affiliate/videos/list", {
+      page_size: PAGE,
+      page_number: page,
+      filters: { date_range: { from, to }, sort_by: "post_time", sort_direction: "asc" },
+    });
+    if (!r.ok) return fail(r.error.kind, ctx, r.error.detail);
+    const data = r.value?.data;
+    if (!data || !Array.isArray(data.results)) return fail("drift", ctx, "expected data.results[]");
+    for (const v of data.results) {
+      const id = String(v?.video_id ?? v?.id ?? "");
+      if (!id) continue;
+      if (typeof v.handle !== "string" || typeof v.post_time !== "string") return fail("drift", ctx, "video row without handle or post_time");
+      got.add(id);
+      if (!rows.has(id)) rows.set(id, { id, handle: v.handle, postTime: v.post_time, gmv: typeof v.gmv === "number" ? v.gmv : 0 });
+    }
+    if (!data.has_more || !data.results.length) break;
+  }
+  return ok(got.size);
+}
+
+/**
+ * The affiliate video roster posted from `from` through `to` (inclusive days). Each month is counted
+ * first; a range over CHUNK posts is halved by date until it fits, and a range that comes back short
+ * of its count is halved and fetched again. A single day that still cannot be read whole stops the
+ * pull: a partial roster would undercount creators without saying so.
+ */
+export async function pullVideos(t: Transport, from: string, to: string): Promise<Result<VideoRow[]>> {
+  const rows = new Map<string, VideoRow>();
+  const queue: Array<{ from: string; to: string; count: number }> = [];
+  const halve = async (c: { from: string; to: string }): Promise<Result<Array<{ from: string; to: string; count: number }>>> => {
+    const mid = addDays(c.from, Math.floor(spanDays(c.from, c.to) / 2));
+    const left = await countPosted(t, c.from, mid);
+    if (!left.ok) return left;
+    const right = await countPosted(t, mid, c.to);
+    if (!right.ok) return right;
+    return ok([{ from: c.from, to: mid, count: left.value }, { from: mid, to: c.to, count: right.value }]);
+  };
+  for (const [a, b] of monthRanges(from, to)) {
+    const n = await countPosted(t, a, b);
+    if (!n.ok) return n;
+    if (n.value > 0) queue.push({ from: a, to: b, count: n.value });
+  }
+  while (queue.length) {
+    const c = queue.shift()!;
+    const splittable = spanDays(c.from, c.to) >= 2;
+    if (c.count > CHUNK && splittable) {
+      const h = await halve(c);
+      if (!h.ok) return h;
+      queue.unshift(...h.value.filter((x) => x.count > 0));
+      continue;
+    }
+    if (c.count > MAX_OFFSET) return fail("http", `/affiliate/videos/list ${c.from}..${c.to}`, `${c.count} videos were posted in one day; the list cannot page past offset ${MAX_OFFSET}`);
+    const got = await pullRange(t, c.from, c.to, c.count, rows);
+    if (!got.ok) return got;
+    if (got.value >= c.count * COVERAGE) continue;
+    if (!splittable) return fail("drift", `/affiliate/videos/list ${c.from}..${c.to}`, `the list returned ${got.value} of the ${c.count} videos it counted for this day`);
+    const h = await halve(c);
+    if (!h.ok) return h;
+    queue.unshift(...h.value.filter((x) => x.count > 0));
+  }
+  if (!rows.size) return fail("empty", "/affiliate/videos/list", `no affiliate videos between ${from} and ${to}`);
+  return ok([...rows.values()]);
+}// ───────────────────────── GMV Max (paid layer) ─────────────────────────
 
 export interface AdsMonth {
   key: string;
@@ -292,4 +329,6 @@ export interface ForecastPull {
   /** Null when the ads endpoint was unreadable; the CLI records it as degraded. */
   gmvMax: AdsMonth[] | null;
   gmvMaxError?: PullError;
+  /** Set when last year's windows could not be read; the forecast then runs without a seasonal comp. */
+  lastYearError?: PullError;
 }

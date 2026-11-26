@@ -137,6 +137,8 @@ export interface PeerCapture {
   minVideos: number;
   windows: PeerWindow[];
   brands: PeerBrand[];
+  /** window key → the lowest GMV in that export. A brand absent from a window sold less than this (or left the category). */
+  floors?: Record<string, number>;
 }
 
 /** On disk a brand's figures are arrays aligned to `windows` (null = absent from that export), which keeps the committed file small. */
@@ -165,6 +167,10 @@ export interface GrowthComp {
   p75: number | null;
   /** Peers in the panel for this pair. */
   n: number;
+  /** Panel brands missing from the later export, counted at that export's floor (an upper bound on their change). */
+  atFloor: number;
+  /** Panel brands missing from the later export with no floor recorded for it; left out, so the median leans high. */
+  missing: number;
   /** Share of peers this shop grew faster than, 0..1. */
   selfPercentile: number | null;
 }
@@ -189,9 +195,12 @@ export function compPairs(windows: readonly PeerWindow[]): { label: string; prev
   for (let i = 1; i < full.length; i++) {
     out.push({ label: `${monLabel(full[i - 1]!.from)} → ${monLabel(full[i]!.from)}`, prevKey: full[i - 1]!.key, curKey: full[i]!.key });
   }
-  const partial = windows.filter((w) => w.from.endsWith("-01") && !isFullMonth(w)).sort((a, b) => b.from.localeCompare(a.from));
+  // The newest month-to-date window (latest start, then latest end), against the same days of the month before.
+  const partial = windows.filter((w) => w.from.endsWith("-01") && !isFullMonth(w)).sort((a, b) => b.from.localeCompare(a.from) || b.to.localeCompare(a.to));
   const cur = partial[0];
-  const prior = cur && partial.find((w) => w !== cur && dayOf(w.to) === dayOf(cur.to) && w.from < cur.from);
+  const prevFrom = cur && new Date(Date.UTC(Number(cur.from.slice(0, 4)), Number(cur.from.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10);
+  const prevTo = prevFrom && `${prevFrom.slice(0, 8)}${String(Math.min(dayOf(cur!.to), dayOf(lastDayOfMonth(prevFrom)))).padStart(2, "0")}`;
+  const prior = cur && windows.find((w) => w.from === prevFrom && w.to === prevTo);
   if (cur && prior) {
     out.push({ label: `${monLabel(cur.from)} 1–${dayOf(cur.to)} vs ${monLabel(prior.from)} 1–${dayOf(prior.to)}`, prevKey: prior.key, curKey: cur.key });
   }
@@ -212,15 +221,22 @@ export function growthComps(cap: PeerCapture, opts: { band?: number; minVideos?:
     const selfPrev = self?.gmv[prevKey];
     const selfCur = self?.gmv[curKey];
     const selfChange = selfPrev && selfCur != null ? selfCur / selfPrev - 1 : null;
-    const changes = selfPrev
-      ? cap.brands
-          .filter((b) => b.id !== cap.selfBrandId)
-          .filter((b) => {
-            const p = b.gmv[prevKey];
-            return p != null && p >= selfPrev / band && p <= selfPrev * band && (b.videos[prevKey] ?? 0) >= minVideos && b.gmv[curKey] != null;
-          })
-          .map((b) => b.gmv[curKey]! / b.gmv[prevKey]! - 1)
+    // The panel is fixed on the earlier window. A panel brand absent from the later export is kept at
+    // that export's floor: dropping it would leave only the brands that held up.
+    const panel = selfPrev
+      ? cap.brands.filter((b) => {
+          const p = b.gmv[prevKey];
+          return b.id !== cap.selfBrandId && p != null && p >= selfPrev / band && p <= selfPrev * band && (b.videos[prevKey] ?? 0) >= minVideos;
+        })
       : [];
+    const floor = cap.floors?.[curKey];
+    let atFloor = 0, missing = 0;
+    const changes: number[] = [];
+    for (const b of panel) {
+      const cur = b.gmv[curKey] ?? (floor != null ? (atFloor++, floor) : null);
+      if (cur == null) { missing++; continue; }
+      changes.push(cur / b.gmv[prevKey]! - 1);
+    }
     return {
       label, prevKey, curKey,
       self: selfChange,
@@ -228,6 +244,8 @@ export function growthComps(cap: PeerCapture, opts: { band?: number; minVideos?:
       median: medianOf(changes),
       p75: quantile(changes, 0.75),
       n: changes.length,
+      atFloor,
+      missing,
       selfPercentile: selfChange != null && changes.length ? changes.filter((c) => c < selfChange).length / changes.length : null,
     };
   });
@@ -331,7 +349,8 @@ export function project(inp: ProjectionInput): Projection {
   const remDays = Math.max(0, c.days - c.daysBooked);
   const remSpend = c.planSpendRemaining ?? spendRate * remDays;
   const remEffect = remDays ? spendDelta(inp.fit, remDays, spendRate, remSpend / remDays) : 0;
-  const curGross = c.mtdGross + remDays * rate * c.seasonal + remEffect;
+  // A spend cut can move the remaining days below zero on the fitted line; booked GMV is never given back.
+  const curGross = Math.max(c.mtdGross, c.mtdGross + remDays * rate * c.seasonal + remEffect);
   const months: ProjectedMonth[] = [
     { label: c.label, days: c.days, gross: curGross, adSpend: c.mtdSpend + remSpend, booked: c.mtdGross, spendEffect: remEffect, steps: 0 },
   ];
@@ -353,11 +372,23 @@ export function scenarioRates(ownMoms: readonly number[], latestComp: GrowthComp
   const down = clamp(Math.min(p25 ?? 0, 0), -RATE_CLAMP, 0);
   const peer = latestComp?.median ?? null;
   const up = clamp(Math.max(peer ?? 0, 0), 0, RATE_CLAMP);
+  const pct = (x: number) => `${x > 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
+  const limit = `${(RATE_CLAMP * 100).toFixed(0)}%`;
+  const ownText = p25 == null ? "" : `the lower quartile of this shop's own month-over-month changes (${pct(p25)})`;
+  const peerText = peer == null ? "" : `the median change of ${latestComp!.n} scale-matched peers, ${latestComp!.label} (${pct(peer)})`;
   return {
     down,
     base: 0,
     up,
-    downBasis: p25 == null ? "no settled month-over-month history" : `the lower quartile of this shop's own month-over-month changes (${(p25 * 100).toFixed(1)}%)`,
-    upBasis: peer == null ? "no peer comp was captured" : `the median change of ${latestComp!.n} scale-matched peers, ${latestComp!.label} (${(peer * 100).toFixed(1)}%)`,
+    downBasis:
+      p25 == null ? "no settled month-over-month history"
+      : p25 > 0 ? `${ownText} was a gain, so the worst case holds the run rate`
+      : p25 < -RATE_CLAMP ? `${ownText}, held at the −${limit} limit`
+      : ownText,
+    upBasis:
+      peer == null ? "no peer comp was captured"
+      : peer < 0 ? `${peerText} was a decline, so the best case holds the run rate`
+      : peer > RATE_CLAMP ? `${peerText}, held at the +${limit} limit`
+      : peerText,
   };
 }
