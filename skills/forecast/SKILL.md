@@ -87,6 +87,13 @@ No default shop ids, paths or rates live in the engine.
    - Read `forecast.run.json` `degraded`.
    - Placeholders are listed in the assumptions table; say so when you send.
 
+## Running it from Claude chat
+
+[`claude-chat.md`](claude-chat.md) is a self-contained version for a Claude chat session with the
+Cruva connector and no repo: the same method, restated for hand computation over MCP reads, with
+a markdown output in the same section order. It is a working forecast for the account team; the
+client page still comes from step 3. Keep it in step with the Method below when the engine changes.
+
 ## Method (what the engine computes)
 
 All projection logic is in `engine/lib/forecast/model.ts`; `adapt-kit.ts` feeds it from the pull.
