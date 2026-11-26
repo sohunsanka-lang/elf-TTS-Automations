@@ -50,5 +50,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
       - name: New environment variables are listed in .env.example
-        run: python3 .github/scripts/check_env_vars.py "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bun .github/scripts/check-env-vars.ts "$BASE" "$HEAD"
