@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { monthWindows, parseStats, pullGmvMax, pullMonthlyStats, pullVideos, STAT_KEYS, type Transport } from "../lib/forecast/pull.ts";
+import { MAX_OFFSET, monthRanges, monthWindows, parseStats, pullGmvMax, pullMonthlyStats, pullPeriods, pullVideos, STAT_KEYS, type Transport } from "../lib/forecast/pull.ts";
 
 /** A transport whose fetch answers from a queue of canned responses. */
 function transport(responses: Array<{ status: number; body?: unknown } | Error>): Transport & { calls: string[] } {
@@ -53,6 +53,17 @@ describe("pull failure paths", () => {
     expect(r.ok && r.value.total_gmv).toBe(10);
   });
 
+  test("run-rate windows: day count is inclusive; a missing ad_spend is drift; a 401 stops the pull", async () => {
+    const both = { stats: [{ key: "total_gmv", total_count: 1400 }, { key: "ad_spend", total_count: 70 }] };
+    const ok = await pullPeriods(transport([{ status: 200, body: both }]), [{ key: "trailing", from: "2026-09-14", to: "2026-09-27" }]);
+    expect(ok.ok && ok.value[0]).toMatchObject({ key: "trailing", days: 14, total_gmv: 1400, ad_spend: 70 });
+    const drift = await pullPeriods(transport([{ status: 200, body: { stats: [{ key: "total_gmv", total_count: 1 }] } }]), [{ key: "ly-0", from: "2025-09-28", to: "2025-09-30" }]);
+    expect(!drift.ok && drift.error.kind).toBe("drift");
+    expect(!drift.ok && drift.error.context).toContain("ly-0");
+    const auth = await pullPeriods(transport([{ status: 200, body: both }, { status: 401 }]), [{ key: "a", from: "2026-01-01", to: "2026-01-02" }, { key: "b", from: "2026-01-03", to: "2026-01-04" }]);
+    expect(!auth.ok && auth.error.kind).toBe("auth");
+  });
+
   test("a thrown fetch is network", async () => {
     const r = await pullMonthlyStats(transport([new Error("ECONNRESET")]), one);
     expect(!r.ok && r.error.kind).toBe("network");
@@ -74,6 +85,40 @@ describe("pull failure paths", () => {
     const r = await pullVideos(t, "2026-09-01", "2026-09-27");
     expect(r.ok && r.value.map((v) => v.id)).toEqual(["1", "2", "3"]);
     expect(t.calls.length).toBe(2);
+  });
+
+  test("videos: one month at a time; a month that reaches the offset cap is halved and fetched again", async () => {
+    const bodies: Array<{ from: string; to: string; offset: number }> = [];
+    const perDay = (day: string) => (day.startsWith("2026-09") ? 400 : 150);
+    const t: Transport = {
+      apiKey: "k", shopId: "0".repeat(24), gapMs: 0, sleep: async () => {},
+      fetch: (async (_url: string, init: RequestInit) => {
+        const b = JSON.parse(String(init.body));
+        bodies.push({ from: b.date_from, to: b.date_to, offset: b.page_offset });
+        if (b.page_offset > MAX_OFFSET) return new Response(JSON.stringify({ error: "Maximum offset is 10000" }), { status: 400 });
+        const all: unknown[] = [];
+        for (let d = Date.parse(b.date_from); d <= Date.parse(b.date_to); d += 864e5) {
+          const day = new Date(d).toISOString().slice(0, 10);
+          for (let i = 0; i < perDay(day); i++) all.push({ video_id: `${day}-${i}`, handle: `h${i}`, post_time: `${day.slice(5, 7)}/${day.slice(8, 10)}/${day.slice(0, 4)}`, gmv: 1 });
+        }
+        const page = all.slice(b.page_offset, b.page_offset + b.page_size);
+        return new Response(JSON.stringify({ data: { results: page, has_more: b.page_offset + b.page_size < all.length } }), { status: 200 });
+      }) as unknown as typeof fetch,
+    };
+    expect(monthRanges("2026-08-15", "2026-10-03")).toEqual([["2026-08-15", "2026-08-31"], ["2026-09-01", "2026-09-30"], ["2026-10-01", "2026-10-03"]]);
+    // Aug 25-31 = 7 x 150, Sep = 30 x 400 = 12,000 (over the cap, so it is halved), Oct 1-3 = 3 x 150.
+    const r = await pullVideos(t, "2026-08-25", "2026-10-03");
+    const want = 7 * 150 + 12000 + 3 * 150;
+    expect(r.ok && r.value.length).toBe(want);
+    expect(r.ok && new Set(r.value.map((v) => v.id)).size).toBe(want);
+    expect(bodies.every((b) => b.offset <= MAX_OFFSET)).toBe(true);
+    expect(bodies.some((b) => b.from === "2026-09-01" && b.to === "2026-09-15")).toBe(true);
+    expect(bodies.some((b) => b.from === "2026-09-16" && b.to === "2026-09-30")).toBe(true);
+  });
+
+  test("an HTTP error carries the API's message", async () => {
+    const r = await pullVideos(transport([{ status: 400, body: { error: "Maximum offset is 10000" } }]), "2026-09-01", "2026-09-27");
+    expect(!r.ok && r.error.detail).toContain("Maximum offset is 10000");
   });
 
   test("gmv max: 500 is http; a live campaign is summed", async () => {

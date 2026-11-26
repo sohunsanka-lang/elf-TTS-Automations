@@ -1,15 +1,15 @@
 ---
 name: forecast
-description: Build a brand's client-facing affiliate P&L forecast (monthly P&L, creator cohort, peer matrix, worst/base/best scenarios, GMV Max paid layer and a growth-by-cost sensitivity grid) from a read-only Cruva pull and user-set monthly growth rates, rendered through the house report kit. Invoke as /forecast <client> whenever someone asks for a forecast, a Q4 projection, a P&L outlook or scenario planning for a TikTok Shop affiliate program.
+description: Build a brand's client-facing affiliate P&L forecast (monthly P&L anchored on what is already booked, a run-rate projection with the measured GMV Max response, scale-matched peer growth comps, last year's seasonal comp, the creator cohort, worst/base/best scenarios with derived rates the account team can override, and a growth-by-cost sensitivity grid) from a read-only Cruva pull, rendered through the house report kit. Invoke as /forecast <client> whenever someone asks for a forecast, a Q4 projection, a P&L outlook or scenario planning for a TikTok Shop affiliate program.
 ---
 
 # Affiliate P&L forecast (/forecast)
 
-One HTML report per run: the monthly P&L for the baseline month plus the forecast months, where
-each GMV dollar goes, the next-month waterfall, worst / base / best scenario cards with a GMV-by-month
-table, the GMV Max paid layer, and a sensitivity grid of forward contribution by growth rate and
-product cost. Every number traces to the pull, to a rate the account team set, or to a labelled
-placeholder.
+One HTML report per run: the monthly P&L for the last settled months plus the forecast months, where
+each GMV dollar goes, the current-month waterfall, worst / base / best scenario cards with a
+GMV-by-month table, the GMV Max paid layer with its measured spend response, and a sensitivity grid of
+forward contribution by growth rate and product cost. Every number traces to the pull, the committed
+peer capture, a rate or index the account team set, or a labelled placeholder.
 
 ## Freshness (rules: [`../../reference/FRESHNESS.md`](../../reference/FRESHNESS.md))
 
@@ -18,8 +18,8 @@ placeholder.
   takes a nested `date_range`). Shapes last probed live 2026-09-28.
 - Step 0: check those stamps. Stale per FRESHNESS.md §2 → run `/cruva-probe <client>` first.
 - The engine never coalesces a missing stat to 0: a missing key is a `drift` error and the run stops.
-- Peers come from the marketplace brand search, whose `gmv` is windowed (30 days by default), so
-  every peer row and the brand's own row must come from the same call and window.
+- Peers come from the MCP marketplace brand search, whose `gmv` follows `date_from`/`date_to`. Every
+  window's rows, the brand's own row included, come from one export of that window.
 
 ## Dependencies
 
@@ -29,27 +29,42 @@ placeholder.
 | `CRUVA_API_KEY` (or `<CLIENT>_CRUVA_API_KEY`) in `.env` | for `pull`/`run` | exits 1 naming the variable; `render` from a saved pull still works |
 | `clients/<client>/configs/forecast.json` | yes | exits 1; start from `engine/configs/forecast.example.json` |
 | Report kit (`lib/report-kit/` in a client repo, or `--kit` / `REPORT_KIT_DIR`) | yes | exits 1 naming the flags |
-| `/ads/campaigns` access | optional | section 8 is omitted; `forecast.run.json` lists it under `degraded` |
+| Peer capture (`peers.capture`, built by `capture-peers.ts` from MCP exports) | optional | no growth comps; the best case holds the run rate unless the config sets its rate; recorded as degraded. A named capture that is missing stops the render |
+| `/ads/campaigns` access | optional | section 8 loses its campaign table; recorded as degraded |
 | `clients/<client>/brand/brand-tokens.json`, logo | optional | house accent and the brand name in text; recorded as degraded |
-| Peer rows (marketplace brand search, MCP) | yes, in the config | the page shows only the rows given; never invent a peer |
 
 No default shop ids, paths or rates live in the engine.
 
 ## Steps
 
 1. **Config.** Copy `engine/configs/forecast.example.json` to `clients/<client>/configs/forecast.json`.
-   - Set `cruva_shop_id` from the roster, `brand` and `client`.
+   - Set `cruva_shop_id` from the roster, `brand` and `client`. Keep `pull.historyMonths` at 24 so
+     last year's same months, and the months before them, are in the pull.
    - Mark every cost input the client has not confirmed `"placeholder": true`: product cost, shipping, returns.
-   - Fill `comps.rows` from the marketplace brand search, using peers closest to the brand's own
-     marketplace GMV and not the category leaders. Aim for less than a 10x spread, and state the
-     window in `comps.basis`.
-2. **Growth rates, set with the account team.** Each of `projection.cases.worst|base|best` needs an
-   `affiliateGrowth` monthly rate (e.g. `0.1` = +10% a month), or one rate per month as an array.
-   `nonAffiliateGrowth` is optional and defaults to the affiliate rate. A flat case is written as
-   `0`. A missing rate is refused, never defaulted. `seasonality` is optional (one level index per month) and is
-   never inferred from last year when last year was a launch or a posting push.
-   `sensitivity.growth` and `sensitivity.cogs` set the grid axes; the scenario rates are added to the
-   rows automatically.
+     Once GMV Max spend sits in the P&L the bottom line is very sensitive to them.
+   - Leave `projection.cases.*.growth` at `null`. The model derives each rate (see Method). Set a
+     number only when the account team decides to override that case; the page then says the rate
+     was set by the team and shows the model's rate beside it.
+   - Optional: `projection.seasonality` (one index per forecast month, `null` entries fall back to
+     last year's comp) and `projection.gmvMaxPlan` (total GMV Max spend per forecast month, `null`
+     entries hold the trailing pace).
+2. **Peer capture (agent, in-session; skip if the client has no Cruva MCP connector).**
+   1. `get_current_date`, then pick the windows: each full calendar month in the last six, plus the
+      current month to yesterday and the same days of the prior month (e.g. Nov 1–25 and Oct 1–25).
+      The marketplace refused a `date_from` more than 180 days back when tried on 2026-11-26, so peer
+      comps cover recent months only; the seasonal comp comes from the shop's own history.
+   2. For each window: `search_marketplace_brands {category: "<the brand's category>", sort: "gmv",
+      date_from, date_to, as_csv: true, limit: 2000}`. Save each CSV verbatim as
+      `clients/<client>/data/forecast-peers/<from>_<to>.csv` (gitignored). Check the brand's own row is
+      in every file; if not, raise `limit` or fix the category.
+   3. Build the capture and point `peers.capture` at it:
+      ```bash
+      bun skills/forecast/engine/capture-peers.ts --dir clients/<client>/data/forecast-peers \
+        --self-brand-id <TikTok shop code> --category "<category>" \
+        --out clients/<client>/configs/forecast-peers.json
+      ```
+      It keeps only brands within `--band`x (default 2) of the brand's GMV in at least one window,
+      so the file stays small, and it commits so a re-render months later uses the same peers.
 3. **Pull and render** from the repo root, so Bun loads `.env`:
    ```bash
    D=clients/<client>/deliverables/forecast-$(date +%F)
@@ -58,37 +73,58 @@ No default shop ids, paths or rates live in the engine.
      [--brand clients/<client>/brand/brand-tokens.json] [--logo clients/<client>/brand/logo.png]
    ```
    `run` = `pull` (read-only REST, writes `forecast.inputs.json`) then `render` (offline, writes the
-   HTML, `forecast-data.json` and `forecast.run.json`). To change rates without re-pulling:
-   `render --config … --inputs $D/forecast.inputs.json --out …`.
+   HTML, `forecast-data.json` and `forecast.run.json`). To change rates, the spend plan or the peer
+   capture without re-pulling: `render --config … --inputs $D/forecast.inputs.json --out …`.
    From the library, pass `--kit ~/projects/clankers-report-kit` (no kit is vendored there).
 4. **Check before sending:**
-   - The console prints each case month by month. Confirm the base case moves the way the rates say
-     it should.
-   - Confirm the three cases split from the first forecast month.
-   - Confirm the grid cell marked B equals the base card.
+   - The console prints each case's monthly rate and path. The current month must be at least what
+     is already booked, and all three cases must share it.
+   - Read the assumptions table: run rate window, GMV Max response (R², months), seasonality source,
+     and the basis of each case's rate.
+   - Confirm the grid cell marked B equals the base card (also tested).
    - Read `forecast.run.json` `degraded`.
    - Placeholders are listed in the assumptions table; say so when you send.
 
 ## Method (what the engine computes)
 
-- **Baseline** is the last month of the pull. A partial month is scaled to a full month (days in
-  month ÷ days covered) and labelled "(run-rate)".
-- **Projection** (`lib/forecast/project.ts`). Affiliate and non-affiliate GMV each compound from the
-  baseline at their case's monthly rate, times an optional seasonal level. Commission is affiliate
-  GMV × the measured commission rate. Nothing is held constant unless the rate is 0.
+All projection logic is in `engine/lib/forecast/model.ts`; `adapt-kit.ts` feeds it from the pull.
+
+- **The current month starts from what is booked.** Projection = month-to-date GMV + the remaining
+  days × the trailing daily rate (`trailingDays`, default 14) × the month's seasonal index. It can
+  never come in under the booked figure.
+- **Forward months run off the daily rate.** Base = trailing daily rate × days × seasonal index, plus
+  the GMV Max effect of any planned spend change, moved by the case's monthly rate compounded from the
+  first forward month.
+- **GMV Max response.** `GMV/day = organic + k × spend/day`, fitted over the last `fitMonths`
+  (default 6) settled months. Used only with at least 4 months and R² ≥ 0.3; `k` is capped at the
+  median attributed ROAS; above the highest spend month measured the response is halved. Spend holds
+  at the trailing pace unless `gmvMaxPlan` changes it, so with no plan the fit only explains.
+- **Seasonality.** In order: the config's `seasonality` value for that month; else last year's
+  same-period index (last year's daily GMV in that period ÷ last year's version of the trailing
+  window), used only if last year's month was at least 6 months after launch (`RAMP_MONTHS`), since a
+  launch-ramp month measures growth, not season; else 1. Section 2 shows every index and why it was
+  or wasn't used.
+- **Peer growth comps.** For each pair of consecutive windows in the capture, the panel is the category
+  brands within `peers.band`x of the brand's GMV **in the earlier window** with at least
+  `peers.minVideos` videos. Choosing on the later window would favour brands that grew into range.
+- **Scenario rates, derived unless set.** Worst = the lower quartile of the shop's own month-over-month
+  changes (never above 0). Base = hold the run rate (0). Best = the latest peer panel's median change
+  (never below 0). Derived rates are clamped to ±25% a month. A number in `cases.<case>.growth`
+  replaces that case's rate as given and is labelled as set by the account team.
 - **P&L identity.** This is the kit page's `pnl()`. Returns, referral, product cost and shipping run
   on total GMV. Sampling is samples per month × unit product cost. Commission runs only on the
-  affiliate slice. GMV Max spend sits *below* contribution, because its attributed revenue overlaps
-  shop GMV; it is held at the baseline month's pace.
+  affiliate slice, split from total GMV at the measured affiliate share. GMV Max spend sits *below*
+  contribution, because its attributed revenue overlaps shop GMV; contribution after it is signed.
 - **Cohort** (`lib/forecast/cohort.ts`) comes from the full affiliate video roster: posting creators,
-  retention, new creators, top-50 kept. It is the evidence for the rates you set. It does not drive
-  them. "(implied)" rows restate the base case as creators at the baseline GMV per creator.
-- **Sensitivity** re-runs the same compounding at one rate for every line, across the product-cost
-  columns, so the base cell reproduces the base card.
+  retention, new creators, top-50 kept. It is evidence. "(implied)" rows restate the base case as
+  creators at the last full month's GMV per creator.
+- **Sensitivity** moves every forward month off the base path at one monthly rate, across the
+  product-cost columns. The booked part of the current month does not move, and the base cell equals
+  the base card.
 
-Why rates are user-set: the first real run froze every driver at the last month and the base case
-plateaued. The fixed point of a retention × new-creator model with constant seeding is a flat line.
-Growth is a judgement the account team owns. The sensitivity grid is where the judgement is tested.
+Why: the earlier engine compounded from a partial month scaled to a full month, at rates typed by
+hand, and held GMV Max outside GMV. That overstated or understated the current month depending on
+where the window ended, ignored the spend driving the GMV, and had no external yardstick for growth.
 
 ## Presentation (house format — canonical)
 
@@ -96,13 +132,13 @@ This skill renders only through the report kit's `forecast` page (`bun kit shape
 through hand-written HTML. It has 9 numbered sections:
 
 1. creator retention and efficiency
-2. competitor funnel matrix
-3. revenue trend, assumptions and the why of each case
-4. monthly P&L (base case), with GMV Max spend and contribution after it
+2. competitor comps: growth against scale-matched peers, same period last year, funnel matrix
+3. revenue trend (with GMV Max spend), assumptions and the why of each case
+4. monthly P&L (base case): booked to date, GMV Max spend, contribution after it
 5. where each GMV dollar goes
-6. next-month waterfall
+6. current-month waterfall, before and after GMV Max
 7. scenario bottom line (cards plus total GMV by month)
-8. paid layer: GMV Max
+8. paid layer: GMV Max, with the measured response and the next $1,000 of spend
 9. sensitivity: growth rate × product cost
 
 Eyebrow: `TikTok Shop · Affiliate Program Forecast`. The brand accent may recolour; the chassis
@@ -114,22 +150,25 @@ generated by the engine, except in the qualitative `narrative` fields you write.
 `clients/<client>/deliverables/forecast-<date>/`:
 - `<client>-affiliate-forecast.html`
 - `forecast-data.json`: the page data
-- `forecast.inputs.json`: the raw pull
-- `forecast.run.json`: config, window, commit, degraded
+- `forecast.inputs.json`: the raw pull (months, run-rate and last-year windows, roster, GMV Max)
+- `forecast.run.json`: config, peer capture path, window, commit, degraded
 
-All of these are gitignored. Only the config commits.
+All of these are gitignored. The config and `forecast-peers.json` commit.
 
 ## Operating constraints
 
-- No fabrication. A rate the team did not set is not in the config. A cost input the client did not
-  confirm is a labelled placeholder. A peer not returned by the search is not in the matrix.
+- No fabrication. A cost input the client did not confirm is a labelled placeholder. A peer not in a
+  saved export is not in the capture. An overridden rate is labelled as such.
+- Marketplace GMV is a different basis from the shop's own GMV, so comps compare changes, never levels.
 - Scenarios are ranges, not promises; the footer says so.
-- Tests: `cd skills/forecast/engine && bun test`. They cover projection (rising, flat only at 0,
-  refusal on a missing rate, divergence from month one), pull failure paths (auth, drift, empty,
-  network, paging), the adapter golden, and the card = grid check when a kit is reachable.
-  Regenerate the fixture with `bun tests/make-fixture.ts` and the golden with `UPDATE_GOLDEN=1 bun test`.
+- Tests: `cd skills/forecast/engine && bun test` (set `REPORT_KIT_DIR` to run the card = grid check).
+  They cover the model (fit, cap, ramp gate, panel selection, rate clamps), the window plan, the
+  adapter (booked anchor, overrides, legacy keys, no capture, spend plan, seasonality precedence), pull
+  failure paths and the golden. Regenerate the fixtures with `bun tests/make-fixture.ts` and the golden
+  with `UPDATE_GOLDEN=1 bun test`.
 
 ## Posture
 
 Read-only. `pull` issues POST reads against `/shop/stats`, `/affiliate/videos/list` and
-`/ads/campaigns` only. There are no DMs, no sample actions and no mutations. `render` is offline.
+`/ads/campaigns` only; the peer step makes read-only marketplace searches. There are no DMs, no sample
+actions, no ad changes and no mutations. `capture-peers.ts` and `render` are offline.

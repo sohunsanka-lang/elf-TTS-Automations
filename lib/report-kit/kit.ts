@@ -6,6 +6,8 @@
  *   bun kit shape <page>                           print a page's data contract
  *   bun kit example <page> [--out file.json]       write the example data (a starting point)
  *   bun kit render <page> <data.json> [--out file.html] [--brand tokens.json] [--logo mark.png] [--skin A|B|C] [--name "Client"]
+ *   bun kit decks                                  list decks
+ *   bun kit deck <deck> <data.json> [--out file.html] [--pdf file.pdf] [--brand tokens.json] [--logo mark.png] [--name "Client"]
  *   bun kit fill <template.html> <values.json> [--out file.html]
  *
  * render validates the data against the page shape and refuses on any
@@ -14,6 +16,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname } from "node:path";
 import { PAGES, pageByName } from "./pages/index.ts";
+import { DECKS, deckByName } from "./decks/index.ts";
+import { renderDeck } from "./kit/deck.ts";
+import { printPdf } from "./kit/pdf.ts";
 import { describeShape, renderPage } from "./kit/page.ts";
 import { fill, slotsOf } from "./kit/fill.ts";
 import { loadBrandTokens, type SkinName } from "./kit/house-skin/index.ts";
@@ -67,6 +72,29 @@ try {
       out(opt("out"), html);
       break;
     }
+    case "decks": {
+      for (const d of DECKS) console.log(`${d.name.padEnd(28)} skin ${d.skin}  ${d.description}`);
+      break;
+    }
+    case "deck": {
+      const d = deckByName(pos[0] ?? "");
+      const dataPath = pos[1];
+      if (!dataPath || !existsSync(dataPath)) throw new Error("deck needs <deck> <data.json>");
+      const data = JSON.parse(readFileSync(dataPath, "utf8")) as unknown;
+      const brandPath = opt("brand");
+      const logoPath = opt("logo");
+      const logo = logoPath && existsSync(logoPath) ? { dataUri: `data:${MIME[extname(logoPath).toLowerCase()] ?? "image/png"};base64,${readFileSync(logoPath).toString("base64")}` } : undefined;
+      const { html, slides } = renderDeck(d, data, { brand: brandPath ? loadBrandTokens(brandPath) : null, logo, skin: opt("skin") as SkinName | undefined, brandName: opt("name"), theme: opt("theme") as "house" | "brandbook" | "editorial" | undefined });
+      if (opt("out")) out(opt("out"), html);
+      const pdf = opt("pdf");
+      if (pdf) {
+        mkdirSync(dirname(pdf), { recursive: true });
+        const r = printPdf(html, pdf, { expectPages: slides });
+        console.error(`wrote ${pdf} (${r.pages} pages, ${r.kb} KB)`);
+      }
+      if (!opt("out") && !pdf) process.stdout.write(html);
+      break;
+    }
     case "fill": {
       const [tpl, vals] = pos;
       if (!tpl || !vals) throw new Error("fill needs <template.html> <values.json>");
@@ -79,7 +107,7 @@ try {
       break;
     }
     default:
-      console.log("usage: bun kit <pages|shape|example|render|fill> ...  (see scripts/kit.ts)");
+      console.log("usage: bun kit <pages|shape|example|render|decks|deck|fill> ...  (see scripts/kit.ts)");
       process.exit(cmd ? 1 : 0);
   }
 } catch (e) {

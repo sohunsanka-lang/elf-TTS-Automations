@@ -21,7 +21,7 @@ Discord creator community (scaffold, no server yet): `/brand-discord-build`, `/c
 [`clients/naturium/discord/DISCORD-SETUP.md`](clients/naturium/discord/DISCORD-SETUP.md).
 | `/creative-brief` | The creator-facing brief for one product, from the shop's own winning videos |
 | `/dark-horse-outreach` | Creators ramping fast on competitors' products, plus DM drafts per creator tier |
-| `/forecast` | The affiliate P&L forecast: worst / base / best cases at monthly growth rates you set, GMV Max, a growth x product-cost sensitivity grid |
+| `/forecast` | The affiliate P&L forecast: this month from what is booked plus the run rate, the measured GMV Max response, growth against same-size peers and last year, worst / base / best at derived rates you can override, a growth x product-cost sensitivity grid |
 
 Details: [`skills/INDEX.md`](skills/INDEX.md). Rules and API gotchas: [`CLAUDE.md`](CLAUDE.md).
 Provenance: [`RUBRIC.md`](RUBRIC.md).
@@ -84,7 +84,7 @@ bun scripts/render-brief.ts $D/<product-slug>-$(date +%F)
 
 bun skills/dark-horse-outreach/engine/dark-horse-outreach.ts --config $C/dark-horse-outreach.json --window-end $(date +%F)
 
-# set the three growth rates in $C/forecast.json first; the engine refuses to guess them
+# growth rates left null in $C/forecast.json are derived; build the peer capture first (skills/forecast/SKILL.md step 2)
 bun skills/forecast/engine/build-forecast.ts run --config $C/forecast.json \
   --out $D/forecast-$(date +%F)/<client>-affiliate-forecast.html
 ```

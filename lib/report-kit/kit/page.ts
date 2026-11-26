@@ -109,7 +109,7 @@ export function renderPage<T>(page: Page<T>, data: T, opts: RenderOpts = {}): st
   assertShape(data, page.shape);
   const skin = resolveSkin(opts.brand ?? null, opts.skin ?? page.skin);
   const name = opts.brandName ?? ((data as { brand?: unknown }).brand as string | undefined) ?? "Client";
-  const brand: DocumentBrand = { name, logoDataUri: opts.logo?.dataUri, logoHeight: opts.logo?.height, faces: opts.faces };
+  const brand: DocumentBrand = { name, logoSrc: opts.logo?.dataUri, logoHeight: opts.logo?.height, faces: opts.faces };
   return page.render(data, { skin, brand });
 }
 

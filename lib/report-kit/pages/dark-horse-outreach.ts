@@ -4,7 +4,7 @@
  * Creators ramping on competitor products who are not yet established: hero,
  * four tiles, signals, tiers, one section per competitor, the narrowing funnel.
  * DM drafts ship as a separate file and are not on the page. Ported from the
- * Employee-Sandbox renderer (2026-09-24).
+ * sandbox renderer (2026-09-24).
  */
 import type { Page } from "../kit/page.ts";
 import { banner, basisTag, esc, hero, houseDocument, kpiRow, kpiTile, numberedH2, tableWrap } from "../kit/index.ts";

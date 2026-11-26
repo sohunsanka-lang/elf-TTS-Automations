@@ -4,7 +4,7 @@
  * A brand against its category peers on four levers (recruitment, retention,
  * conversion, monthly sales): masthead, thesis, scorecard, lever bars, peer
  * snapshot, trajectory, strategy, ranked steps, catalog, benchmark table,
- * caveats. Ported from the Employee-Sandbox template (2026-09-24).
+ * caveats. No footer or legend block (removed 2026-10-14). Ported from the sandbox template (2026-09-24).
  */
 import type { Page } from "../kit/page.ts";
 import { esc, houseDocument, leverBars, numberedH2, peerCards, scoreTiles, stepCards, strategyCards, tableWrap, trajectory, type Tone } from "../kit/index.ts";
@@ -81,14 +81,19 @@ export interface GapData {
     sales: GapLever;
   };
   peers: GapPeer[];
-  trajectory: { headline: string; weeks: GapWeek[]; peakLabel: string; note: string };
+  /** Optional: a report without the brand's own shop data (a marketplace-only audit) has no weekly series. */
+  trajectory?: { headline: string; weeks: GapWeek[]; peakLabel: string; note: string };
   steps: GapStep[];
-  catalog: { headline: string; rows: GapListing[]; note: string };
+  /** Optional: listings come from the brand's own shop. */
+  catalog?: { headline: string; rows: GapListing[]; note: string };
+  /** Masthead source line; defaults to "TikTok Shop marketplace and shop data". */
+  source?: string;
   recruitmentMath?: {
     samplesPerMonth: number;
     rows: Array<{ samples: string; rate: string; creators: string; videos: string; gmv: string }>;
     note: string;
   };
+  /** cohortDescription is kept so existing payloads validate; the page no longer renders it (no footer legend). */
   benchmark: { rows: GapBenchmarkRow[]; you: GapBenchmarkRow; cohortNote: string; cohortDescription: string };
   caveats: string[];
 }
@@ -115,12 +120,13 @@ const page: Page<GapData> = {
     hero: { label: "string", value: "string", norm: "string" },
     levers: { recruitment: leverShape, retention: leverShape, conversion: leverShape, sales: leverShape },
     peers: [{ name: "string", gmv: "string", creators: "string", posting: "string", perVideo: "string", read: "string" }],
-    trajectory: { headline: "string", weeks: [{ label: "string", gmv: "number", videos: "number" }], peakLabel: "string", note: "string" },
+    trajectory: { "?": "object", headline: "string", weeks: [{ label: "string", gmv: "number", videos: "number" }], peakLabel: "string", note: "string" },
     steps: [{ title: "string", tag: "string", desc: "string", status: "string" }],
-    catalog: { headline: "string", rows: [{ name: "string", sales: "string", units: "string", price: "string" }], note: "string" },
+    catalog: { "?": "object", headline: "string", rows: [{ name: "string", sales: "string", units: "string", price: "string" }], note: "string" },
     recruitmentMath: { "?": "object", samplesPerMonth: "number", rows: [{ samples: "string", rate: "string", creators: "string", videos: "string", gmv: "string" }], note: "string" },
     benchmark: { rows: [benchRow], you: benchRow, cohortNote: "string", cohortDescription: "string" },
     caveats: ["string"],
+    source: "string?",
   },
   example: {
     brand: "Example Brand",
@@ -211,7 +217,7 @@ const page: Page<GapData> = {
     const masthead = `<header class="masthead">
   <div class="eyebrow">TikTok Shop · Competitive gap analysis</div>
   <h1>${esc(d.brand)}</h1>
-  <div class="meta"><span><b>Category</b> ${esc(d.category)}</span><span><b>Window</b> ${esc(d.window)}</span><span><b>Benchmark</b> ${d.nPeers} similar brands</span><span><b>Prepared</b> ${esc(d.preparedDate)}</span><span><b>Source</b> TikTok Shop marketplace and shop data</span></div>
+  <div class="meta"><span><b>Category</b> ${esc(d.category)}</span><span><b>Window</b> ${esc(d.window)}</span><span><b>Benchmark</b> ${d.nPeers} similar brands</span><span><b>Prepared</b> ${esc(d.preparedDate)}</span><span><b>Source</b> ${esc(d.source ?? "TikTok Shop marketplace and shop data")}</span></div>
 </header>`;
 
     const thesis = `<div class="thesis">
@@ -225,13 +231,15 @@ const page: Page<GapData> = {
 
     const peers = h2("Competitor snapshot: how the peers are doing") + peerCards(d.peers.map((p) => ({ name: p.name, stats: [{ value: p.gmv, unit: "GMV" }, { value: p.creators, unit: "creators" }, { value: p.posting, unit: "posting" }, { value: p.perVideo, unit: "/video" }], read: p.read })));
 
-    const traj = h2(`Trajectory: ${d.trajectory.headline}`) + trajectory({ points: d.trajectory.weeks.map((w) => ({ label: w.label, bar: w.gmv, line: w.videos })), barLabel: "Weekly sales (GMV)", lineLabel: "Videos posted", fmtBar: moneyK, note: `Proven peak: ${d.trajectory.peakLabel}` }) + `<p class="note">${esc(d.trajectory.note)}</p>`;
+    const tj = d.trajectory;
+    const traj = !tj ? "" : h2(`Trajectory: ${tj.headline}`) + trajectory({ points: tj.weeks.map((w) => ({ label: w.label, bar: w.gmv, line: w.videos })), barLabel: "Weekly sales (GMV)", lineLabel: "Videos posted", fmtBar: moneyK, note: `Proven peak: ${tj.peakLabel}` }) + `<p class="note">${esc(tj.note)}</p>`;
 
     const strat = h2("What to do about each lever") + strategyCards([order[1]!, order[0]!, order[2]!, order[3]!].map((o) => ({ title: o.key, chip: o.l.stratChip, chipTone: TONE[o.l.status], gap: o.l.gap, todo: o.l.todo })));
 
     const steps = h2("Where to start: ranked by impact") + stepCards(d.steps.map((s) => ({ title: s.title, tag: s.tag, desc: s.desc, tone: TONE[s.status] })));
 
-    const catalog = h2(`Catalog: ${d.catalog.headline}`) + tableWrap(`<table><thead><tr><th class="text">Listing</th><th class="num">Lifetime sales</th><th class="num">Lifetime units</th><th class="num">Price</th></tr></thead><tbody>${d.catalog.rows.map((r) => `<tr><td class="text">${esc(r.name)}</td><td class="num">${esc(r.sales)}</td><td class="num">${esc(r.units)}</td><td class="num">${esc(r.price)}</td></tr>`).join("")}</tbody></table>`, { fit: true }) + `<p class="note">${esc(d.catalog.note)}</p>`;
+    const cg = d.catalog;
+    const catalog = !cg ? "" : h2(`Catalog: ${cg.headline}`) + tableWrap(`<table><thead><tr><th class="text">Listing</th><th class="num">Lifetime sales</th><th class="num">Lifetime units</th><th class="num">Price</th></tr></thead><tbody>${cg.rows.map((r) => `<tr><td class="text">${esc(r.name)}</td><td class="num">${esc(r.sales)}</td><td class="num">${esc(r.units)}</td><td class="num">${esc(r.price)}</td></tr>`).join("")}</tbody></table>`, { fit: true }) + `<p class="note">${esc(cg.note)}</p>`;
 
     const rm = d.recruitmentMath;
     const math = rm
@@ -243,14 +251,12 @@ const page: Page<GapData> = {
 
     const caveats = h2("Things to keep in mind when reading this") + d.caveats.map((c) => `<p class="note caveat">${esc(c)}</p>`).join("");
 
-    const legend = `<p class="legend">Levers: Recruitment = creators · Retention = videos ÷ creators, shown as % · Conversion = GMV ÷ videos · Monthly sales = GMV. "Similar brands" = ${esc(d.benchmark.cohortDescription)}. Percentages are the brand's value as a share of that cohort's median. Ranks are out of ${d.nPeers + 1} (the brand plus ${d.nPeers} peers).</p>`;
 
     return houseDocument({
       title: `${d.brand}: Competitive gap analysis ${d.windowEnd}`,
-      body: masthead + thesis + scorecard + levers + peers + traj + strat + steps + catalog + math + bench + caveats + legend,
+      body: masthead + thesis + scorecard + levers + peers + traj + strat + steps + catalog + math + bench + caveats,
       skin: doc.skin,
       brand: doc.brand,
-      footer: { label: "Competitive gap analysis · read-only", basis: `Prepared ${d.preparedDate} · TikTok Shop marketplace and shop data · windows ending ${d.windowEnd} · figures rounded for readability` },
       extraCss: `
 .masthead{border-top:3px solid var(--ink);padding-top:18px;margin-top:8px}
 .masthead .eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--clay-deep);font-weight:700}

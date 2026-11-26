@@ -2,7 +2,7 @@
  * Page: GMV Max weekly creative-fatigue audit. Skin B.
  *
  * Four sections and nothing else: profitability and pacing, engagement
- * efficiency, creative health, this week's moves. Ported from the Etail Rocket
+ * efficiency, creative health, this week's moves. Ported from an earlier client-repo
  * renderer (2026-09-25), the reference implementation of the house look.
  */
 import type { Page } from "../kit/page.ts";
@@ -53,7 +53,8 @@ export interface GmvMaxData {
   brand: string;
   window: { start: string; end: string; days: number };
   prior: { start: string; end: string };
-  breakevenRoas: number;
+  /** The client's break-even ROAS. Absent = not supplied: the page drops every break-even claim rather than guess one. */
+  breakevenRoas?: number;
   generatedAt: string;
   kpis: {
     roas: number; roasPrev: number | null;
@@ -88,7 +89,7 @@ const page: Page<GmvMaxData> = {
     brand: "string",
     window: { start: "string", end: "string", days: "number" },
     prior: { start: "string", end: "string" },
-    breakevenRoas: "number",
+    breakevenRoas: "number?",
     generatedAt: "string",
     kpis: { roas: "number", roasPrev: "number?", cpa: "number", cpaPrev: "number?", spend: "number", spendPrev: "number?", orders: "number", revenue: "number", revenuePrev: "number?" },
     read: { headline: "string", body: "string", tone: "string" },
@@ -133,7 +134,7 @@ const page: Page<GmvMaxData> = {
   },
   render(d, doc) {
     const be = d.breakevenRoas;
-    const belowLine = d.kpis.spend > 0 && d.kpis.roas < be;
+    const belowLine = be != null && d.kpis.spend > 0 && d.kpis.roas < be;
     const b = d.efficiency.benchmarks;
     const link = (c: GmvMaxCreative) => (c.url ? `<a class="vlink" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}&nbsp;↗</a>` : esc(c.label));
 
@@ -143,7 +144,7 @@ const page: Page<GmvMaxData> = {
       dek: `Which TikTok Shop creatives to <b>scale</b>, <b>hold</b>, or <b>drop</b> this week, read straight from GMV Max delivery, not guesswork.`,
       metaline: `<b>${esc(d.brand)}</b> &nbsp;·&nbsp; ${esc(d.window.start)} to ${esc(d.window.end)} &nbsp;·&nbsp; vs ${esc(d.prior.start)} to ${esc(d.prior.end)}`,
       extra: kpiRow([
-        kpiTile({ label: "ROAS", value: d.kpis.roas.toFixed(2) + "x", delta: delta(d.kpis.roas, d.kpis.roasPrev, "up"), note: `vs ${be.toFixed(2)}x break-even · WoW` }),
+        kpiTile({ label: "ROAS", value: d.kpis.roas.toFixed(2) + "x", delta: delta(d.kpis.roas, d.kpis.roasPrev, "up"), note: be != null ? `vs ${be.toFixed(2)}x break-even · WoW` : "revenue ÷ ad spend · WoW" }),
         kpiTile({ label: "CPA", value: money2(d.kpis.cpa), delta: delta(d.kpis.cpa, d.kpis.cpaPrev, "down"), note: "cost per order · WoW" }),
         kpiTile({ label: "Ad spend", value: moneyK(d.kpis.spend), delta: delta(d.kpis.spend, d.kpis.spendPrev, "up"), note: `${fmt(d.kpis.orders)} orders` }),
         kpiTile({ label: "Ad revenue", value: moneyK(d.kpis.revenue), delta: delta(d.kpis.revenue, d.kpis.revenuePrev, "up"), note: "GMV Max attributed" }),
@@ -163,7 +164,7 @@ const page: Page<GmvMaxData> = {
   <td class="num">${money2(p.spend)}<br>${delta(p.spend, p.spendPrev, "up")}</td>
   <td class="num">${p.dailyBudget == null ? "-" : money2(p.dailyBudget) + "/day"}</td>
   <td class="num${p.bound ? " flag" : ""}">${pct(p.utilization)}${p.bound ? `<span class="cap">bound</span>` : ""}</td>
-  <td class="num${p.belowBreakeven ? " flag" : ""}">${nn(p.roas, (x) => x.toFixed(2) + "x")}${p.belowBreakeven ? `<span class="cap">below ${be.toFixed(2)}x break-even</span>` : ""}</td>
+  <td class="num${p.belowBreakeven ? " flag" : ""}">${nn(p.roas, (x) => x.toFixed(2) + "x")}${p.belowBreakeven && be != null ? `<span class="cap">below ${be.toFixed(2)}x break-even</span>` : ""}</td>
   <td class="num">${nn(p.target, (x) => x.toFixed(2) + "x")}</td>
   ${attain}
   <td class="num">${nn(p.cpa, money2)}<br>${p.cpa == null ? "" : delta(p.cpa, p.cpaPrev, "down")}</td>
@@ -171,11 +172,11 @@ const page: Page<GmvMaxData> = {
       })
       .join("");
     const s1 = `${numberedH2(1, "Profitability and pacing")}
-<p class="sub">GMV Max is auto-managed: your levers are the <b>ROAS target</b>, the <b>daily budget</b>, and <b>which creatives feed</b>. Attainment = delivered ROAS ÷ target. Break-even ${be.toFixed(2)}x (co-funding added back) applies to every campaign.</p>
+<p class="sub">GMV Max is auto-managed: your levers are the <b>ROAS target</b>, the <b>daily budget</b>, and <b>which creatives feed</b>. Attainment = delivered ROAS ÷ target.${be != null ? ` Break-even ${be.toFixed(2)}x (co-funding added back) applies to every campaign.` : ""}</p>
 ${d.campaigns.length
       ? tableWrap(`<table><thead><tr><th class="text">Campaign</th><th class="num">Spend (WoW)</th><th class="num">Daily budget</th><th class="num">Utilization</th><th class="num">ROAS</th><th class="num">Target</th><th class="num">Attain</th><th class="num">CPA (WoW)</th></tr></thead><tbody>${pacingRows}</tbody></table>`, { fit: true })
       : banner("No enabled campaign with a product this window.", "quiet")}
-<p class="legend">Utilization = (window spend ÷ ${d.window.days}) ÷ daily budget; <span class="delta-neg">bound</span> = at or above ${pct(b.budgetBound)} of the cap. Attainment: <span class="delta-pos">at or above 98% on target</span> · <span class="delta-warn">85 to 98% chasing</span> · <span class="delta-neg">under 85% missing</span>. A campaign below break-even gets its target raised before any budget.</p>`;
+<p class="legend">Utilization = (window spend ÷ ${d.window.days}) ÷ daily budget; <span class="delta-neg">bound</span> = at or above ${pct(b.budgetBound)} of the cap. Attainment: <span class="delta-pos">at or above 98% on target</span> · <span class="delta-warn">85 to 98% chasing</span> · <span class="delta-neg">under 85% missing</span>.${be != null ? " A campaign below break-even gets its target raised before any budget." : ""}</p>`;
 
     const e = d.efficiency;
     const bench = (v: number | null, ok: (x: number) => boolean, okText: string, badText: string) => (v == null ? "" : `<span class="delta ${ok(v) ? "pos" : "neg"}">${ok(v) ? okText : badText}</span>`);
@@ -205,7 +206,7 @@ ${kpiRow([
       )
       .join("");
     const s3 = `${numberedH2(3, "Creative health: scale · hold · drop")}
-<p class="sub">The fatigue verdict, ranked on <b>cost per order</b>. First match wins: under the judgement floor is MONITOR; high spend with a bad CPO is DROP; thin orders HOLD; efficient and underfed SCALE. Creators on retainer are never dropped: BOOST / REMOVE FROM BOOST are their only calls. ${d.sparseNote ? `<b>${esc(d.sparseNote)}</b>` : ""}</p>
+<p class="sub">The fatigue verdict, ranked on <b>cost per order</b>. First match wins: under the judgement floor is MONITOR; high spend with a bad CPO is DROP; thin orders HOLD; efficient and underfed SCALE. ${d.creatives.some((c) => c.retainer) ? "Creators on retainer are never dropped: BOOST / REMOVE FROM BOOST are their only calls. " : ""}${d.sparseNote ? `<b>${esc(d.sparseNote)}</b>` : ""}</p>
 ${verdictMatrix([
       { count: fmt(d.counts.scale), label: "Scale ↑", desc: "Low CPO, underfed: feed more budget", tone: "good" },
       { count: fmt(d.counts.hold), label: "Hold", desc: "Acceptable CPO or thin data: keep watching", tone: "hold" },
@@ -215,7 +216,7 @@ ${verdictMatrix([
 ${d.creatives.length
       ? tableWrap(`<table><thead><tr><th>Creative</th><th class="num">CPO</th><th class="num">Orders</th><th class="num">Spend</th><th class="num">CTR</th><th class="num">CPM</th><th class="num">CVR</th><th>Call</th></tr></thead><tbody>${creativeRows}</tbody></table>`, { fit: true })
       : banner("No creative spent above the dust floor this window.", "quiet")}
-<p class="legend">Top ${d.creatives.length} of ${fmt(d.creativesTotal)} creatives by window spend. Clay cell = weak vs benchmark. <b>fatiguing</b> = cost per order rising, or ROI falling, by more than ${b.flatSlopePct}% a month while still spending: brief the replacement now, while it still earns.</p>`;
+<p class="legend">Top ${d.creatives.length} of ${fmt(d.creativesTotal)} creatives by window spend. Clay cell = weak vs benchmark.${d.creatives.some((c) => c.fatiguing) ? ` <b>fatiguing</b> = cost per order rising, or ROI falling, by more than ${b.flatSlopePct}% a month while still spending: brief the replacement now, while it still earns.` : ""}</p>`;
 
     const moveRows = d.moves
       .map((a) => `<tr><td class="n">${a.rank}</td><td>${chip(a.lever, LEVER_TONE[a.lever] ?? "maintain")}${a.critical ? `<br>${chip("Critical", "bad")}` : ""}</td><td class="text"><b>${esc(a.action)}</b>${a.number ? ` <span class="muted">· ${esc(a.number)}</span>` : ""}<span class="why">${esc(a.why)}</span></td></tr>`)

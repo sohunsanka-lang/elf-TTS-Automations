@@ -229,7 +229,9 @@ export function leverBars(levers: Lever[], opts: { legend?: Array<{ label: strin
     { label: "Far behind", tone: "bad" },
   ];
   const ticks: string[] = [];
-  for (let t = 100; t <= axisMax; t += 100) ticks.push(`<span style="left:${((t / axisMax) * 100).toFixed(2)}%">${t}%</span>`);
+  // a tick every 100% until the axis is long; then the smallest round step that keeps it to 8 ticks
+  const tickStep = [100, 200, 500, 1000, 2000, 5000, 10000].find((st) => axisMax / st <= 8) ?? 20000;
+  for (let t = tickStep; t <= axisMax; t += tickStep) ticks.push(`<span style="left:${((t / axisMax) * 100).toFixed(2)}%">${t}%</span>`);
   return `<div class="panel">
 <div class="legend-row">${legend.map((l) => `<span><span class="sw" style="background:${TONE_VAR[l.tone]}"></span>${esc(l.label)}</span>`).join("")}<span class="legend-note">${esc(opts.normLabel ?? "Dashed line = norm (100%)")}</span></div>
 <div class="levers" role="img">

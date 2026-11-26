@@ -4,7 +4,7 @@
  * Radar hero with the 0..100 index, band and trend; four KPI tiles; pillars
  * beside the optimization key; pillar detail; what's causing what; where the
  * GMV concentrates and who carries the program. Ported from the
- * Employee-Sandbox scorecard (2026-09-24).
+ * sandbox scorecard (2026-09-24).
  */
 import type { Page } from "../kit/page.ts";
 import {

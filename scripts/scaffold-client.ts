@@ -255,16 +255,16 @@ if (import.meta.main) {
 }
 
 /**
- * The forecast config. Growth rates are left null on purpose: the engine refuses to render until the
- * account team sets all three (0 = flat, written on purpose), because a default rate is how the
- * first real forecast shipped a flat base case.
+ * The forecast config. Growth rates are left null so the engine derives them (own history for the
+ * worst case, the peer median for the best); the account team writes a number only to override one.
+ * peers.capture is left out until capture-peers.ts has built the client's capture.
  */
 function forecastConfig(c: ClientRow): Record<string, unknown> {
   const ex = JSON.parse(readFileSync(join(ROOT, "skills", "forecast", "engine", "configs", "forecast.example.json"), "utf8"));
   const fill = (what: string) => `[FILL: ${what}]`;
-  const kase = (title: string) => ({ affiliateGrowth: null, title, name: fill("what has to happen for this path") });
+  const kase = (title: string) => ({ growth: null, title, name: fill("what has to happen for this path") });
   return {
-    _comment: "Affiliate P&L forecast. Set the three monthly growth rates with the account team (e.g. 0.1 = +10% a month; 0 = flat on purpose), mark unconfirmed cost inputs placeholder:true, and fill comps from the marketplace brand search. See skills/forecast/SKILL.md.",
+    _comment: "Affiliate P&L forecast. Growth rates left null are derived by the model; set a number only to override a case. Mark unconfirmed cost inputs placeholder:true, and add peers.capture once capture-peers.ts has built clients/<client>/configs/forecast-peers.json. See skills/forecast/SKILL.md.",
     client: c.slug,
     brand: c.display_name,
     cruva_shop_id: c.cruva_shop_id,
@@ -275,9 +275,8 @@ function forecastConfig(c: ClientRow): Record<string, unknown> {
       shipUnit: { value: 5, source: `confirm with ${c.display_name}`, placeholder: true },
       returns: { value: 0.05, source: `confirm with ${c.display_name}`, placeholder: true },
     },
-    projection: { horizon: 3, cases: { worst: kase("A · Worst case"), base: kase("B · Base case"), best: kase("C · Best case") }, seasonality: null, sensitivity: ex.projection.sensitivity },
+    projection: { horizon: 3, trailingDays: ex.projection.trailingDays, cases: { worst: kase("A · Worst case"), base: kase("B · Base case"), best: kase("C · Best case") }, seasonality: null, gmvMaxPlan: null, sensitivity: ex.projection.sensitivity },
     gmvMax: { include: true },
-    comps: { basis: fill("window and basis, e.g. marketplace GMV, 30 days to <date>"), rows: [] },
     narrative: Object.fromEntries(
       Object.entries(ex.narrative as Record<string, unknown>).map(([k, v]) => [
         k,

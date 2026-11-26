@@ -35,6 +35,8 @@ export interface ExtraFace {
   base64: string;
   /** CSS format() keyword: woff2, woff, truetype or opentype. */
   format: "woff2" | "woff" | "truetype" | "opentype";
+  /** CSS font-weight for a static face, e.g. "700" (or a range "100 900"). Default: the full range, right for a variable face. */
+  weight?: string;
 }
 
 /**
@@ -63,7 +65,7 @@ export interface DocumentBrand {
   /** Display name, always present. */
   name: string;
   /** Data URI of the client's mark, when the brand kit holds one. */
-  logoDataUri?: string;
+  logoSrc?: string;
   /** Rendered height of the header mark, in px. */
   logoHeight?: number;
   /** Open-licence faces from the brand kit, embedded alongside the house faces. */
@@ -92,8 +94,8 @@ export function houseDocument(opts: {
   ownBrandbar?: boolean;
 }): string {
   const field = opts.skin.name === "C" || opts.ownBrandbar === true;
-  const head = field ? "" : brandbar({ brand: opts.brand.name, logoDataUri: opts.brand.logoDataUri, height: opts.brand.logoHeight, stamp: opts.stamp });
-  const tail = !field && opts.footer ? foot({ brand: opts.brand.name, logoDataUri: opts.brand.logoDataUri, label: opts.footer.label, basis: opts.footer.basis }) : "";
+  const head = field ? "" : brandbar({ brand: opts.brand.name, logoSrc: opts.brand.logoSrc, height: opts.brand.logoHeight, stamp: opts.stamp });
+  const tail = !field && opts.footer ? foot({ brand: opts.brand.name, logoSrc: opts.brand.logoSrc, label: opts.footer.label, basis: opts.footer.basis }) : "";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(opts.title)}</title>

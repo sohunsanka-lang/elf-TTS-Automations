@@ -3,7 +3,7 @@
  *
  * Last 7 days vs prior 7: hero, four KPI tiles, the read, headline table,
  * creator sample funnel, top videos, next moves, method. Ported from the
- * Employee-Sandbox renderer (2026-09-24).
+ * sandbox renderer (2026-09-24).
  */
 import type { Page } from "../kit/page.ts";
 import { banner, basisTag, esc, hero, houseDocument, kpiRow, kpiTile, numberedH2, tableWrap } from "../kit/index.ts";

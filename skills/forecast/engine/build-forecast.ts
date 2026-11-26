@@ -8,17 +8,18 @@
  *   bun build-forecast.ts run    (pull, then render into the same dir; takes the flags of both)
  *
  * pull is read-only Cruva REST and needs CRUVA_API_KEY (or <CLIENT>_CRUVA_API_KEY); the shop id is
- * the config's cruva_shop_id. render is offline: it projects the forward months from the config's
- * growth rates (lib/forecast/project.ts) and renders through the report kit's `forecast` page.
+ * the config's cruva_shop_id. render is offline: it reads the pull and the committed peer capture
+ * (config `peers.capture`, built by capture-peers.ts), runs the model in lib/forecast/model.ts and
+ * renders through the report kit's `forecast` page.
  *
  * Exit codes: 0 ok · 1 a required pull failed or the config was refused · 2 usage.
  * Posture: reads only. No DMs, no samples, no mutations.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { adaptToKit, type ClientForecastConfig } from "./lib/forecast/adapt-kit.ts";
-import { monthWindows, pullGmvMax, pullMonthlyStats, pullVideos, type ForecastPull, type PullError, type Transport } from "./lib/forecast/pull.ts";
-import { ProjectionConfigError } from "./lib/forecast/project.ts";
+import { adaptToKit, periodPlan, ProjectionConfigError, type ClientForecastConfig } from "./lib/forecast/adapt-kit.ts";
+import type { PeerCaptureFile } from "./lib/forecast/model.ts";
+import { monthWindows, pullGmvMax, pullMonthlyStats, pullPeriods, pullVideos, type ForecastPull, type PullError, type Transport } from "./lib/forecast/pull.ts";
 import { buildRunRecord, engineCommit, writeInputsSnapshot, writeRunRecord, type Degraded } from "./lib/run-record.ts";
 
 const argv = Bun.argv.slice(2);
@@ -46,6 +47,15 @@ function loadConfig(): ClientForecastConfig {
   return JSON.parse(readFileSync(p, "utf8")) as ClientForecastConfig;
 }
 
+/** The peer capture named by the config: resolved from cwd (the repo root), then beside the config. */
+function loadCapture(cfg: ClientForecastConfig): { capture: PeerCaptureFile | null; path: string | null } {
+  const rel = cfg.peers?.capture;
+  if (!rel) return { capture: null, path: null };
+  const hit = [resolve(rel), resolve(dirname(opt("config")!), rel)].find((p) => existsSync(p));
+  if (!hit) die(`peers.capture ${rel} not found (looked in the working directory and beside the config). Build it with capture-peers.ts (SKILL.md step 2) or remove peers from the config.`);
+  return { capture: JSON.parse(readFileSync(hit, "utf8")) as PeerCaptureFile, path: hit };
+}
+
 function explain(e: PullError): string {
   const hint: Record<PullError["kind"], string> = {
     auth: "the key cannot read this shop or endpoint. Check CRUVA_API_KEY and that cruva_shop_id is on this account.",
@@ -69,15 +79,19 @@ async function doPull(cfg: ClientForecastConfig, outDir: string): Promise<string
 
   const stats = await pullMonthlyStats(t, windows);
   if (!stats.ok) die(`pull failed, ${explain(stats.error)}`);
+  const periods = await pullPeriods(t, periodPlan(windowEnd, cfg.projection.horizon, cfg.projection.trailingDays ?? 14));
+  if (!periods.ok) die(`pull failed, ${explain(periods.error)}`);
   const vids = await pullVideos(t, windows[0]!.from, windowEnd);
   if (!vids.ok) die(`pull failed, ${explain(vids.error)}`);
-  const ads = cfg.gmvMax?.include === false ? null : await pullGmvMax(t, windows.slice(-cfg.pull.cohortMonths));
+  const adMonths = Math.max(cfg.pull.cohortMonths, (cfg.pull.fitMonths ?? 6) + 1);
+  const ads = cfg.gmvMax?.include === false ? null : await pullGmvMax(t, windows.slice(-adMonths));
 
   const pull: ForecastPull = {
     shopId: cfg.cruva_shop_id,
     windowEnd,
     pulledAt: new Date().toISOString(),
     months: stats.value,
+    periods: periods.value,
     videos: vids.value,
     gmvMax: ads && ads.ok ? ads.value : null,
     ...(ads && !ads.ok ? { gmvMaxError: ads.error } : {}),
@@ -110,9 +124,10 @@ function findKit(): string {
 async function doRender(cfg: ClientForecastConfig, inputsPath: string, outPath: string, fixtureReplay: boolean): Promise<void> {
   if (!existsSync(inputsPath)) die(`no pull at ${inputsPath}. Run \`pull\` first.`);
   const pull = JSON.parse(readFileSync(inputsPath, "utf8")) as ForecastPull;
+  const { capture, path: capturePath } = loadCapture(cfg);
   let data;
   try {
-    data = adaptToKit(cfg, pull);
+    data = adaptToKit(cfg, pull, capture);
   } catch (e) {
     if (e instanceof ProjectionConfigError) die(e.message);
     throw e;
@@ -135,12 +150,14 @@ async function doRender(cfg: ClientForecastConfig, inputsPath: string, outPath: 
   if (pull.gmvMaxError) degraded.push({ step: "gmv-max", reason: `${pull.gmvMaxError.kind}: ${pull.gmvMaxError.detail}`, fallback: "section 8 omitted; contribution shown before ad spend" });
   if (!brandPath || !existsSync(brandPath)) degraded.push({ step: "brand", reason: "no brand-tokens.json", fallback: "house accent" });
   if (!logo) degraded.push({ step: "logo", reason: "no logo file", fallback: "brand name in text" });
+  if (!capture) degraded.push({ step: "peers", reason: "no peers.capture in the config", fallback: `${cfg.comps?.rows?.length ? "hand-filled matrix rows" : "no matrix"}; no growth comps; the best case holds the run rate unless the config sets its rate` });
+  if (!data.paidLayer?.response && data.paidLayer) degraded.push({ step: "gmv-max-response", reason: "fit not usable (see section 8 note)", fallback: "spend held at the trailing pace with no GMV response" });
   writeRunRecord(
     join(dirname(outPath), "forecast.run.json"),
     buildRunRecord({
       skill: "forecast",
       client: cfg.client,
-      config: { projection: cfg.projection, assumptions: cfg.assumptions, pull: cfg.pull, kit: kitRoot },
+      config: { projection: cfg.projection, assumptions: cfg.assumptions, pull: cfg.pull, peers: cfg.peers ?? null, peerCapture: capturePath, kit: kitRoot },
       pulledAt: pull.pulledAt,
       fixtureReplay,
       degraded,
@@ -150,7 +167,7 @@ async function doRender(cfg: ClientForecastConfig, inputsPath: string, outPath: 
   );
   console.error(`render: ${outPath} (${(html.length / 1024).toFixed(0)} KB)`);
   console.error(`  base ${data.months.map((m) => `${m.label} $${(m.gross / 1000).toFixed(1)}K`).join(" → ")}`);
-  for (const s of data.scenarios) console.error(`  ${s.key} ${s.title}: ${s.perMonth.map((g) => `$${(g / 1000).toFixed(1)}K`).join(" → ")}`);
+  for (const s of data.scenarios) console.error(`  ${s.key} ${s.title} (${((s.growth ?? 0) * 100).toFixed(1)}%/mo): ${s.perMonth.map((g) => `$${(g / 1000).toFixed(1)}K`).join(" → ")}`);
   if (degraded.length) console.error(`${DIM}  degraded: ${degraded.map((d) => d.step).join(", ")} (see forecast.run.json)${RESET}`);
 }
 
