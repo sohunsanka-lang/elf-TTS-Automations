@@ -3,6 +3,7 @@
  *
  * Only lines the PR adds are checked, so variables that predate this check never fail it.
  * Test files are skipped (they set fake values), and so is a line containing "env-check: ignore".
+ * Comments are dropped before matching, so documenting a variable never fails the check.
  * Usage: bun .github/scripts/check-env-vars.ts <base-sha> <head-sha>
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -30,6 +31,14 @@ const RUNTIME = new Set(["CI", "HOME", "PATH", "PWD", "USER", "SHELL", "TMPDIR",
 const RUNTIME_PREFIXES = ["GITHUB_", "RUNNER_", "VERCEL", "NEXT_RUNTIME", "npm_", "BUN_", "DENO_", "PYTHON", "PLAYWRIGHT_"];
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[a-z]+$|(^|\/)test_[^/]*\.py$|_test\.py$/;
 
+// Whole-line comments and trailing comments set off by whitespace. A "//" or "#" inside a
+// string can be cut too, which only hides a read; it never invents one.
+function withoutComments(code: string, python: boolean): string {
+  if (python) return code.replace(/(^|\s)#.*$/, "");
+  if (/^\s*(\/\/|\/\*|\*)/.test(code)) return "";
+  return code.replace(/\s\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
+}
+
 function documented(): Set<string> {
   const names = new Set<string>();
   for (const line of readFileSync(TEMPLATE, "utf8").split("\n")) {
@@ -52,8 +61,9 @@ function addedReads(base: string, head: string): Map<string, string[]> {
     }
     if (path === null || !line.startsWith("+") || !CODE_EXTENSIONS.has(extname(path))) continue;
     if (TEST_FILE.test(path) || line.includes("env-check: ignore")) continue;
+    const code = withoutComments(line.slice(1), extname(path) === ".py");
     for (const pattern of PATTERNS) {
-      for (const m of line.matchAll(pattern)) {
+      for (const m of code.matchAll(pattern)) {
         const name = m[1];
         if (!name || RUNTIME.has(name) || RUNTIME_PREFIXES.some((p) => name.startsWith(p))) continue;
         const files = found.get(name) ?? [];

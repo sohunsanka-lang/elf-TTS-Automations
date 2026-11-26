@@ -27,7 +27,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          bad=$(git diff --name-only --diff-filter=AM "$BASE...$HEAD" | grep -E '(^|/)\.env($|\.)' | grep -vE '\.env\.(example|sample|template)$' || true)
+          bad=$(git diff --name-only --no-renames --diff-filter=AM "$BASE...$HEAD" | grep -E '(^|/)\.env($|\.)' | grep -vE '\.env\.(example|sample|template)$' || true)
           if [ -n "$bad" ]; then
             echo "::error::These .env files must not be committed:"
             echo "$bad"
