@@ -137,6 +137,15 @@ describe("adaptToKit on the example fixture", () => {
     expect(r.marginalPerDollar!).toBeLessThanOrEqual(r.perDollar);
   });
 
+  test("a saved run-rate window that no longer matches trailingDays is refused", () => {
+    expect(() => adaptToKit({ ...cfg, projection: { ...cfg.projection, trailingDays: 30 } }, pull, peers)).toThrow(/Run `pull` again/);
+  });
+
+  test("the trend table holds settled months only", () => {
+    expect(d.trend.map((t) => t.label)).not.toContain("Sep");
+    expect(d.trend.at(-1)!.label).toBe("Aug");
+  });
+
   test("placeholders are labelled; implied cohort rows restate the base case", () => {
     expect(d.assumptionNotes.find((n) => n.label === "Product cost")!.source).toStartWith("Placeholder:");
     const implied = d.cohort.filter((r) => r.m.endsWith("(implied)"));

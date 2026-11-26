@@ -236,6 +236,11 @@ export function adaptToKit(cfg: ClientForecastConfig, pull: ForecastPull, captur
   const year = cur.key.slice(0, 4);
   const period = (key: string): PeriodPull | null => pull.periods.find((p) => p.key === key) ?? null;
   const trailing = period("trailing");
+  if (trailing && (trailing.days !== trailingDays || trailing.to !== pull.windowEnd)) {
+    throw new ProjectionConfigError([
+      `the saved run-rate window is ${trailing.days} days to ${trailing.to}, but the config asks for ${trailingDays} days to ${pull.windowEnd}. Run \`pull\` again after changing projection.trailingDays.`,
+    ]);
+  }
   if (!trailing || !trailing.total_gmv) throw new Error(`the run-rate window (${trailingDays} days to ${pull.windowEnd}) has no GMV; a forecast cannot start from zero.`);
 
   // Measured rates from the last three settled months.
@@ -392,7 +397,8 @@ export function adaptToKit(cfg: ClientForecastConfig, pull: ForecastPull, captur
     ? months.filter((m) => !m.actual).map((m) => ({ m: `${m.label} (implied)`, active: r0((m.affiliate ?? 0) / perActiveB), perActive: r0(perActiveB), ret: null, neu: null, top50: null }))
     : [];
 
-  const trend = pull.months.slice(-11).map((m) => ({ label: labelOf(m, year), gmv: r0(m.stats.total_gmv), affiliate: r0(m.stats.affiliate_gmv), videos: m.stats.videos_posted, adSpend: r0(m.stats.ad_spend) }));
+  // Settled months only: a part-elapsed month against a full one reads as a fall. Section 4 shows it as booked.
+  const trend = pull.months.filter((m) => m !== partial).slice(-11).map((m) => ({ label: labelOf(m, year), gmv: r0(m.stats.total_gmv), affiliate: r0(m.stats.affiliate_gmv), videos: m.stats.videos_posted, adSpend: r0(m.stats.ad_spend) }));
 
   // GMV Max: cost line in every month; measured layer from the campaign pull.
   /** GMV per extra ad dollar at the current month's planned pace, through the same response the projection uses (halved above the measured range). */

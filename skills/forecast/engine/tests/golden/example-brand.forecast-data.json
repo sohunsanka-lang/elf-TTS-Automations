@@ -339,6 +339,13 @@
   },
   "trend": [
     {
+      "label": "Oct '25",
+      "gmv": 45000,
+      "affiliate": 18000,
+      "videos": 750,
+      "adSpend": 4000
+    },
+    {
       "label": "Nov '25",
       "gmv": 60000,
       "affiliate": 24000,
@@ -407,13 +414,6 @@
       "affiliate": 21302,
       "videos": 888,
       "adSpend": 12000
-    },
-    {
-      "label": "Sep (1-27)",
-      "gmv": 48247,
-      "affiliate": 19299,
-      "videos": 804,
-      "adSpend": 11500
     }
   ],
   "narrative": {

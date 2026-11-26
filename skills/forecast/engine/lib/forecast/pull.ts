@@ -17,7 +17,9 @@
  *                               → data.total_count. date_range is midnight instants, `to` exclusive;
  *                               the flat date_from/date_to form is ignored (lifetime rows, measured
  *                               2026-11-26). Paging stops at offset 10000; post_time is MM/DD/YYYY.
- *   POST /ads/campaigns         {date_range:{from,to}, page_size} → data.campaigns[]
+ *   POST /ads/campaigns         {date_range:{from,to}, page, page_size} → data.campaigns[] +
+ *                               data.total_count + shop-level data.totals {ad_spend, ad_revenue};
+ *                               campaign rows need not sum to the totals.
  *
  * The run-rate and last-year windows reuse /shop/stats with only total_gmv and ad_spend.
  */
@@ -284,7 +286,9 @@ export async function pullVideos(t: Transport, from: string, to: string): Promis
   }
   if (!rows.size) return fail("empty", "/affiliate/videos/list", `no affiliate videos between ${from} and ${to}`);
   return ok([...rows.values()]);
-}// ───────────────────────── GMV Max (paid layer) ─────────────────────────
+}
+
+// ───────────────────────── GMV Max (paid layer) ─────────────────────────
 
 export interface AdsMonth {
   key: string;
@@ -295,27 +299,39 @@ export interface AdsMonth {
 }
 
 export async function pullGmvMax(t: Transport, windows: MonthWindow[]): Promise<Result<AdsMonth[]>> {
+  const PAGE = 100;
   const out: AdsMonth[] = [];
   for (const w of windows) {
     const ctx = `/ads/campaigns ${w.from}..${w.to}`;
-    const r = await post(t, "/ads/campaigns", { date_range: { from: w.from, to: w.to }, page_size: 100 });
-    if (!r.ok) return r;
-    const list = r.value?.data?.campaigns;
-    if (!Array.isArray(list)) return fail("drift", ctx, "expected data.campaigns[]");
-    const live = list
+    const rows: any[] = [];
+    let totals: { ad_spend?: unknown; ad_revenue?: unknown } | null = null;
+    for (let page = 1; ; page++) {
+      if (page > 50) return fail("drift", ctx, `more than ${50 * PAGE} campaigns; the list did not stop paging`);
+      const r = await post(t, "/ads/campaigns", { date_range: { from: w.from, to: w.to }, page, page_size: PAGE });
+      if (!r.ok) return r;
+      const data = r.value?.data;
+      const list = data?.campaigns;
+      if (!Array.isArray(list)) return fail("drift", ctx, "expected data.campaigns[]");
+      if (page === 1 && data.totals && typeof data.totals === "object") totals = data.totals;
+      rows.push(...list);
+      const total = typeof data.total_count === "number" ? data.total_count : null;
+      if (!list.length || (total != null ? rows.length >= total : list.length < PAGE)) break;
+    }
+    const live = rows
       .filter((c: any) => typeof c?.ad_spend === "number" && c.ad_spend > 0)
       .map((c: any) => ({ name: String(c.campaign_name ?? "unnamed"), spend: c.ad_spend, revenue: Number(c.ad_revenue ?? 0), orders: Number(c.orders ?? 0), roasTarget: typeof c.roas_target === "number" ? c.roas_target : null }));
+    // Shop totals are the month's figures: campaign rows need not add up to them.
+    const sum = (k: "spend" | "revenue" | "orders") => live.reduce((s: number, c: any) => s + c[k], 0);
     out.push({
       key: w.key,
-      spend: live.reduce((s: number, c: any) => s + c.spend, 0),
-      revenue: live.reduce((s: number, c: any) => s + c.revenue, 0),
-      orders: live.reduce((s: number, c: any) => s + c.orders, 0),
+      spend: typeof totals?.ad_spend === "number" ? totals.ad_spend : sum("spend"),
+      revenue: typeof totals?.ad_revenue === "number" ? totals.ad_revenue : sum("revenue"),
+      orders: sum("orders"),
       campaigns: live,
     });
   }
   return ok(out);
 }
-
 // ───────────────────────── the whole pull ─────────────────────────
 
 export interface ForecastPull {

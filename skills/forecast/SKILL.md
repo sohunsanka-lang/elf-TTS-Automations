@@ -75,7 +75,8 @@ No default shop ids, paths or rates live in the engine.
    ```
    `run` = `pull` (read-only REST, writes `forecast.inputs.json`) then `render` (offline, writes the
    HTML, `forecast-data.json` and `forecast.run.json`). To change rates, the spend plan or the peer
-   capture without re-pulling: `render --config … --inputs $D/forecast.inputs.json --out …`.
+   capture without re-pulling: `render --config … --inputs $D/forecast.inputs.json --out …`. A changed
+   `trailingDays` needs a new pull; `render` refuses the saved one.
    From the library, pass `--kit ~/projects/clankers-report-kit` (no kit is vendored there).
 4. **Check before sending:**
    - The console prints each case's monthly rate and path. The current month must be at least what
@@ -143,7 +144,7 @@ through hand-written HTML. It has 9 numbered sections:
 
 1. creator retention and efficiency
 2. competitor comps: growth against scale-matched peers, same period last year, funnel matrix
-3. revenue trend (with GMV Max spend), assumptions and the why of each case
+3. revenue trend of settled months (with GMV Max spend), assumptions and the why of each case
 4. monthly P&L (base case): booked to date, GMV Max spend, contribution after it
 5. where each GMV dollar goes
 6. current-month waterfall, before and after GMV Max

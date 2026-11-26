@@ -152,14 +152,22 @@ describe("pull failure paths", () => {
     expect(!r.ok && r.error.detail).toContain("Maximum offset is 10000");
   });
 
-  test("gmv max: 500 is http; a live campaign is summed", async () => {
+  test("gmv max: 500 is http; every page is read and the shop totals are the month's figures", async () => {
     const bad = await pullGmvMax(transport([{ status: 500 }]), one);
     expect(!bad.ok && bad.error.kind).toBe("http");
-    const good = await pullGmvMax(
-      transport([{ status: 200, body: { data: { campaigns: [{ campaign_name: "c", ad_spend: 100, ad_revenue: 480, orders: 12, roas_target: 5 }, { campaign_name: "off", ad_spend: 0 }] } } }]),
+    const camp = (i: number) => ({ campaign_name: `c${i}`, ad_spend: 10, ad_revenue: 40, orders: 2, roas_target: 4 });
+    const t = transport([
+      { status: 200, body: { data: { totals: { ad_spend: 1500, ad_revenue: 6200 }, campaigns: Array.from({ length: 100 }, (_, i) => camp(i)), total_count: 102 } } },
+      { status: 200, body: { data: { totals: { ad_spend: 1500, ad_revenue: 6200 }, campaigns: [camp(100), { campaign_name: "off", ad_spend: 0 }], total_count: 102 } } },
+    ]);
+    const good = await pullGmvMax(t, one);
+    expect(t.calls.length).toBe(2);
+    expect(good.ok && good.value[0]).toMatchObject({ spend: 1500, revenue: 6200, orders: 202 });
+    expect(good.ok && good.value[0]!.campaigns.length).toBe(101);
+    const noTotals = await pullGmvMax(
+      transport([{ status: 200, body: { data: { campaigns: [{ campaign_name: "c", ad_spend: 100, ad_revenue: 480, orders: 12, roas_target: 5 }] } } }]),
       one,
     );
-    expect(good.ok && good.value[0]).toMatchObject({ spend: 100, revenue: 480, orders: 12 });
-    expect(good.ok && good.value[0]!.campaigns.length).toBe(1);
+    expect(noTotals.ok && noTotals.value[0]).toMatchObject({ spend: 100, revenue: 480, orders: 12 });
   });
 });
