@@ -372,7 +372,7 @@ export function fieldComponentCss(): string {
 // --------------------------------------------------------------------------- //
 // The creative brief: one fixed 1080x1920 portrait canvas on Skin B.
 //
-// The layout is the Medicube brief mockup's (header; hook beside the product;
+// The layout is the reference brief mockup's (header; hook beside the product;
 // three selling points; the filming setup; study the winners with the light,
 // frame, cut strip), dressed in the house neo-brutalist moves. Every size is in
 // cqw, a percentage of the canvas width, so the same page scales exactly to a

@@ -16,9 +16,9 @@ import { esc } from "../house-skin/index.ts";
  * name set in the house display face. There is no vendor or product chrome:
  * these documents read as the client's own.
  */
-export function brandbar(opts: { logoDataUri?: string; brand: string; height?: number; stamp?: string }): string {
-  const inner = opts.logoDataUri
-    ? `<span class="mark"><img class="logo" src="${opts.logoDataUri}" alt="${esc(opts.brand)}" style="height:${opts.height ?? 44}px"></span>`
+export function brandbar(opts: { logoSrc?: string; brand: string; height?: number; stamp?: string }): string {
+  const inner = opts.logoSrc
+    ? `<span class="mark"><img class="logo" src="${opts.logoSrc}" alt="${esc(opts.brand)}" style="height:${opts.height ?? 44}px"></span>`
     : `<span class="brand-word">${esc(opts.brand)}</span>`;
   return `<div class="brandbar"><span class="brand">${inner}</span>${opts.stamp ? `<span class="stamp">${esc(opts.stamp)}</span>` : ""}</div>`;
 }
@@ -71,14 +71,14 @@ export function banner(body: string, tone: "" | "warn" | "alert" | "quiet" = "")
  * The scrolling wrapper every table sits in. A table wider than the page
  * scrolls sideways inside its card instead of squeezing its columns.
  */
-export function tableWrap(tableHtml: string, opts: { fit?: boolean } = {}): string {
-  return `<div class="table-wrap"${opts.fit ? ` data-fit="1"` : ""}>${tableHtml}</div>`;
+export function tableWrap(tableHtml: string, opts: { fit?: boolean; dense?: boolean } = {}): string {
+  return `<div class="table-wrap${opts.dense ? " dense" : ""}"${opts.fit ? ` data-fit="1"` : ""}>${tableHtml}</div>`;
 }
 
 /** The footer: client mark or name, the document name, and the data-basis line. */
-export function foot(opts: { logoDataUri?: string; brand: string; height?: number; label: string; basis: string }): string {
-  const mark = opts.logoDataUri
-    ? `<span class="mark"><img class="logo" src="${opts.logoDataUri}" alt="" style="height:${opts.height ?? 22}px"></span>`
+export function foot(opts: { logoSrc?: string; brand: string; height?: number; label: string; basis: string }): string {
+  const mark = opts.logoSrc
+    ? `<span class="mark"><img class="logo" src="${opts.logoSrc}" alt="" style="height:${opts.height ?? 22}px"></span>`
     : `<b>${esc(opts.brand)}</b>`;
   return `<div class="foot">
   <span class="fb">${mark} &nbsp;&middot;&nbsp; ${esc(opts.label)}</span>

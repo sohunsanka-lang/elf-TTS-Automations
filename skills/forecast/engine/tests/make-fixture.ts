@@ -1,48 +1,94 @@
 #!/usr/bin/env bun
 /**
- * Generates tests/fixtures/example-brand.pull.json: a visibly fake ForecastPull (Example Brand, zero
- * shop id, seeded PRNG) with the same shape a live `pull` writes. Never hand-edit the fixture;
- * change this script and regenerate:  bun tests/make-fixture.ts
+ * Generates the visibly fake fixtures (Example Brand, zero shop id, seeded PRNG) with the same shapes
+ * a live run reads. Never hand-edit them; change this script and regenerate:  bun tests/make-fixture.ts
+ *
+ *   fixtures/example-brand.pull.json    a ForecastPull: 24 months to 2026-09-27, run-rate and last-year windows
+ *   fixtures/example-brand.peers.json   a peer capture built through capture-peers.ts's own builder
  */
-import { monthWindows, type ForecastPull, type VideoRow } from "../lib/forecast/pull.ts";
+import { periodPlan } from "../lib/forecast/adapt-kit.ts";
+import { buildCapture, serializeCapture, type ExportRow } from "../lib/forecast/peers.ts";
+import { daysBetween, monthWindows, type ForecastPull, type VideoRow } from "../lib/forecast/pull.ts";
 
 let seed = 42;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
-const windows = monthWindows("2026-09-27", 13);
-// Flat-ish spring, a seeding restart in August, a ramp in September.
-const aff = [1400, 1000, 21000, 19000, 10000, 7000, 9000, 9000, 6800, 6300, 6000, 17000, 52000];
-const tot = aff.map((a, i) => a * (i < 2 ? 1.8 : i < 11 ? 3.2 : 1.6));
-const posters = [60, 50, 300, 250, 60, 40, 40, 40, 35, 35, 30, 400, 800];
+const WINDOW_END = "2026-09-27";
+const windows = monthWindows(WINDOW_END, 24);
+
+// Launch in Jan 2025 (three near-empty months before it), a launch ramp, a BFCM spike, then a 2026
+// run on GMV Max where gross = 900/day organic + 2.2 per ad dollar, plus noise.
+const launch = [500, 800, 900, 8000, 15000, 25000, 30000, 32000, 35000, 33000, 36000, 40000, 45000, 60000, 70000];
+const spend = [0, 0, 0, 0, 0, 0, 0, 0, 1500, 2500, 3000, 3500, 4000, 6000, 7000, 5000, 5500, 6000, 9000, 7000, 10000, 9500, 12000, 11500];
+const tot = windows.map((w, i) => (i < launch.length ? launch[i]! : Math.round(w.days * 900 + 2.2 * spend[i]! + (rnd() - 0.5) * 3000)));
+const posters = tot.map((g) => Math.max(5, Math.round(g / 120)));
 
 const videos: VideoRow[] = [];
 let id = 0;
-windows.forEach((w, i) => {
+windows.slice(-8).forEach((w, j) => {
+  const i = windows.length - 8 + j;
   const [y, m] = w.key.split("-");
   for (let p = 0; p < posters[i]!; p++) {
-    // 20% of last month's handles post again; the rest are new handles
-    const handle = rnd() < 0.2 && i > 0 ? `creator_${i - 1}_${Math.floor(rnd() * posters[i - 1]!)}` : `creator_${i}_${p}`;
-    videos.push({ id: String(++id), handle, postTime: `${m}/${String(1 + Math.floor(rnd() * 27)).padStart(2, "0")}/${y}`, gmv: Math.round(rnd() * 200) });
+    // 30% of last month's handles post again; the rest are new handles
+    const handle = rnd() < 0.3 && j > 0 ? `creator_${i - 1}_${Math.floor(rnd() * posters[i - 1]!)}` : `creator_${i}_${p}`;
+    videos.push({ id: String(++id), handle, postTime: `${m}/${String(1 + Math.floor(rnd() * (w.days - 1))).padStart(2, "0")}/${y}`, gmv: Math.round(rnd() * 200) });
   }
+});
+
+// Period windows: scale the month containing them by days, with a little lift in the trailing window.
+const byKey = new Map(windows.map((w, i) => [w.key, i]));
+const periods = periodPlan(WINDOW_END, 3, 14).map((p) => {
+  const i = byKey.get(p.from.slice(0, 7))!;
+  const days = daysBetween(p.from, p.to);
+  const lift = p.key === "trailing" ? 1.05 : 1;
+  return { ...p, days, total_gmv: Math.round((tot[i]! / windows[i]!.days) * days * lift), ad_spend: Math.round((spend[i]! / windows[i]!.days) * days) };
 });
 
 const pull: ForecastPull = {
   shopId: "000000000000000000000000",
-  windowEnd: "2026-09-27",
+  windowEnd: WINDOW_END,
   pulledAt: "2026-09-28T00:00:00.000Z",
   months: windows.map((w, i) => ({
     ...w,
     stats: {
-      total_gmv: Math.round(tot[i]!),
-      affiliate_gmv: aff[i]!,
+      total_gmv: tot[i]!,
+      affiliate_gmv: Math.round(tot[i]! * 0.4),
       total_units_sold: Math.round(tot[i]! / 26),
-      commission: Math.round(aff[i]! * 0.19),
+      commission: Math.round(tot[i]! * 0.4 * 0.19),
       videos_posted: posters[i]! * 2,
-      samples_shipped: i >= 11 ? 1300 : 5,
-      ad_spend: i >= 6 ? 9000 : 0,
+      samples_shipped: Math.round(posters[i]! * 1.5),
+      ad_spend: spend[i]!,
     },
   })),
+  periods,
   videos,
-  gmvMax: windows.slice(-7).map((w, i) => ({ key: w.key, spend: 6000 + i * 2000, revenue: (6000 + i * 2000) * (i === 6 ? 4.8 : 2.3), orders: 400 + i * 100, campaigns: [{ name: "EXAMPLE_ALL_PRODUCTS", spend: 6000 + i * 2000, revenue: (6000 + i * 2000) * (i === 6 ? 4.8 : 2.3), orders: 400 + i * 100, roasTarget: 5 }] })),
+  gmvMax: windows.slice(-7).map((w) => {
+    const s = spend[byKey.get(w.key)!]!;
+    const c = { spend: s, revenue: Math.round(s * 2.6), orders: Math.round(s / 20) };
+    return { key: w.key, ...c, campaigns: [{ name: "EXAMPLE_ALL_PRODUCTS", ...c, roasTarget: 4 }] };
+  }),
 };
 await Bun.write(import.meta.dir + "/fixtures/example-brand.pull.json", JSON.stringify(pull, null, 1) + "\n");
-console.log(`fixture: ${pull.months.length} months, ${videos.length} videos`);
+
+// Peer capture: Jul and Aug 2026 whole months, and Aug 1-27 / Sep 1-27 for the month-to-date comp.
+const peerWindows = [
+  { key: "2026-07-01_2026-07-31", from: "2026-07-01", to: "2026-07-31" },
+  { key: "2026-08-01_2026-08-31", from: "2026-08-01", to: "2026-08-31" },
+  { key: "2026-08-01_2026-08-27", from: "2026-08-01", to: "2026-08-27" },
+  { key: "2026-09-01_2026-09-27", from: "2026-09-01", to: "2026-09-27" },
+];
+const SELF = "7000000000000000000";
+const selfMkt = [52000, 56000, 49000, 55000];
+const peers = Array.from({ length: 30 }, (_, n) => {
+  const start = 52000 * Math.exp((rnd() - 0.5) * 2.4);
+  const g1 = 1 + (rnd() - 0.4) * 0.5;
+  const g2 = 1 + (rnd() - 0.2) * 0.5;
+  const videos = Math.round(40 + rnd() * 600);
+  return { id: `70000000000000${String(n + 1).padStart(5, "0")}`, name: `Peer Brand ${n + 1}`, gmv: [start, start * g1, start * g1 * 0.88, start * g1 * 0.88 * g2], videos };
+});
+const exportRows = (wi: number): ExportRow[] => [
+  { id: SELF, name: "Example Brand", gmv: selfMkt[wi]!, videos: 300 },
+  ...peers.map((p) => ({ id: p.id, name: p.name, gmv: Math.round(p.gmv[wi]!), videos: p.videos })),
+];
+const capture = buildCapture(peerWindows.map((w, wi) => ({ window: w, rows: exportRows(wi) })), { selfBrandId: SELF, category: "Example Category", band: 2, minVideos: 100, capturedAt: "2026-09-28" });
+await Bun.write(import.meta.dir + "/fixtures/example-brand.peers.json", serializeCapture({ _comment: "Generated by tests/make-fixture.ts. Fake brands.", ...capture } as never));
+console.log(`fixture: ${pull.months.length} months, ${pull.periods.length} periods, ${videos.length} videos; peers: ${capture.brands.length} brands`);

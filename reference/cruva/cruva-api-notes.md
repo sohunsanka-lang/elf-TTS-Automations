@@ -72,6 +72,14 @@ live shop), not assumptions — they're baked into the defensive parsing in the 
   across different windows. So **window-slope diagnostics are not reliable** on this
   endpoint (recent-vs-prior comparison). We still send the dates (harmless) and label
   outputs with them; rank on `is_fast_growing` / `med_gmv_revenue` instead of slope.
+- **`/affiliate/videos/list` ignores flat `date_from`/`date_to`** (measured 2026-11-26 on a
+  live shop: a one-month request returned the lifetime list, `total_count` 67,539). The date
+  filter that works is `filters: {date_range: {from, to}, sort_by: "post_time", sort_direction:
+  "asc"}` with `page_number`. `from`/`to` are midnight instants and `to` is exclusive, so a
+  month is [1st, 1st of the next month) and `from == to` returns nothing. `{just_count: true,
+  filters: {date_range}}` returns `data.total_count` for the range. Pages past offset 10,000
+  are refused, and deep pages drift, so split ranges to about 2,000 posts and check each against
+  its count.
 - **Pagination is a no-op on several endpoints** — `/shop/products`,
   `/timeseries/videos`, `/intelligence/brands/search`, `/intelligence/products/search`
   return the same first page regardless of `page_number`. Treat `page_size` (≤100) as

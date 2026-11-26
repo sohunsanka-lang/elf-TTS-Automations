@@ -3,7 +3,7 @@
  *
  * Zones in order: header; the hook beside the product; three selling points
  * ranked by what sold; the filming setup; study the winners with the light,
- * frame, cut strip; what to avoid. Ported from the Etail Rocket renderer
+ * frame, cut strip; what to avoid. Ported from an earlier client-repo renderer
  * (2026-09-25). Content caps are asserted before render so every brief fits the
  * canvas; check-render proves the sheet never overflows.
  *
@@ -157,8 +157,8 @@ const page: Page<BriefData> = {
     const photo = d.product.image
       ? `<div class="photo"><img alt="${esc(d.product.name)}" src="${esc(d.product.image)}"></div>`
       : `<div class="photo"><div class="none">no product image available</div></div>`;
-    const mark = doc.brand.logoDataUri
-      ? `<span class="logo-chip"><img src="${doc.brand.logoDataUri}" alt="${esc(doc.brand.name)}"></span>`
+    const mark = doc.brand.logoSrc
+      ? `<span class="logo-chip"><img src="${doc.brand.logoSrc}" alt="${esc(doc.brand.name)}"></span>`
       : `<span class="logo-chip"><span class="brand-word">${esc(doc.brand.name)}</span></span>`;
 
     const body = `

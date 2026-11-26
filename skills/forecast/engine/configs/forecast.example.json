@@ -1,120 +1,48 @@
 {
-  "_comment": "Starting point for clients/<client>/configs/forecast.json. Replace cruva_shop_id with the roster id, set the three growth rates with the account team (0 = flat, written on purpose), mark every unconfirmed cost input placeholder:true, and fill comps from the marketplace brand search (same 30-day window for every row).",
+  "_comment": "Starting point for clients/<client>/configs/forecast.json. Replace cruva_shop_id with the roster id and point peers.capture at clients/<client>/configs/forecast-peers.json once capture-peers.ts has built it (SKILL.md step 2). Leave every cases.*.growth null to use the model's rates; a number there overrides that case and the page says so. Mark every unconfirmed cost input placeholder:true.",
   "client": "example-brand",
   "brand": "Example Brand",
   "cruva_shop_id": "000000000000000000000000",
   "pull": {
-    "historyMonths": 13,
-    "cohortMonths": 7
+    "historyMonths": 24,
+    "cohortMonths": 7,
+    "fitMonths": 6,
+    "pnlActualMonths": 2
   },
   "assumptions": {
-    "referral": {
-      "value": 0.06,
-      "source": "TikTok Shop standard rate"
-    },
-    "cogsPctMsrp": {
-      "value": 0.25,
-      "source": "confirm with the client",
-      "placeholder": true
-    },
-    "shipUnit": {
-      "value": 5,
-      "source": "confirm with the client",
-      "placeholder": true
-    },
-    "returns": {
-      "value": 0.05,
-      "source": "confirm with the client",
-      "placeholder": true
-    }
+    "referral": { "value": 0.06, "source": "TikTok Shop standard rate" },
+    "cogsPctMsrp": { "value": 0.25, "source": "confirm with the client", "placeholder": true },
+    "shipUnit": { "value": 5, "source": "confirm with the client", "placeholder": true },
+    "returns": { "value": 0.05, "source": "confirm with the client", "placeholder": true }
   },
   "projection": {
     "horizon": 3,
+    "trailingDays": 14,
     "cases": {
-      "worst": {
-        "affiliateGrowth": -0.1,
-        "title": "A \u00b7 Worst case",
-        "name": "Seeding slows and new creators stop replacing churned ones"
-      },
-      "base": {
-        "affiliateGrowth": 0.1,
-        "title": "B \u00b7 Base case",
-        "name": "Seeding holds its pace and the Q4 ramp continues"
-      },
-      "best": {
-        "affiliateGrowth": 0.25,
-        "title": "C \u00b7 Best case",
-        "name": "Seeding scales and second posts convert"
-      }
+      "worst": { "growth": null, "title": "A · Worst case", "name": "Posting slows and the run rate slips" },
+      "base": { "growth": null, "title": "B · Base case", "name": "The last two weeks' pace holds" },
+      "best": { "growth": null, "title": "C · Best case", "name": "Growth matches the peer median" }
     },
     "seasonality": null,
+    "gmvMaxPlan": null,
     "sensitivity": {
-      "growth": [
-        -0.2,
-        -0.1,
-        0,
-        0.1,
-        0.2,
-        0.3
-      ],
-      "cogs": [
-        0.15,
-        0.25,
-        0.35
-      ]
+      "growth": [-0.2, -0.1, 0, 0.1, 0.2, 0.3],
+      "cogs": [0.15, 0.25, 0.35]
     }
   },
-  "gmvMax": {
-    "include": true
-  },
-  "comps": {
-    "basis": "marketplace GMV, trailing 30 days",
-    "rows": [
-      {
-        "name": "Peer One",
-        "gmv": 60000,
-        "creators": 900,
-        "videos": 400
-      },
-      {
-        "name": "Example Brand",
-        "gmv": 50000,
-        "creators": 250,
-        "videos": 300,
-        "self": true
-      },
-      {
-        "name": "Peer Two",
-        "gmv": 42000,
-        "creators": 300,
-        "videos": 210
-      }
-    ]
-  },
+  "gmvMax": { "include": true },
+  "peers": { "capture": "../tests/fixtures/example-brand.peers.json", "band": 2, "minVideos": 100, "matrixPeers": 4 },
   "narrative": {
     "heroDek": "Example heroDek. Replace with the client read.",
-    "read": {
-      "headline": "example headline",
-      "body": "Example read. Replace with the client read.",
-      "tone": ""
-    },
+    "read": { "headline": "example headline", "body": "Example read. Replace with the client read.", "tone": "" },
     "cohortBanner": "Example cohortBanner. Replace with the client read.",
     "compsIntro": "Example compsIntro. Replace with the client read.",
     "compsBanner": "Example compsBanner. Replace with the client read.",
     "trendNote": "Example trendNote. Replace with the client read.",
     "reasons": {
-      "worst": {
-        "why": "Example: why this path happens.",
-        "todo": "Example: what makes it happen."
-      },
-      "base": {
-        "why": "Example: why this path happens.",
-        "todo": "Example: what makes it happen."
-      },
-      "best": {
-        "why": "Example: why this path happens.",
-        "todo": "Example: what makes it happen."
-      }
+      "worst": { "why": "Example: why this path happens.", "todo": "Example: what makes it happen." },
+      "base": { "why": "Example: why this path happens.", "todo": "Example: what makes it happen." },
+      "best": { "why": "Example: why this path happens.", "todo": "Example: what makes it happen." }
     },
     "scenarioBanner": "Example scenarioBanner. Replace with the client read.",
     "sensitivityNote": "Example sensitivityNote. Replace with the client read.",

@@ -9,43 +9,58 @@
     "shipUnit": 5,
     "referral": 0.06,
     "returns": 0.05,
-    "samplesPerMonth": 1444
+    "samplesPerMonth": 632
   },
   "assumptionNotes": [
     {
+      "label": "Run rate",
+      "value": "$1,876 GMV/day",
+      "source": "Measured: 2026-09-14 to 2026-09-27, the last 14 days"
+    },
+    {
       "label": "Affiliate commission",
       "value": "19.0% of affiliate GMV",
-      "source": "Measured: Sep commission ÷ Sep affiliate GMV"
+      "source": "Measured: Jun-Aug commission ÷ affiliate GMV"
+    },
+    {
+      "label": "Affiliate share",
+      "value": "40%",
+      "source": "Measured: Jun-Aug affiliate GMV ÷ total GMV; splits forecast GMV"
     },
     {
       "label": "Revenue per unit",
       "value": "$26.00",
-      "source": "Measured: Sep total GMV ÷ units sold"
+      "source": "Measured: Jun-Aug total GMV ÷ units sold"
     },
     {
       "label": "Samples per month",
-      "value": "1,444",
-      "source": "Measured: Sep samples shipped, 30-day run-rate, held in every case"
+      "value": "632",
+      "source": "Measured: Jun-Aug average samples shipped, held in every case"
     },
     {
-      "label": "Growth, worst case",
-      "value": "−10% a month",
-      "source": "Set by the account team; section 9 shows the range"
-    },
-    {
-      "label": "Growth, base case",
-      "value": "+10% a month",
-      "source": "Set by the account team; section 9 shows the range"
-    },
-    {
-      "label": "Growth, best case",
-      "value": "+25% a month",
-      "source": "Set by the account team; section 9 shows the range"
+      "label": "GMV Max response",
+      "value": "$1.89 GMV per ad $",
+      "source": "Measured: 6 settled months, R² 0.99"
     },
     {
       "label": "Seasonality",
-      "value": "None",
-      "source": "Not modelled; last year's Q4 is not used as a multiplier"
+      "value": "Sep 1.00x, Oct 1.09x, Nov 1.50x",
+      "source": "Sep: last year's same period; Oct: last year's same period; Nov: last year's same period"
+    },
+    {
+      "label": "Growth, worst case",
+      "value": "−1.4% a month",
+      "source": "The lower quartile of this shop's own month-over-month changes (-1.4%)"
+    },
+    {
+      "label": "Growth, base case",
+      "value": "0% a month",
+      "source": "Hold the run rate"
+    },
+    {
+      "label": "Growth, best case",
+      "value": "+7.2% a month",
+      "source": "The median change of 17 scale-matched peers, Sep 1–27 vs Aug 1–27 (+7.2%)"
     },
     {
       "label": "Platform referral fee",
@@ -59,7 +74,7 @@
     },
     {
       "label": "Shipping",
-      "value": "$5 per order",
+      "value": "$5 per unit",
       "source": "Placeholder: confirm with the client"
     },
     {
@@ -70,30 +85,42 @@
   ],
   "months": [
     {
-      "label": "Sep (run-rate)",
-      "gross": 92444,
-      "affiliate": 57778,
-      "commission": 10978,
+      "label": "Jul",
+      "gross": 48863,
+      "affiliate": 19545,
+      "commission": 3714,
       "actual": true
     },
     {
+      "label": "Aug",
+      "gross": 53255,
+      "affiliate": 21302,
+      "commission": 4047,
+      "actual": true
+    },
+    {
+      "label": "Sep",
+      "gross": 53876,
+      "affiliate": 21550,
+      "commission": 4095,
+      "steps": 0,
+      "next": true,
+      "booked": 48247,
+      "bookedNote": "27 of 30 days booked"
+    },
+    {
       "label": "Oct",
-      "gross": 101689,
-      "affiliate": 63556,
-      "commission": 12076,
-      "next": true
+      "gross": 63324,
+      "affiliate": 25329,
+      "commission": 4813,
+      "steps": 1
     },
     {
       "label": "Nov",
-      "gross": 111858,
-      "affiliate": 69911,
-      "commission": 13283
-    },
-    {
-      "label": "Dec",
-      "gross": 123044,
-      "affiliate": 76902,
-      "commission": 14611
+      "gross": 84431,
+      "affiliate": 33772,
+      "commission": 6417,
+      "steps": 2
     }
   ],
   "scenarios": [
@@ -101,38 +128,38 @@
       "key": "A",
       "tone": "down",
       "title": "A · Worst case",
-      "name": "Seeding slows and new creators stop replacing churned ones",
+      "name": "Posting slows and the run rate slips",
       "perMonth": [
-        83200,
-        74880,
-        67392
+        53876,
+        62423,
+        82047
       ],
-      "growth": -0.1
+      "growth": -0.014222885732730783
     },
     {
       "key": "B",
       "tone": "base",
       "title": "B · Base case",
-      "name": "Seeding holds its pace and the Q4 ramp continues",
+      "name": "The last two weeks' pace holds",
       "perMonth": [
-        101689,
-        111858,
-        123044
+        53876,
+        63324,
+        84431
       ],
-      "growth": 0.1,
+      "growth": 0,
       "base": true
     },
     {
       "key": "C",
       "tone": "up",
       "title": "C · Best case",
-      "name": "Seeding scales and second posts convert",
+      "name": "Growth matches the peer median",
       "perMonth": [
-        115556,
-        144444,
-        180556
+        53876,
+        67867,
+        96982
       ],
-      "growth": 0.25
+      "growth": 0.07174959871589093
     }
   ],
   "sensitivity": {
@@ -149,86 +176,86 @@
       0.25,
       0.35
     ],
-    "note": "Each row compounds every GMV line from Sep (run-rate) at one monthly rate for Oct, Nov, Dec. Columns move product cost, which is still a placeholder. Example sensitivityNote. Replace with the client read."
+    "note": "Each row moves every forward month off the base path at one monthly rate; the booked part of Sep does not move. Columns move product cost, which is still a placeholder. Example sensitivityNote. Replace with the client read."
   },
   "cohort": [
     {
       "m": "Mar",
-      "active": 39,
-      "perActive": 231,
-      "ret": 0.077,
-      "neu": 36,
-      "top50": "0 / 0"
+      "active": 336,
+      "perActive": 50,
+      "ret": 0.322,
+      "neu": 236,
+      "top50": "9 / 9"
     },
     {
       "m": "Apr",
-      "active": 39,
-      "perActive": 231,
-      "ret": 0.179,
-      "neu": 32,
-      "top50": "1 / 1"
+      "active": 374,
+      "perActive": 51,
+      "ret": 0.19,
+      "neu": 310,
+      "top50": "4 / 13"
     },
     {
       "m": "May",
-      "active": 35,
-      "perActive": 194,
-      "ret": 0.103,
-      "neu": 31,
-      "top50": "0 / 1"
+      "active": 359,
+      "perActive": 49,
+      "ret": 0.16,
+      "neu": 299,
+      "top50": "4 / 9"
     },
     {
       "m": "Jun",
-      "active": 34,
-      "perActive": 185,
-      "ret": 0.143,
-      "neu": 29,
-      "top50": "1 / 1"
+      "active": 394,
+      "perActive": 50,
+      "ret": 0.217,
+      "neu": 316,
+      "top50": "13 / 18"
     },
     {
       "m": "Jul",
-      "active": 30,
-      "perActive": 200,
-      "ret": 0.088,
-      "neu": 27,
-      "top50": "0 / 1"
+      "active": 394,
+      "perActive": 50,
+      "ret": 0.17,
+      "neu": 327,
+      "top50": "2 / 15"
     },
     {
       "m": "Aug",
-      "active": 353,
-      "perActive": 48,
-      "ret": 0.8,
-      "neu": 329,
-      "top50": "14 / 14"
-    },
-    {
-      "m": "Sep (1-27)",
-      "active": 776,
-      "perActive": 67,
-      "ret": 0.28,
-      "neu": 677,
-      "top50": "14 / 29",
+      "active": 429,
+      "perActive": 50,
+      "ret": 0.213,
+      "neu": 345,
+      "top50": "5 / 7",
       "peak": true
     },
     {
+      "m": "Sep (1-27)",
+      "active": 383,
+      "perActive": 50,
+      "ret": 0.159,
+      "neu": 315,
+      "top50": "9 / 14"
+    },
+    {
+      "m": "Sep (implied)",
+      "active": 431,
+      "perActive": 50,
+      "ret": null,
+      "neu": null,
+      "top50": null
+    },
+    {
       "m": "Oct (implied)",
-      "active": 854,
-      "perActive": 74,
+      "active": 507,
+      "perActive": 50,
       "ret": null,
       "neu": null,
       "top50": null
     },
     {
       "m": "Nov (implied)",
-      "active": 939,
-      "perActive": 74,
-      "ret": null,
-      "neu": null,
-      "top50": null
-    },
-    {
-      "m": "Dec (implied)",
-      "active": 1033,
-      "perActive": 74,
+      "active": 675,
+      "perActive": 50,
       "ret": null,
       "neu": null,
       "top50": null
@@ -236,114 +263,180 @@
   ],
   "comps": [
     {
-      "name": "Peer One",
-      "gmv": 60000,
-      "creators": 900,
-      "videos": 400
-    },
-    {
       "name": "Example Brand",
-      "gmv": 50000,
-      "creators": 250,
+      "gmv": 56000,
       "videos": 300,
-      "self": true
+      "self": true,
+      "note": "this shop"
     },
     {
-      "name": "Peer Two",
-      "gmv": 42000,
-      "creators": 300,
-      "videos": 210
+      "name": "Peer Brand 2",
+      "gmv": 54144,
+      "videos": 534
+    },
+    {
+      "name": "Peer Brand 26",
+      "gmv": 59971,
+      "videos": 196
+    },
+    {
+      "name": "Peer Brand 19",
+      "gmv": 50277,
+      "videos": 634
+    },
+    {
+      "name": "Peer Brand 1",
+      "gmv": 64771,
+      "videos": 513
     }
   ],
+  "growthComps": {
+    "intro": "Each window's panel is the Example Category brands within 2x of Example Brand's marketplace GMV in the earlier window, with at least 100 videos. Choosing them on the earlier window keeps brands that grew into range from inflating the median.",
+    "rows": [
+      {
+        "label": "Jul → Aug",
+        "self": 0.07692307692307687,
+        "p25": -0.07832127270885181,
+        "median": 0.08634068777411263,
+        "p75": 0.18498703036660963,
+        "percentile": 0.42857142857142855,
+        "n": 14
+      },
+      {
+        "label": "Sep 1–27 vs Aug 1–27",
+        "self": 0.12244897959183665,
+        "p25": 0.02172161418115892,
+        "median": 0.07174959871589093,
+        "p75": 0.17264282860567315,
+        "percentile": 0.7058823529411765,
+        "n": 17
+      }
+    ],
+    "note": "Marketplace GMV is a different basis from the shop's own figures, so this compares changes, never levels. The upside case uses the latest median."
+  },
+  "yoy": {
+    "intro": "Example Brand's own daily GMV in each forecast period last year, against last year's version of the last 14 days. An index is used as a seasonal lift only when last year's month was at least 6 months after launch; a launch-ramp month measures growth, not season.",
+    "rows": [
+      {
+        "label": "Sep 28-30",
+        "index": 1,
+        "used": true,
+        "note": "GMV Max spend ran 1.00x the reference rate; used as the seasonal index"
+      },
+      {
+        "label": "Oct",
+        "index": 1.09,
+        "used": true,
+        "note": "GMV Max spend ran 1.11x the reference rate; used as the seasonal index"
+      },
+      {
+        "label": "Nov",
+        "index": 1.5,
+        "used": true,
+        "note": "GMV Max spend ran 1.71x the reference rate; used as the seasonal index"
+      }
+    ]
+  },
   "trend": [
     {
+      "label": "Oct '25",
+      "gmv": 45000,
+      "affiliate": 18000,
+      "videos": 750,
+      "adSpend": 4000
+    },
+    {
       "label": "Nov '25",
-      "gmv": 67200,
-      "affiliate": 21000,
-      "videos": 600
+      "gmv": 60000,
+      "affiliate": 24000,
+      "videos": 1000,
+      "adSpend": 6000
     },
     {
       "label": "Dec '25",
-      "gmv": 60800,
-      "affiliate": 19000,
-      "videos": 500
+      "gmv": 70000,
+      "affiliate": 28000,
+      "videos": 1166,
+      "adSpend": 7000
     },
     {
       "label": "Jan",
-      "gmv": 32000,
-      "affiliate": 10000,
-      "videos": 120
+      "gmv": 39147,
+      "affiliate": 15659,
+      "videos": 652,
+      "adSpend": 5000
     },
     {
       "label": "Feb",
-      "gmv": 22400,
-      "affiliate": 7000,
-      "videos": 80
+      "gmv": 37359,
+      "affiliate": 14944,
+      "videos": 622,
+      "adSpend": 5500
     },
     {
       "label": "Mar",
-      "gmv": 28800,
-      "affiliate": 9000,
-      "videos": 80
+      "gmv": 42345,
+      "affiliate": 16938,
+      "videos": 706,
+      "adSpend": 6000
     },
     {
       "label": "Apr",
-      "gmv": 28800,
-      "affiliate": 9000,
-      "videos": 80
+      "gmv": 47396,
+      "affiliate": 18958,
+      "videos": 790,
+      "adSpend": 9000
     },
     {
       "label": "May",
-      "gmv": 21760,
-      "affiliate": 6800,
-      "videos": 70
+      "gmv": 44059,
+      "affiliate": 17624,
+      "videos": 734,
+      "adSpend": 7000
     },
     {
       "label": "Jun",
-      "gmv": 20160,
-      "affiliate": 6300,
-      "videos": 70
+      "gmv": 49568,
+      "affiliate": 19827,
+      "videos": 826,
+      "adSpend": 10000
     },
     {
       "label": "Jul",
-      "gmv": 19200,
-      "affiliate": 6000,
-      "videos": 60
+      "gmv": 48863,
+      "affiliate": 19545,
+      "videos": 814,
+      "adSpend": 9500
     },
     {
       "label": "Aug",
-      "gmv": 27200,
-      "affiliate": 17000,
-      "videos": 800
-    },
-    {
-      "label": "Sep (1-27)",
-      "gmv": 83200,
-      "affiliate": 52000,
-      "videos": 1600
+      "gmv": 53255,
+      "affiliate": 21302,
+      "videos": 888,
+      "adSpend": 12000
     }
   ],
   "narrative": {
     "heroDek": "Example heroDek. Replace with the client read.",
     "heroStats": [
       {
-        "label": "Oct GMV, base",
-        "value": "$101.7K",
-        "note": "Dec $123.0K · Sep (run-rate) $92.4K"
+        "label": "Sep GMV, base",
+        "value": "$53.9K",
+        "note": "$48.2K booked in 27 days"
       },
       {
-        "label": "Dec range",
-        "value": "$67.4K to $180.6K",
+        "label": "Nov range",
+        "value": "$82.0K to $97.0K",
         "note": "worst to best case"
       },
       {
-        "label": "Affiliate share",
-        "value": "63%",
-        "note": "Sep (1-27)"
+        "label": "Peer comp",
+        "value": "71th pct",
+        "note": "+12.2% vs peer median +7.2%, Sep 1–27 vs Aug 1–27"
       },
       {
         "label": "Creator retention",
-        "value": "28%",
+        "value": "16%",
         "note": "Aug posters who posted again"
       }
     ],
@@ -352,7 +445,7 @@
       "body": "Example read. Replace with the client read.",
       "tone": ""
     },
-    "cohortIntro": "Posting creators per month from the full affiliate video roster, with affiliate GMV per posting creator. Retained = share of last month's posters who posted again. Top-50 kept = of the top 50 creators by lifetime GMV who posted last month, how many posted again. Rows marked implied are the base case's affiliate GMV divided by Sep's $74 per creator; they restate the forecast, they do not drive it.",
+    "cohortIntro": "Posting creators per month from the full affiliate video roster, with affiliate GMV per posting creator. Retained = share of last month's posters who posted again. Top-50 kept = of the top 50 creators by lifetime GMV who posted last month, how many posted again. Rows marked implied are the base case's affiliate GMV divided by Aug's $50 per creator; they restate the forecast, they do not drive it.",
     "cohortBanner": "Example cohortBanner. Replace with the client read.",
     "compsIntro": "Example compsIntro. Replace with the client read.",
     "compsBanner": "Example compsBanner. Replace with the client read.",
@@ -361,79 +454,88 @@
       {
         "title": "A · Worst case",
         "tone": "down",
-        "gap": "Example: why this path happens. Modelled at −10% a month.",
+        "gap": "Example: why this path happens. Modelled at −1.4% a month: the lower quartile of this shop's own month-over-month changes (-1.4%).",
         "todo": "Example: what makes it happen."
       },
       {
         "title": "B · Base case",
         "tone": "base",
-        "gap": "Example: why this path happens. Modelled at +10% a month.",
+        "gap": "Example: why this path happens. Modelled at 0% a month: hold the run rate.",
         "todo": "Example: what makes it happen."
       },
       {
         "title": "C · Best case",
         "tone": "up",
-        "gap": "Example: why this path happens. Modelled at +25% a month.",
+        "gap": "Example: why this path happens. Modelled at +7.2% a month: the median change of 17 scale-matched peers, Sep 1–27 vs Aug 1–27 (+7.2%).",
         "todo": "Example: what makes it happen."
       }
     ],
-    "pnlIntro": "Base case. Sep (run-rate) is the 30-day run-rate of Sep 1-27. Oct, Nov, Dec compound every GMV line at +10% a month; commission stays at the measured 19.0% of affiliate GMV. Product cost, shipping and returns are placeholders until Example Brand confirms them.",
+    "pnlIntro": "Base case. Sep is $48,247 booked in 27 days plus the remaining 3 days at the last 14 days' $1,876/day with the seasonal index in section 3. Later months hold that daily rate. Commission stays at the measured 19.0% of affiliate GMV; GMV Max spend is a cost below contribution. Product cost, shipping and returns are placeholders until Example Brand confirms them.",
     "scenarioBanner": "Example scenarioBanner. Replace with the client read.",
     "confidence": "Example confidence. Replace with the client read."
   },
   "paidLayer": {
-    "campaign": "EXAMPLE_ALL_PRODUCTS (ROAS target 5x)",
+    "campaign": "EXAMPLE_ALL_PRODUCTS (ROAS target 4x)",
     "rows": [
       {
         "label": "Mar",
         "spend": 6000,
-        "revenue": 13800,
-        "orders": 400
+        "revenue": 15600,
+        "orders": 300
       },
       {
         "label": "Apr",
-        "spend": 8000,
-        "revenue": 18400,
-        "orders": 500
+        "spend": 9000,
+        "revenue": 23400,
+        "orders": 450
       },
       {
         "label": "May",
-        "spend": 10000,
-        "revenue": 23000,
-        "orders": 600
+        "spend": 7000,
+        "revenue": 18200,
+        "orders": 350
       },
       {
         "label": "Jun",
-        "spend": 12000,
-        "revenue": 27600,
-        "orders": 700
+        "spend": 10000,
+        "revenue": 26000,
+        "orders": 500
       },
       {
         "label": "Jul",
-        "spend": 14000,
-        "revenue": 32200,
-        "orders": 800
+        "spend": 9500,
+        "revenue": 24700,
+        "orders": 475
       },
       {
         "label": "Aug",
-        "spend": 16000,
-        "revenue": 36800,
-        "orders": 900
+        "spend": 12000,
+        "revenue": 31200,
+        "orders": 600
       },
       {
         "label": "Sep (1-27)",
-        "spend": 18000,
-        "revenue": 86400,
-        "orders": 1000
+        "spend": 11500,
+        "revenue": 29900,
+        "orders": 575
       }
     ],
     "spend": [
-      20000,
-      20000,
-      20000,
-      20000
+      9500,
+      12000,
+      12778,
+      13204,
+      12778
     ],
-    "note": "ROAS went from 2.30x in Aug to 4.80x in Sep (1-27). Sep (1-27) attributed revenue ($86.4K) is higher than total shop GMV ($83.2K), which confirms the overlap. The forecast holds GMV Max spend at Sep's 30-day pace of $20,000 a month in every case."
+    "note": "Attributed ROAS went from 2.60x in Aug to 2.60x in Sep (1-27). The forecast holds GMV Max spend at the last 14 days' pace of $426/day in every case.",
+    "response": {
+      "organicPerDay": 1002,
+      "perDollar": 1.89,
+      "r2": 0.99,
+      "months": 6,
+      "maxSpendPerDay": 387,
+      "marginalPerDollar": 0.95
+    }
   },
-  "footerBasis": "Shop data through 2026-09-27 · peers: marketplace GMV, trailing 30 days"
+  "footerBasis": "Shop data through 2026-09-27 · peers: marketplace GMV, 2026-08-01 to 2026-08-31, Example Category"
 }

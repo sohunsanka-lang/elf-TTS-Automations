@@ -59,14 +59,24 @@ the creator is established). Library defaults; override in the config's `thresho
 per non-empty tier, 450 characters max, `{{handle}}` token.
 
 ### /forecast
-`/shop/stats` monthly (13 months, `stats[]` required, a missing stat stops the run),
-`/affiliate/videos/list` for the creator roster, `/ads/campaigns` for GMV Max. The last month is the
-baseline (a partial month scaled to a full one). Each of worst / base / best compounds affiliate and
-non-affiliate GMV at a monthly rate the account team sets; a missing rate is refused and 0 is the
-only flat line (the first real run froze its drivers and plateaued, which is why). P&L: per-order
-costs on total GMV, commission on the affiliate slice, GMV Max spend below contribution. Section 9
-re-runs the compounding across growth x product cost; the base cell equals the base card (tested).
-Peers come from the marketplace brand search, one window for every row.
+`/shop/stats` monthly (24 months, `stats[]` required, a missing stat stops the run), plus the
+trailing 14 days and last year's matching windows (`total_gmv`, `ad_spend`); `/affiliate/videos/list`
+for the creator roster (through `filters.date_range`, each range counted first and split to at
+most 2,000 posts; the flat date form is ignored, measured 2026-11-26); `/ads/campaigns` for GMV Max. The model is `engine/lib/forecast/model.ts`.
+The current month is booked GMV plus the remaining days at the trailing daily rate; later months
+run off the same rate (the earlier engine scaled a partial month to a full one, so the current month
+moved with where the window ended). GMV Max: an OLS fit of GMV/day on spend/day over 6 settled
+months (used with at least 4 months and R² 0.3, capped at attributed ROAS, halved above the highest
+spend measured); spend holds at the trailing pace unless `gmvMaxPlan` changes it. Seasonality: the
+config's index, else last year's same-period index once last year's month was 6+ months after
+launch, else 1. Peer growth comps come from a committed capture of marketplace exports
+(`capture-peers.ts`), with each panel chosen on the earlier window; a panel brand missing from the
+later export counts at that export's floor rather than being dropped. Scenario rates are derived
+(worst = own lower-quartile month, base = 0, best = latest peer median, clamped to ±25%) unless the
+config sets one, which the page labels; overrides must keep worst ≤ base ≤ best. Last year's
+windows are non-fatal: without them the index is 1 and the run lists it under `degraded`. P&L: per-order costs on total GMV, commission on the
+affiliate slice, GMV Max spend below contribution. Section 9 moves the base path at one rate across
+product cost; the base cell equals the base card (tested).
 
 ### /anti-ai-design
 `engine/lib/lint.ts` parses one HTML file into CSS (style blocks and inline styles, embedded data

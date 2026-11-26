@@ -18,7 +18,7 @@ needs the Cruva MCP connector (see `../CLAUDE.md`, "REST only").
 | 5 | [Sample approval](sample-approval/SKILL.md) | Rule-gated approval of pending sample requests (L30 GMV threshold, cooldown, per-run cap), Cruva's reversible Ignore on the rest. Dry run unless the config says `apply: true` and the run passes `--apply`. |
 | 6 | [Creative brief](creative-brief/SKILL.md) | The creator-facing brief for one product: the shop's own winning videos torn down, merged with cited research, rendered to one page. |
 | 7 | [Dark-horse outreach](dark-horse-outreach/SKILL.md) | Creators ramping fast on competitors' top products (a poach list) plus 2-3 DM drafts per creator tier. Draft only: nothing is sent, nothing is written to Cruva. |
-| 8 | [Affiliate P&L forecast](forecast/SKILL.md) | Monthly P&L, creator cohort, peer matrix, worst / base / best cases compounded at monthly growth rates the account team sets, GMV Max below contribution, and a growth x product-cost sensitivity grid. Rendered through `lib/report-kit`. |
+| 8 | [Affiliate P&L forecast](forecast/SKILL.md) | Monthly P&L with the current month anchored on booked GMV plus the run rate, creator cohort, growth against scale-matched peers and last year's same period, worst / base / best at derived rates the account team can override, GMV Max as a cost with its measured response, and a growth x product-cost sensitivity grid. Rendered through `lib/report-kit`. |
 | 9 | [Angle analyzer](angle-analyzer/SKILL.md) | Every creator video since a start date: transcript, hook, selling points, creative idea, tone and one theme from the client's list, plus a strong/partial/none verdict against the month's brief when `configs/briefs/<YYYY-MM>.json` exists. Stored in the client's own Supabase database. |
 
 ## Discord creator community (scaffold)
@@ -60,7 +60,7 @@ write drop files the bot reads (`NATURIUM_BOT_DATA_DIR`). Runbook: `../clients/n
 | `/angle-analyzer` | yes | `GEMINI_API_KEY` and the Supabase pair named in its config for a live run (dry run needs neither); `yt-dlp` |
 | `/creative-brief` | yes | `yt-dlp`; `GEMINI_API_KEY` optional (`--no-visual` without it); `ANTHROPIC_API_KEY` optional (keyless merge otherwise) |
 | `/dark-horse-outreach` | yes | `ANTHROPIC_API_KEY` optional (keyless merge otherwise) |
-| `/forecast` | yes | peer rows from the marketplace brand search (Cruva MCP or the dashboard); `/ads/campaigns` optional (section 8 drops without it) |
+| `/forecast` | yes | optional peer capture built from marketplace brand search exports (Cruva MCP), committed as `clients/<client>/configs/forecast-peers.json`; `/ads/campaigns` optional (section 8 loses its campaign table without it) |
 | `/cruva-probe` | yes | none |
 | `/research` | no | your own web search |
 | `/anti-ai-design` | no | the client's `configs/anti-ai-design.json`; a browser or PDF rasteriser to look at the render |
