@@ -74,18 +74,72 @@ const day = (ts: unknown) => (typeof ts === "string" && ts.length >= 10 ? ts.sli
 const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const rowsOf = (j: any): any[] => (Array.isArray(j?.data?.results) ? j.data.results : Array.isArray(j?.data) ? j.data : Array.isArray(j?.results) ? j.results : []);
 
-async function crmL3(cfg: CruvaConfig): Promise<Array<{ id: string; handle: string; gmv: number; posted: boolean }>> {
-  const out: Array<{ id: string; handle: string; gmv: number; posted: boolean }> = [];
-  for (let page = 1; page <= 200; page++) {
-    // unsorted pages overlap (3,854 rows held 3,080 unique creators, probed 2026-11-12); sorting by med_gmv_revenue makes them stable
-    const j: any = await post(cfg, "/affiliate/crm/list", { page_size: 100, page_number: page, sort_by: "med_gmv_revenue", filters: { affiliate_performance: { min_gmv: 25_000 } } });
-    const r = rowsOf(j);
-    for (const x of r) out.push({ id: String(x.creator_id ?? x.handle), handle: String(x.handle ?? "").toLowerCase(), gmv: Number(x.med_gmv_revenue ?? 0), posted: Number(x.video_count ?? 0) > 0 });
-    // has_more sits at the top level of this route's envelope (probed 2026-11-12)
-    if (!(j?.has_more ?? j?.data?.has_more) || !r.length) break;
-  }
-  return out;
+/**
+ * /affiliate/crm/list refuses any offset past 10,000 rows ("400: Maximum offset is 10000", hit 2026-11-30 when CSC's
+ * L3+ list reached 10,267 creators; it was 3,854 on 2026-11-12). So the L3+ list is read in GMV bands that each fit
+ * under the cap: `affiliate_performance.max_gmv` is honoured (probed 2026-11-30: $25K-60K = 5,090, $60K+ = 5,178), and
+ * a band whose `total_count` is over the cap is split in half until every piece fits.
+ */
+export const CRM_OFFSET_CAP = 10_000;
+const CRM_PAGE = 100;
+type CrmRow = { id: string; handle: string; gmv: number; posted: boolean };
+type CrmPage = { rows: any[]; total: number | null; hasMore: boolean };
+type CrmFetch = (band: { min: number; max: number | null }, page: number) => Promise<CrmPage>;
+
+const crmFetch = (cfg: CruvaConfig): CrmFetch => async (band, page) => {
+  const perf: Record<string, number> = { min_gmv: band.min };
+  if (band.max !== null) perf.max_gmv = band.max;
+  // unsorted pages overlap (3,854 rows held 3,080 unique creators, probed 2026-11-12); sorting by med_gmv_revenue makes them stable.
+  // Highest first is the default and "desc" is honoured (probed 2026-11-30); the open top band reads its top from page 1, so ask for it.
+  const j: any = await post(cfg, "/affiliate/crm/list", { page_size: CRM_PAGE, page_number: page, sort_by: "med_gmv_revenue", sort_direction: "desc", filters: { affiliate_performance: perf } });
+  const total = Number(j?.total_count ?? j?.data?.total_count);
+  // has_more sits at the top level of this route's envelope (probed 2026-11-12)
+  return { rows: rowsOf(j), total: Number.isFinite(total) ? total : null, hasMore: !!(j?.has_more ?? j?.data?.has_more) };
+};
+
+/** Every creator with platform 30-day GMV >= `floor`, deduplicated, read in bands that stay under the offset cap. */
+export async function crmAtOrAbove(fetch: CrmFetch, floor: number, log: (s: string) => void = () => {}): Promise<CrmRow[]> {
+  const byId = new Map<string, CrmRow>();
+  let expected = 0;
+  let reported: number | null = null;
+  const walk = async (min: number, max: number | null): Promise<void> => {
+    const first = await fetch({ min, max }, 1);
+    const total = first.total;
+    if (min === floor && max === null) reported = total;
+    // 100 pages of 100 (offsets 0..9,900) hold exactly 10,000 rows, so only a band over 10,000 needs splitting
+    if (total !== null && total > CRM_OFFSET_CAP) {
+      // Too many rows for one band. Open-ended top band: the first page (sorted by GMV, highest first) gives its top.
+      const top = max ?? Math.max(...first.rows.map((x) => Number(x.med_gmv_revenue ?? 0))) + 1;
+      if (!Number.isFinite(top) || top - min < 2) throw new Error(`crm/list: ${total} creators between $${min} and $${top}, more than the ${CRM_OFFSET_CAP}-row offset cap and too narrow to split`);
+      const mid = Math.floor((min + top) / 2);
+      log(`  crm/list $${min}..${max ?? "top"}: ${total} creators, over the cap; splitting at $${mid}`);
+      // Both halves include mid itself (bounds are inclusive), so no fractional GMV can fall between them; the id dedupe drops the overlap.
+      await walk(min, mid);
+      await walk(mid, max);
+      return;
+    }
+    expected += total ?? 0;
+    let page = 1, cur = first;
+    for (;;) {
+      for (const x of cur.rows) {
+        const id = String(x.creator_id ?? x.handle);
+        byId.set(id, { id, handle: String(x.handle ?? "").toLowerCase(), gmv: Number(x.med_gmv_revenue ?? 0), posted: Number(x.video_count ?? 0) > 0 });
+      }
+      if (!cur.hasMore || !cur.rows.length) break;
+      if (++page > CRM_OFFSET_CAP / CRM_PAGE) throw new Error(`crm/list $${min}..${max ?? "top"}: still has_more at the ${CRM_OFFSET_CAP}-row offset cap`);
+      cur = await fetch({ min, max }, page);
+    }
+  };
+  await walk(floor, null);
+  // The list moves while it is read (creators cross a band edge, prospects are added), so allow 1% drift, never a lost band.
+  // Check against both the bands' own totals and the count Cruva gave for the whole list before any split, so a band
+  // that silently comes back short (or empty) cannot shrink what "complete" means.
+  for (const [what, n] of [["the bands reported", expected], ["the whole list reported", reported ?? 0]] as const)
+    if (n && byId.size < n * 0.99) throw new Error(`crm/list: read ${byId.size} unique creators of ${n} ${what}; the L3+ list is incomplete`);
+  return [...byId.values()];
 }
+
+const crmL3 = (cfg: CruvaConfig, log?: (s: string) => void) => crmAtOrAbove(crmFetch(cfg), 25_000, log);
 
 /** Sample rows approved in [from, to], walked in week windows, halved when a window passes the 1,000-row cap. */
 async function samplesApproved(cfg: CruvaConfig, from: string, to: string): Promise<any[]> {
@@ -152,7 +206,7 @@ export async function buildTiers(cfg: CruvaConfig, f: Facts, log = console.log, 
   for (const v of inW) posterGmv.set(v.handle, (posterGmv.get(v.handle) ?? 0) + v.gmv);
 
   log("tiers: CRM creators at L3 and above");
-  const crm = await crmL3(cfg);
+  const crm = await crmL3(cfg, (s) => console.log(s));
   log(`  ${crm.length} L3+ creators`);
   log("tiers: samples approved in the 3 weeks before W through W");
   const samples = await samplesApproved(cfg, addDay(W.from, -21), W.to);
