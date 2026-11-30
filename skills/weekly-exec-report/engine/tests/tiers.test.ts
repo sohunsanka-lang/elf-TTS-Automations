@@ -38,6 +38,30 @@ describe("crmAtOrAbove: the 10,000-row offset cap", () => {
     expect((await crmAtOrAbove(fetch, 25_000)).length).toBe(25_001);
   });
 
+  test("a creator with fractional GMV at a split point is not lost", async () => {
+    const gmvs = [...Array.from({ length: 6_000 }, (_, i) => 25_000 + i), ...Array.from({ length: 6_000 }, (_, i) => 40_000 + i)];
+    const { fetch, calls } = fakeCrm([...gmvs, 0]);
+    // find where the first split lands, then put a creator a fraction below it
+    await crmAtOrAbove(fetch, 25_000);
+    const mid = calls.find((c) => c.max !== null)!.max!;
+    const { fetch: f2 } = fakeCrm([...gmvs, mid - 0.005]);
+    expect((await crmAtOrAbove(f2, 25_000)).length).toBe(12_001);
+  });
+
+  test("exactly 10,000 creators at one GMV value fit in 100 pages and are read without splitting", async () => {
+    const { fetch, calls } = fakeCrm(Array.from({ length: 10_000 }, () => 30_000));
+    expect((await crmAtOrAbove(fetch, 25_000)).length).toBe(10_000);
+    expect(new Set(calls.map((c) => `${c.min}-${c.max}`)).size).toBe(1);
+  });
+
+  test("a split band that comes back short fails against the whole-list count", async () => {
+    const { fetch: real } = fakeCrm(Array.from({ length: 12_000 }, (_, i) => 25_000 + i));
+    // the upper half's filter silently returns nothing (count 0), so the bands alone would sum to ~6,000
+    const fetch = async (band: { min: number; max: number | null }, page: number) =>
+      band.min > 25_000 && band.max === null ? { rows: [], total: 0, hasMore: false } : real(band, page);
+    await expect(crmAtOrAbove(fetch, 25_000)).rejects.toThrow(/whole list reported/);
+  });
+
   test("more than the cap at a single GMV value is an error, not a silent short list", async () => {
     const { fetch } = fakeCrm(Array.from({ length: 10_050 }, () => 30_000));
     await expect(crmAtOrAbove(fetch, 25_000)).rejects.toThrow(/too narrow to split/);

@@ -89,8 +89,9 @@ type CrmFetch = (band: { min: number; max: number | null }, page: number) => Pro
 const crmFetch = (cfg: CruvaConfig): CrmFetch => async (band, page) => {
   const perf: Record<string, number> = { min_gmv: band.min };
   if (band.max !== null) perf.max_gmv = band.max;
-  // unsorted pages overlap (3,854 rows held 3,080 unique creators, probed 2026-11-12); sorting by med_gmv_revenue makes them stable
-  const j: any = await post(cfg, "/affiliate/crm/list", { page_size: CRM_PAGE, page_number: page, sort_by: "med_gmv_revenue", filters: { affiliate_performance: perf } });
+  // unsorted pages overlap (3,854 rows held 3,080 unique creators, probed 2026-11-12); sorting by med_gmv_revenue makes them stable.
+  // Highest first is the default and "desc" is honoured (probed 2026-11-30); the open top band reads its top from page 1, so ask for it.
+  const j: any = await post(cfg, "/affiliate/crm/list", { page_size: CRM_PAGE, page_number: page, sort_by: "med_gmv_revenue", sort_direction: "desc", filters: { affiliate_performance: perf } });
   const total = Number(j?.total_count ?? j?.data?.total_count);
   // has_more sits at the top level of this route's envelope (probed 2026-11-12)
   return { rows: rowsOf(j), total: Number.isFinite(total) ? total : null, hasMore: !!(j?.has_more ?? j?.data?.has_more) };
@@ -100,16 +101,20 @@ const crmFetch = (cfg: CruvaConfig): CrmFetch => async (band, page) => {
 export async function crmAtOrAbove(fetch: CrmFetch, floor: number, log: (s: string) => void = () => {}): Promise<CrmRow[]> {
   const byId = new Map<string, CrmRow>();
   let expected = 0;
+  let reported: number | null = null;
   const walk = async (min: number, max: number | null): Promise<void> => {
     const first = await fetch({ min, max }, 1);
     const total = first.total;
-    if (total !== null && total > CRM_OFFSET_CAP - CRM_PAGE) {
+    if (min === floor && max === null) reported = total;
+    // 100 pages of 100 (offsets 0..9,900) hold exactly 10,000 rows, so only a band over 10,000 needs splitting
+    if (total !== null && total > CRM_OFFSET_CAP) {
       // Too many rows for one band. Open-ended top band: the first page (sorted by GMV, highest first) gives its top.
       const top = max ?? Math.max(...first.rows.map((x) => Number(x.med_gmv_revenue ?? 0))) + 1;
       if (!Number.isFinite(top) || top - min < 2) throw new Error(`crm/list: ${total} creators between $${min} and $${top}, more than the ${CRM_OFFSET_CAP}-row offset cap and too narrow to split`);
       const mid = Math.floor((min + top) / 2);
       log(`  crm/list $${min}..${max ?? "top"}: ${total} creators, over the cap; splitting at $${mid}`);
-      await walk(min, mid - 0.01);
+      // Both halves include mid itself (bounds are inclusive), so no fractional GMV can fall between them; the id dedupe drops the overlap.
+      await walk(min, mid);
       await walk(mid, max);
       return;
     }
@@ -127,7 +132,10 @@ export async function crmAtOrAbove(fetch: CrmFetch, floor: number, log: (s: stri
   };
   await walk(floor, null);
   // The list moves while it is read (creators cross a band edge, prospects are added), so allow 1% drift, never a lost band.
-  if (expected && byId.size < expected * 0.99) throw new Error(`crm/list: read ${byId.size} unique creators of ${expected} the bands reported; the L3+ list is incomplete`);
+  // Check against both the bands' own totals and the count Cruva gave for the whole list before any split, so a band
+  // that silently comes back short (or empty) cannot shrink what "complete" means.
+  for (const [what, n] of [["the bands reported", expected], ["the whole list reported", reported ?? 0]] as const)
+    if (n && byId.size < n * 0.99) throw new Error(`crm/list: read ${byId.size} unique creators of ${n} ${what}; the L3+ list is incomplete`);
   return [...byId.values()];
 }
 
@@ -198,7 +206,7 @@ export async function buildTiers(cfg: CruvaConfig, f: Facts, log = console.log, 
   for (const v of inW) posterGmv.set(v.handle, (posterGmv.get(v.handle) ?? 0) + v.gmv);
 
   log("tiers: CRM creators at L3 and above");
-  const crm = await crmL3(cfg);
+  const crm = await crmL3(cfg, (s) => console.log(s));
   log(`  ${crm.length} L3+ creators`);
   log("tiers: samples approved in the 3 weeks before W through W");
   const samples = await samplesApproved(cfg, addDay(W.from, -21), W.to);
