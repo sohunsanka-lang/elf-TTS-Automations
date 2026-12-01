@@ -52,6 +52,20 @@ describe("scan", () => {
     expect(scan("scripts/a.ts", "await post({ page_size: 100, page_offset: 5000 });").map((x) => x.kind)).toEqual(["own-pager"]);
     expect(scan("scripts/a.ts", "await post({ page_size: 100, page_number: 2 });")).toEqual([]);
   });
+  test("a literal page is judged by the rows it skips", () => {
+    expect(scan("scripts/a.ts", "await post({ page_size: 1000, page_number: 3 });").map((x) => x.kind)).toEqual(["own-pager"]);
+    expect(scan("scripts/a.ts", "await post({ page_size: 100, page_number: 11 });")).toEqual([]);
+  });
+  test("a body written one key a line is still a page loop", () => {
+    expect(scan("lib/a.ts", "await post(cfg, path, {\n  page,\n  page_size: 100,\n});").map((x) => [x.kind, x.line])).toEqual([["own-pager", 2]]);
+    expect(scan("lib/a.ts", "await post(cfg, path, {\n  page_size: 100,\n  page: n,\n});").map((x) => x.line)).toEqual([3]);
+    expect(scan("lib/a.ts", "const page = 1;\nconst other = 2;")).toEqual([]);
+  });
+  test("a commented-out guard, or one inside an if block, does not cover the request", () => {
+    expect(scan("lib/a.ts", "// withinSlice(page, 100);\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([2]);
+    expect(scan("lib/a.ts", "if (!deep) {\n  withinSlice(page, 100);\n}\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([4]);
+    expect(scan("lib/a.ts", "if (!deep)\n  withinSlice(page, 100);\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([3]);
+  });
   test("a Python page loop is a finding", () => {
     expect(scan("scripts/pull.py", `body = {"page_size": 100, "page_number": page}`).map((x) => x.kind)).toEqual(["own-pager"]);
     expect(scan("scripts/pull.py", `r = client.list(page_size=100, page_number=page)`).map((x) => x.kind)).toEqual(["own-pager"]);

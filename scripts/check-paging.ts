@@ -73,8 +73,20 @@ export function scan(file: string, text: string, skillDoc = ""): Finding[] {
   const numbered = new RegExp(`["']?\\b(page_number|page_offset)["']?\\s*[:=]${LITERAL}`);
   const short = new RegExp(`[{,]\\s*["']?page["']?\\s*(,|\\}|[:=]${LITERAL})`);
   // A literal that is itself deep: page_offset past a slice, or a page number no bounded read reaches.
-  const deepLiteral = (l: string) => { const m = /\b(page_number|page_offset)["']?\s*[:=]\s*(\d[\d_]*)/.exec(l); if (!m) return false; const n = Number(m[2]!.replace(/_/g, "")); return m[1] === "page_offset" ? n > 1_000 : n > 11; };
-  const pagers = lines.flatMap((l, i) => (!isComment(l) && (numbered.test(l) || deepLiteral(l) || (/\bpage_size\b/.test(l) && short.test(l))) ? [i] : []));
+  // A literal that is itself deep: the rows it skips, worked out from the page size beside it when that is a
+  // number too (page_size: 1000, page_number: 3 skips 2,000), else a page number no bounded read reaches.
+  const num = (x: string) => Number(x.replace(/_/g, ""));
+  const deepLiteral = (l: string) => {
+    const m = /\b(page_number|page_offset)["']?\s*[:=]\s*(\d[\d_]*)/.exec(l) ?? /[{,]\s*["']?(page)["']?\s*[:=]\s*(\d[\d_]*)/.exec(l);
+    if (!m) return false;
+    if (m[1] === "page_offset") return num(m[2]!) > 1_000;
+    const size = /\bpage_size["']?\s*[:=]\s*(\d[\d_]*)/.exec(l);
+    return size ? (num(m[2]!) - 1) * num(size[1]!) > 1_000 : num(m[2]!) > 11;
+  };
+  // A body written one key a line: `page` on its own line with `page_size` within four lines of it.
+  const alone = new RegExp(`^\\s*["']?page["']?\\s*(,?\\s*$|[:=]${LITERAL})`);
+  const near = (i: number) => lines.slice(Math.max(0, i - 4), i + 5).some((l) => /\bpage_size\b/.test(l));
+  const pagers = lines.flatMap((l, i) => (!isComment(l) && (numbered.test(l) || deepLiteral(l) || (/\bpage_size\b/.test(l) && short.test(l)) || (alone.test(l) && near(i))) ? [i] : []));
   // A numbered request is bounded when it is written inside a walkSlices or readRanked call (the reader
   // counts first and cuts the range), or when withinSlice guards it on the same line or the two lines
   // above (it throws before a request that would skip more than a slice). Checked per request, not per
@@ -87,7 +99,9 @@ export function scan(file: string, text: string, skillDoc = ""): Finding[] {
   }
   const starts: number[] = []; { let pos = 0; for (const l of lines) { starts.push(pos); pos += l.length + 1; } }
   const at = (i: number) => starts[i]! + Math.max(0, lines[i]!.search(/\bpage(_number|_offset)?\b/));
-  const guarded = (i: number) => spans.some(([a, b]) => at(i) >= a && at(i) < b) || [i, i - 1, i - 2].some((k) => k >= 0 && /\bwithinSlice\s*\(/.test(lines[k]!) && !/\bif\s*\(/.test(lines[k]!));
+  // The guard has to be a statement that always runs: on its own line, not a comment, not the body of an if or else.
+  const isGuard = (k: number) => k >= 0 && !isComment(lines[k]!) && /^\s*(await\s+)?withinSlice\s*\(/.test(lines[k]!) && !(k > 0 && /^\s*(\}\s*)?(if|else)\b[^;]*$/.test(lines[k - 1]!));
+  const guarded = (i: number) => spans.some(([a, b]) => at(i) >= a && at(i) < b) || [i - 1, i - 2].some(isGuard);
   // A request bounded some other way says how, on its own line or the line above: `// paging-ok: <why>`.
   // The reason is part of the code, so a reviewer reads it in the diff. It has to be a sentence, not a tick.
   const waived = (i: number) => [i, i - 1].some((k) => k >= 0 && /paging-ok:\s*\S.{14,}/.test(lines[k]!));
