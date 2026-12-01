@@ -42,7 +42,7 @@ import { angleRollupCsv, buildAngleRollup, buildRollup, join as joinRows, rollup
 import { ownerAlert } from "./lib/owner-alert.ts";
 import { checkThemes } from "./lib/prompt.ts";
 import { engineCommit, writeRunRecord } from "./lib/run-record.ts";
-import { run, type Deps, type Opts } from "./lib/run.ts";
+import { DEFAULT_MAX_RUN_MINUTES, run, type Deps, type Opts } from "./lib/run.ts";
 import { acquireLock } from "./lib/lock.ts";
 import { fileLedger, isoWeekStart, seededLedger } from "./lib/spend.ts";
 import { spendRecorder, type SpendRecorder } from "./lib/spend-recorder.ts";
@@ -107,7 +107,7 @@ export function loadConfig(path: string): AnalyzerConfig {
     if (!c.confirmWhen) throw new Error(`${path}: models.confirm is set but confirmWhen is not`);
   }
   if (typeof c.captionConfidenceCap !== "number" || c.captionConfidenceCap < 0 || c.captionConfidenceCap > 1) throw new Error(`${path}: captionConfidenceCap must be 0..1`);
-  if (c.maxRunMinutes !== undefined && (typeof c.maxRunMinutes !== "number" || !(c.maxRunMinutes >= 1 && c.maxRunMinutes <= 25))) {
+  if (c.maxRunMinutes !== undefined && (typeof c.maxRunMinutes !== "number" || !(c.maxRunMinutes >= 1 && c.maxRunMinutes <= DEFAULT_MAX_RUN_MINUTES))) {
     throw new Error(`${path}: maxRunMinutes must be a number from 1 to 25 (a cloud routine kills the command 30 minutes after it goes to the background, and the calls in flight and the output files need the rest)`);
   }
   return c;

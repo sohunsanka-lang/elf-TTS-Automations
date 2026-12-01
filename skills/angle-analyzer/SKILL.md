@@ -94,7 +94,7 @@ are charged. Off by default: the default is one Flash Lite call per video.
 - **Exit codes:** `0` finished; `3` stopped on the spend cap, the Gemini quota or the run time budget
   (`maxRunMinutes`, default 25: the engine ends itself before the cloud's command time limit; not a
   fault, the rest stay pending, and `run.json` `result.stopKind` says which). A spend-cap stop with
-  videos waiting writes `owner-alert.txt`, which the routine DMs to the owner. `pending` counts every
+  videos waiting writes `owner-alert.txt`, a draft the routine quotes in its run report (never sent). `pending` counts every
   waiting video, not only this run's batch; `1` an error, or a fault the run cannot work through (the spend ledger unreachable
   three flushes running, the run lock lost, billed calls left unrecorded).
 
