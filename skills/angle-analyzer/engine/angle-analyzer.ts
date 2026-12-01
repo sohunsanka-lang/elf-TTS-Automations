@@ -23,12 +23,14 @@
  *   --rewatch       With --rejudge: watch the videos Gemini watched before.
  *
  * Exit codes: 0 finished · 1 error (or a lasting fault: the spend ledger unreachable, the run lock lost, charges left unrecorded)
- *             · 3 stopped early on the weekly spend cap or the Gemini quota (not a fault); the rest stay pending.
+ *             · 3 stopped early on the weekly spend cap, the Gemini quota or the run time budget `maxRunMinutes`
+ *               (not a fault); the rest stay pending. run.json `result.stopKind` says which. A spend-cap stop with
+ *               videos waiting also writes owner-alert.txt for the routine to DM.
  * Read-only on Cruva and TikTok. Writes only to the database named by the config's supabase env
  * vars, plus clients/<slug>/data/ and clients/<slug>/deliverables/ (both gitignored).
  */
 
-import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { loadCruvaConfig, ymd } from "./lib/cruva/client.ts";
@@ -37,6 +39,7 @@ import { canonicalTikTokUrl, downloadVideo } from "./lib/media/video-download.ts
 import { downloadWithFallback } from "./lib/media/tiktok-page.ts";
 import { cruvaFetcher, cruvaSources } from "./lib/fetch.ts";
 import { angleRollupCsv, buildAngleRollup, buildRollup, join as joinRows, rollupCsv, summaryMd, videosCsv } from "./lib/rollup.ts";
+import { ownerAlert } from "./lib/owner-alert.ts";
 import { checkThemes } from "./lib/prompt.ts";
 import { engineCommit, writeRunRecord } from "./lib/run-record.ts";
 import { run, type Deps, type Opts } from "./lib/run.ts";
@@ -104,6 +107,9 @@ export function loadConfig(path: string): AnalyzerConfig {
     if (!c.confirmWhen) throw new Error(`${path}: models.confirm is set but confirmWhen is not`);
   }
   if (typeof c.captionConfidenceCap !== "number" || c.captionConfidenceCap < 0 || c.captionConfidenceCap > 1) throw new Error(`${path}: captionConfidenceCap must be 0..1`);
+  if (c.maxRunMinutes !== undefined && (typeof c.maxRunMinutes !== "number" || !(c.maxRunMinutes >= 1 && c.maxRunMinutes <= 25))) {
+    throw new Error(`${path}: maxRunMinutes must be a number from 1 to 25 (a cloud routine kills the command 30 minutes after it goes to the background, and the calls in flight and the output files need the rest)`);
+  }
   return c;
 }
 
@@ -172,6 +178,9 @@ async function main() {
     const ledger = seededLedger(recorder.ledger, weekStart, recorded);
     const flush = recorder.flush;
     const startedAt = new Date().toISOString();
+    // A run that is killed writes nothing, so an older run.json or owner note from today must not speak for it.
+    const out = args.out ?? join(CLIENT, `deliverables/angle-analyzer-${ymd(now)}`);
+    if (!args.dryRun) for (const f of ["run.json", "owner-alert.txt"]) rmSync(join(out, f), { force: true });
 
     const tmp = join(DATA, "tmp");
     const deps: Deps = {
@@ -182,6 +191,8 @@ async function main() {
       sources: cruvaSources(cruva, config, now, join(CLIENT, "data/cruva/video-history"), log),
       geminiKey: geminiKey ?? "",
       now: () => now,
+      // Since the process started, so the budget also covers the history pull that comes before the analysis.
+      elapsedMs: () => performance.now(),
       log,
       onVideoDone: flush,
       halt: () => recorder?.haltReason() ?? null,
@@ -215,6 +226,7 @@ async function main() {
     const lateFault = recorder?.haltReason();
     if (lateFault && result.exitCode !== 1) {
       result.exitCode = 1;
+      result.stopKind = "fault";
       result.stopReason = result.stopReason ? `${result.stopReason}; ${lateFault}` : lateFault;
       log(`STOP ${lateFault}`);
     }
@@ -227,7 +239,6 @@ async function main() {
 
     // Summary files for a human. The database is the output; these are a convenience.
     const date = ymd(now);
-    const out = args.out ?? join(CLIENT, `deliverables/angle-analyzer-${date}`);
     mkdirSync(out, { recursive: true });
     const joined = joinRows(await store.allVideos(config.startDate), await store.allAnalyses());
     const rollup = buildRollup(joined);
@@ -252,6 +263,12 @@ async function main() {
       result,
     });
 
+    // The owner's note for a spend-cap stall (lib/owner-alert.ts). The routine DMs it when the file exists.
+    const alertFile = join(out, "owner-alert.txt");
+    const alert = args.dryRun ? null : ownerAlert({ result, brand: config.brand, client: args.client, capUsd: config.spend.maxUsdPerWeek });
+    if (alert) writeFileSync(alertFile, alert + "\n");
+    else rmSync(alertFile, { force: true });
+
     log(`\nscanned ${result.scanned} · selected ${result.selected} · done ${result.done} · restricted ${result.restricted} · failed ${result.failed} · pending ${result.pending}`);
     log(`source: cruva ${result.source.cruva} · gemini ${result.source.gemini} · caption ${result.source.caption}`);
     if (result.briefRepended) log(`brief arrived or changed: ${result.briefRepended} done video(s) ${args.dryRun ? "would go" : "went"} back to pending`);
@@ -260,6 +277,7 @@ async function main() {
     log(`cost this run $${result.costUsd.toFixed(4)} · week to date $${weekCost.toFixed(2)} of $${config.spend.maxUsdPerWeek}`);
     log(`cruva: ${cruvaStats.requests} requests, peak ${cruvaStats.peakPerSecond}/s (ceiling ${config.cruvaMaxRequestsPerSecond}/s), ${cruvaStats.retried429} rate-limit waits`);
     if (result.degraded.length) log(`degraded: ${result.degraded.join("; ")}`);
+    if (alert) log(`owner alert: wrote ${alertFile} (spend cap reached with ${result.pending} video(s) waiting)`);
     log(`wrote ${out}`);
     process.exitCode = result.exitCode;
   } finally {
