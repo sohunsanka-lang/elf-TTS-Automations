@@ -19,6 +19,19 @@ import { SpendCapError, SpendGuard, type SpendLedger } from "./spend.ts";
 import type { Store } from "./store.ts";
 import type { AnalysisRow, AnalyzerConfig, Brief, Components, ModelAnswer, Source, Status, StoredText, VideoRow } from "./types.ts";
 
+/**
+ * Default wall-clock budget for one run, in minutes (config `maxRunMinutes`). A cloud routine's command is
+ * moved to the background when the Bash tool's timeout passes (10 minutes at most) and killed 30 minutes
+ * after that, and a killed run writes no run.json (Clean Skin Club, 2026-11-30: killed mid-batch, the run
+ * read as a crash). 25 leaves room for the calls in flight and the output files.
+ */
+export const DEFAULT_MAX_RUN_MINUTES = 25;
+/** Share of the budget for starting new videos. The rest is kept for the calls in flight and the output files. */
+export const ANALYSE_SHARE = 0.8;
+
+/** What stopped the analysis early. The entry file and the owner alert read this, never the message text. */
+export type StopKind = "spend-cap" | "gemini-quota" | "fault" | "time";
+
 export interface Deps {
   config: AnalyzerConfig;
   store: Store;
@@ -32,6 +45,8 @@ export interface Deps {
   geminiFetcher?: typeof fetch;
   retry?: ClassifyCtx["retry"];
   now(): Date;
+  /** Milliseconds since the run began, on a real clock (`now()` is fixed for the whole run). Default: since `run()` was called. */
+  elapsedMs?: () => number;
   log(line: string): void;
   /** Called after each video finishes, pass or fail: the caller flushes billed calls to the spend ledger and renews the run lock. */
   onVideoDone?(): Promise<void>;
@@ -51,9 +66,11 @@ export interface Opts {
 }
 
 export interface RunResult {
-  /** 0 finished · 3 stopped early on the spend cap or Gemini quota (not a fault) · 1 stopped on a fault (see `stopReason`). */
+  /** 0 finished · 3 stopped early on the spend cap, the Gemini quota or the run time budget (not a fault) · 1 stopped on a fault (see `stopReason`). */
   exitCode: 0 | 1 | 3;
   stopReason: string | null;
+  /** Why the analysis stopped early; null when it ran to the end of its batch. */
+  stopKind: StopKind | null;
   scanned: number;
   selected: number;
   done: number;
@@ -94,9 +111,13 @@ const toRow = (v: HistVideo, names: Map<string, string> | null, nowIso: string):
 
 export async function run(deps: Deps, opts: Opts): Promise<RunResult> {
   const { config, store, sources, log } = deps;
+  const began = Date.now();
+  const elapsed = deps.elapsedMs ?? (() => Date.now() - began);
+  const budgetMs = (config.maxRunMinutes ?? DEFAULT_MAX_RUN_MINUTES) * 60_000;
+  const analyseUntilMs = budgetMs * ANALYSE_SHARE;
   const now = deps.now();
   const result: RunResult = {
-    exitCode: 0, stopReason: null, scanned: 0, selected: 0, done: 0, restricted: 0, failed: 0, pending: 0,
+    exitCode: 0, stopReason: null, stopKind: null, scanned: 0, selected: 0, done: 0, restricted: 0, failed: 0, pending: 0,
     source: { cruva: 0, gemini: 0, caption: 0 }, costUsd: 0, weekCostUsd: 0, degraded: [], dryRunEstimateUsd: null, confirmCalls: 0, briefRepended: 0,
   };
 
@@ -165,7 +186,7 @@ export async function run(deps: Deps, opts: Opts): Promise<RunResult> {
 
   // 4. Select work: not done, not restricted, not out of attempts. Oldest first.
   const cap = Math.min(opts.limit ?? Infinity, config.maxNewPerRun);
-  const work = history
+  const eligible = history
     .filter((v) => {
       if (startRejudge.has(v.id)) return true; // dry run: would be reset to pending
       const s = statuses.get(v.id);
@@ -173,8 +194,8 @@ export async function run(deps: Deps, opts: Opts): Promise<RunResult> {
       if (s.status === "done" || s.status === "restricted") return false;
       return !(s.status === "failed" && s.attempts >= config.maxAttempts);
     })
-    .sort((a, b) => a.posted.localeCompare(b.posted) || a.id.localeCompare(b.id))
-    .slice(0, cap);
+    .sort((a, b) => a.posted.localeCompare(b.posted) || a.id.localeCompare(b.id));
+  const work = eligible.slice(0, cap);
   result.selected = work.length;
 
   // 5. Cruva-first: one id lookup for the batch we are about to process.
@@ -198,13 +219,16 @@ export async function run(deps: Deps, opts: Opts): Promise<RunResult> {
     // Primary calls only: confirm calls (brief mode with models.confirm) depend on the verdicts and are not estimated.
     result.dryRunEstimateUsd = viaVideo * guard.estimate(config.models.primary, "video") + viaText * guard.estimate(config.models.primary, "text");
     result.weekCostUsd = spentBefore;
-    result.pending = work.length;
+    result.pending = eligible.length;
     return result;
   }
 
   // 6. Analyse.
   let stop: string | null = null;
+  let stopKind: StopKind | null = null;
   let fault = false;
+  // The wall-clock budget: no new video starts once the analysis share is used. Videos in flight finish.
+  let timeUp = false;
   const attemptsOf = (id: string) => statuses.get(id)?.attempts ?? 0;
 
   await mapLimit(work, config.concurrency, async (v) => {
@@ -212,8 +236,13 @@ export async function run(deps: Deps, opts: Opts): Promise<RunResult> {
     const halted = deps.halt?.();
     if (halted) {
       stop = halted;
+      stopKind = "fault";
       fault = true;
       log(`STOP ${halted}`);
+      return; // left pending, attempts untouched
+    }
+    if (timeUp || elapsed() >= analyseUntilMs) {
+      timeUp = true;
       return; // left pending, attempts untouched
     }
     const month = monthOf(v);
@@ -294,6 +323,8 @@ export async function run(deps: Deps, opts: Opts): Promise<RunResult> {
       else result.done++;
     } catch (e) {
       if (e instanceof SpendCapError || e instanceof QuotaExhaustedError) {
+        if (stop) return; // the first stop keeps its reason and kind
+        stopKind = e instanceof SpendCapError ? "spend-cap" : "gemini-quota";
         stop = e.message;
         log(`STOP ${stop}`);
         return; // left pending, attempts untouched
@@ -313,6 +344,7 @@ export async function run(deps: Deps, opts: Opts): Promise<RunResult> {
   const lastFault = stop ? null : deps.halt?.();
   if (lastFault) {
     stop = lastFault;
+    stopKind = "fault";
     fault = true;
     log(`STOP ${lastFault}`);
   }
@@ -320,10 +352,17 @@ export async function run(deps: Deps, opts: Opts): Promise<RunResult> {
   // Reported from the ledger, so a rejected answer (billed, nothing stored) still counts.
   result.weekCostUsd = guard.total;
   result.costUsd = result.weekCostUsd - spentBefore;
-  result.pending = result.selected - result.done - result.restricted - result.failed;
+  // Everything still waiting: what this batch did not finish plus the eligible videos outside the batch.
+  result.pending = eligible.length - result.done - result.restricted - result.failed;
+  if (!stop && timeUp && result.pending > 0) {
+    stopKind = "time";
+    stop = `run time budget reached (${Math.round(analyseUntilMs / 60_000)} of ${Math.round(budgetMs / 60_000)} minutes are for analysis): ${result.pending} video(s) left for the next run.`;
+    log(`STOP ${stop}`);
+  }
   if (stop) {
     result.exitCode = fault ? 1 : 3;
     result.stopReason = stop;
+    result.stopKind = stopKind;
   }
   return result;
 }

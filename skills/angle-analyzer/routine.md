@@ -15,7 +15,8 @@ The engine is a deterministic Bun script; the routine only runs it once a day so
 | connectors | `Supabase` only, named explicitly (omitting `mcp_connections`, or passing an empty list, attaches every connector). The engine talks to the database over REST |
 | tools | `Bash`, `Read` |
 | model | `claude-sonnet-5-5` |
-| output | rows in the client's content database; `clients/{{CLIENT}}/deliverables/angle-analyzer-<date>/` stays in the sandbox. Nothing is committed or posted |
+| output | rows in the client's content database; `clients/{{CLIENT}}/deliverables/angle-analyzer-<date>/` stays in the sandbox. Nothing is committed or posted. When the weekly spend cap stops a run with videos waiting, the engine writes `owner-alert.txt` there and the run report quotes it (Slack is draft-only in this repo, so it is not sent) |
+| run time | the engine stops itself: `maxRunMinutes` in the client config (optional, default 25, which is also the most it accepts). A cloud routine moves a command to the background when the Bash tool's timeout passes and kills it 30 minutes later; a killed engine writes no `run.json`. No new video starts after 80% of the budget, the run exits 3 with `stopKind: "time"`, and the rest stay pending. At roughly 40 videos a minute that is about 800 videos a run |
 | spend | the engine's own cap, `spend.maxUsdPerWeek` per ISO week, seeded from the database's append-only `spend_ledger` so a fresh clone still sees every charge |
 | overlap | the engine takes the database lock (`run_lock`) first; a run that starts while another holds it (a second routine fire, or a local run) exits 0 without doing anything. The lease lapses 30 minutes after the last finished video |
 
@@ -44,9 +45,12 @@ You are the scheduled runner for the {{BRAND}} /angle-analyzer engine in this re
 
 2. Run the engine:
    bun skills/angle-analyzer/engine/angle-analyzer.ts --client {{CLIENT}} > /tmp/ca.log 2>&1; echo "exit=$?"; tail -30 /tmp/ca.log
-   Exit 0 = finished. Exit 3 = stopped early on the weekly spend cap or the Gemini quota; the rest stay pending for tomorrow, which is not a failure. Exit 1 = an error, or a fault the engine stopped on (the spend ledger unreachable, the run lock taken over, charges left unrecorded): report it as a failure and quote the reason.
+   Run it with the Bash tool's timeout at its maximum. The engine ends itself within about 25 minutes. If the command moves to the background, wait for it to finish; never start it a second time. If it was killed or never printed exit=, report that as a failure: the cloud stopped the command at its time limit; every video it finished is saved.
+   Exit 0 = finished. Exit 3 = stopped early, which is not a failure; the rest stay pending for tomorrow. On exit 3 print why with: bun -e 'console.log(JSON.parse(await Bun.file(process.argv[1]).text()).result.stopKind ?? "")' clients/{{CLIENT}}/deliverables/angle-analyzer-<today, UTC>/run.json (spend-cap, gemini-quota or time). An exit 0 with "another run is in progress" in the log wrote no run.json: say so in the report and stop.
+   Then, on exit 0 or 3: D=clients/{{CLIENT}}/deliverables/angle-analyzer-<today, UTC>; if [ -f "$D/owner-alert.txt" ]; then echo owner-alert=written; cat "$D/owner-alert.txt"; else echo owner-alert=none; fi
+   That note is a draft for the owner: quote it in the report, never send it to Slack. Exit 1 = an error, or a fault the engine stopped on (the spend ledger unreachable, the run lock taken over, charges left unrecorded): report it as a failure and quote the reason.
 
-3. Report: read clients/{{CLIENT}}/deliverables/angle-analyzer-<today, UTC>/run.json. End with one short summary: exit code; videos analysed this run by source (cruva / gemini / caption); brief re-judges and confirm calls when the log shows them; restricted, failed and still pending; run cost and week-to-date cost; Cruva request count and rate-limit waits. If the run errored, quote the first error line from /tmp/ca.log. If any request was blocked by the sandbox ("request blocked" or "connect_rejected"), name the host so it can be added to the environment's allowlist.
+3. Report: read clients/{{CLIENT}}/deliverables/angle-analyzer-<today, UTC>/run.json. End with one short summary: exit code and stopKind; the owner alert text if one was written; videos analysed this run by source (cruva / gemini / caption); brief re-judges and confirm calls when the log shows them; restricted, failed and still pending; run cost and week-to-date cost; Cruva request count and rate-limit waits. If the run errored, quote the first error line from /tmp/ca.log. If any request was blocked by the sandbox ("request blocked" or "connect_rejected"), name the host so it can be added to the environment's allowlist.
 ```
 
 ## If it did not run

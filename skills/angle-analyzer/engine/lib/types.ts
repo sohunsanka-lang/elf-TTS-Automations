@@ -115,6 +115,12 @@ export interface AnalyzerConfig {
   captionConfidenceCap: number;
   concurrency: number;
   maxNewPerRun: number;
+  /**
+   * Wall-clock budget for one run, in minutes. Optional: default 25 (`DEFAULT_MAX_RUN_MINUTES` in run.ts).
+   * No new video starts after 80% of it. At most 25: a cloud routine kills the command 30 minutes after
+   * it goes to the background.
+   */
+  maxRunMinutes?: number;
   maxAttempts: number;
   spend: { maxUsdPerWeek: number; pricesPerMTok: Record<string, { in: number; out: number }> };
   cruvaFirst: boolean;
