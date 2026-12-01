@@ -100,6 +100,11 @@ are charged. Off by default: the default is one Flash Lite call per video.
 
 ## Operating constraints
 
+- **Refresh policy (this skill's own choice):** every video posted since `startDate` is re-read on every run, so views, GMV and units stay current after a month ends.
+  The cost grows with the tracked span. The read is by time slice, never by deep page: no request
+  skips more than 1,000 rows (`engine/lib/cruva/paging.ts`, rules in `reference/data-sync.md`). The
+  database is read by key, not by offset. Move `startDate` forward when old months no longer need
+  fresh numbers.
 - **Themes are a draft until the client agrees them.** Editing `themes` changes the prompt version;
   `--rejudge` then re-classifies stored videos from their text. `--rewatch` forces a fresh watch.
 - **Cost.** About 3,970 input tokens per watched video at low resolution (CSC 2026-10-06), about

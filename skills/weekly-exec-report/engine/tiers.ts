@@ -29,6 +29,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadCruvaConfig, post, type CruvaConfig } from "./lib/cruva/client.ts";
+import { SLICE_ROWS, dayMs, readRanked, walkSlices, withinSlice } from "./lib/cruva/paging.ts";
 import { loadVideoHistory } from "./lib/cruva/video-history.ts";
 import { configPathFromArgs, loadReportConfig } from "./config.ts";
 import type { Facts } from "./weekly-exec-report.ts";
@@ -78,9 +79,15 @@ const rowsOf = (j: any): any[] => (Array.isArray(j?.data?.results) ? j.data.resu
  * /affiliate/crm/list refuses any offset past 10,000 rows ("400: Maximum offset is 10000", hit 2026-11-30 when CSC's
  * L3+ list reached 10,267 creators; it was 3,854 on 2026-11-12). So the L3+ list is read in GMV bands that each fit
  * under the cap: `affiliate_performance.max_gmv` is honoured (probed 2026-11-30: $25K-60K = 5,090, $60K+ = 5,178), and
- * a band whose `total_count` is over the cap is split in half until every piece fits.
+ * a band is split in half until every piece holds at most 1,000 creators, so no request skips more than a slice
+ * (one production shop, 2026-12-01: 10,417 creators at $25K and up, none sharing a dollar value at the floor).
  */
 export const CRM_OFFSET_CAP = 10_000;
+/**
+ * A band is split until it holds at most this many creators, so no request skips more than a slice
+ * (lib/cruva/paging.ts next to this engine). The route returns 100 rows a request at most (probed 2026-12-01).
+ */
+export const CRM_BAND_ROWS = SLICE_ROWS;
 const CRM_PAGE = 100;
 type CrmRow = { id: string; handle: string; gmv: number; posted: boolean };
 type CrmPage = { rows: any[]; total: number | null; hasMore: boolean };
@@ -91,13 +98,14 @@ const crmFetch = (cfg: CruvaConfig): CrmFetch => async (band, page) => {
   if (band.max !== null) perf.max_gmv = band.max;
   // unsorted pages overlap (3,854 rows held 3,080 unique creators, probed 2026-11-12); sorting by med_gmv_revenue makes them stable.
   // Highest first is the default and "desc" is honoured (probed 2026-11-30); the open top band reads its top from page 1, so ask for it.
+  // paging-ok: crmAtOrAbove counts each GMV band first and splits it to CRM_BAND_ROWS creators before paging it.
   const j: any = await post(cfg, "/affiliate/crm/list", { page_size: CRM_PAGE, page_number: page, sort_by: "med_gmv_revenue", sort_direction: "desc", filters: { affiliate_performance: perf } });
   const total = Number(j?.total_count ?? j?.data?.total_count);
   // has_more sits at the top level of this route's envelope (probed 2026-11-12)
   return { rows: rowsOf(j), total: Number.isFinite(total) ? total : null, hasMore: !!(j?.has_more ?? j?.data?.has_more) };
 };
 
-/** Every creator with platform 30-day GMV >= `floor`, deduplicated, read in bands that stay under the offset cap. */
+/** Every creator with platform 30-day GMV >= `floor`, deduplicated, read in GMV bands of at most CRM_BAND_ROWS creators. */
 export async function crmAtOrAbove(fetch: CrmFetch, floor: number, log: (s: string) => void = () => {}): Promise<CrmRow[]> {
   const byId = new Map<string, CrmRow>();
   let expected = 0;
@@ -106,32 +114,45 @@ export async function crmAtOrAbove(fetch: CrmFetch, floor: number, log: (s: stri
     const first = await fetch({ min, max }, 1);
     const total = first.total;
     if (min === floor && max === null) reported = total;
-    // 100 pages of 100 (offsets 0..9,900) hold exactly 10,000 rows, so only a band over 10,000 needs splitting
-    if (total !== null && total > CRM_OFFSET_CAP) {
+    const label = `crm/list $${min}..${max ?? "top"}`;
+    // With no count the band cannot be cut; read it as it comes, up to the route's own cap.
+    let deep = total === null;
+    if (total !== null && total > CRM_BAND_ROWS) {
       // Too many rows for one band. Open-ended top band: the first page (sorted by GMV, highest first) gives its top.
       const top = max ?? Math.max(...first.rows.map((x) => Number(x.med_gmv_revenue ?? 0))) + 1;
-      if (!Number.isFinite(top) || top - min < 2) throw new Error(`crm/list: ${total} creators between $${min} and $${top}, more than the ${CRM_OFFSET_CAP}-row offset cap and too narrow to split`);
-      const mid = Math.floor((min + top) / 2);
-      log(`  crm/list $${min}..${max ?? "top"}: ${total} creators, over the cap; splitting at $${mid}`);
-      // Both halves include mid itself (bounds are inclusive), so no fractional GMV can fall between them; the id dedupe drops the overlap.
-      await walk(min, mid);
-      await walk(mid, max);
-      return;
+      const narrow = !Number.isFinite(top) || top - min < 2;
+      if (narrow && total > CRM_OFFSET_CAP) throw new Error(`crm/list: ${total} creators between $${min} and $${top}, more than the ${CRM_OFFSET_CAP}-row offset cap and too narrow to split`);
+      if (!narrow) {
+        const mid = Math.floor((min + top) / 2);
+        log(`  ${label}: ${total} creators, over ${CRM_BAND_ROWS}; splitting at $${mid}`);
+        // Both halves include mid itself (bounds are inclusive), so no fractional GMV can fall between them; the id dedupe drops the overlap.
+        await walk(min, mid);
+        await walk(mid, max);
+        return;
+      }
+      // More than a slice of creators within one dollar: it cannot be cut further, so it is read deep and said so.
+      log(`  ${label}: ${total} creators within one dollar, read past ${CRM_BAND_ROWS} rows`);
+      deep = true;
     }
-    expected += total ?? 0;
-    let page = 1, cur = first;
+    let page = 1, cur = first, again = 0;
     for (;;) {
       for (const x of cur.rows) {
         const id = String(x.creator_id ?? x.handle);
+        // A creator exactly on a split point comes back in both halves; count them once.
+        if (byId.has(id)) again++;
         byId.set(id, { id, handle: String(x.handle ?? "").toLowerCase(), gmv: Number(x.med_gmv_revenue ?? 0), posted: Number(x.video_count ?? 0) > 0 });
       }
       if (!cur.hasMore || !cur.rows.length) break;
-      if (++page > CRM_OFFSET_CAP / CRM_PAGE) throw new Error(`crm/list $${min}..${max ?? "top"}: still has_more at the ${CRM_OFFSET_CAP}-row offset cap`);
+      if (++page > CRM_OFFSET_CAP / CRM_PAGE) throw new Error(`${label}: still has_more at the ${CRM_OFFSET_CAP}-row offset cap`);
+      if (!deep) withinSlice(page, CRM_PAGE, label);
       cur = await fetch({ min, max }, page);
     }
+    expected += Math.max(0, (total ?? 0) - again);
   };
   await walk(floor, null);
-  // The list moves while it is read (creators cross a band edge, prospects are added), so allow 1% drift, never a lost band.
+  // The list moves while it is read (creators cross a band edge, prospects are added), and creators tied on GMV at a
+  // page edge can come back twice with another skipped (measured 2026-12-01: three creators at $33,232, one missed; two
+  // reads a moment apart differed by 1 to 4 of 10,526). So allow 1% drift, never a lost band.
   // Check against both the bands' own totals and the count Cruva gave for the whole list before any split, so a band
   // that silently comes back short (or empty) cannot shrink what "complete" means.
   for (const [what, n] of [["the bands reported", expected], ["the whole list reported", reported ?? 0]] as const)
@@ -141,48 +162,67 @@ export async function crmAtOrAbove(fetch: CrmFetch, floor: number, log: (s: stri
 
 const crmL3 = (cfg: CruvaConfig, log?: (s: string) => void) => crmAtOrAbove(crmFetch(cfg), 25_000, log);
 
-/** Sample rows approved in [from, to], walked in week windows, halved when a window passes the 1,000-row cap. */
+/**
+ * Sample rows approved from `from` through the day after `to`, read by approval time in slices of at
+ * most 1,000 rows (lib/cruva/paging.ts). `filters.approval_time` takes ISO instants and a day's `to`
+ * is inclusive (probed 2026-12-01: days 11-10..11-17 counted 2,430, the same as instants through
+ * 11-18T00:00Z; the halves of a week summed to the week). One day held 1,462 rows on 2026-11-16.
+ */
 async function samplesApproved(cfg: CruvaConfig, from: string, to: string): Promise<any[]> {
-  const byId = new Map<string, any>();
-  const list = async (a: string, b: string): Promise<any[] | null> => {
-    const rows: any[] = [];
-    for (let page = 1; page <= 10; page++) {
-      const j: any = await post(cfg, "/affiliate/samples/list", { shop_id: cfg.shopId, page_size: 100, page_number: page, sort_by: "timestamp", filters: { approval_time: { from: a, to: b } } });
-      const r = rowsOf(j);
-      rows.push(...r);
-      if (r.length < 100) return rows;
-    }
-    return null; // over the cap
-  };
-  const walk = async (a: string, b: string, days: number): Promise<void> => {
-    const r = await list(a, b);
-    if (r === null) {
-      if (days <= 1) throw new Error(`samples approved ${a}..${b}: over 1,000 rows in one day`);
-      const half = Math.ceil(days / 2);
-      await walk(a, addDay(a, half), half);
-      await walk(addDay(a, half), b, days - half);
-      return;
-    }
-    for (const x of r) byId.set(String(x.apply_id), x);
-  };
-  for (let d = from; d <= to; d = addDay(d, 7)) {
-    const e = addDay(d, 7) > addDay(to, 1) ? addDay(to, 1) : addDay(d, 7);
-    await walk(d, e, 7);
-  }
-  return [...byId.values()];
+  const list = (a: string, b: string, extra: Record<string, unknown>) =>
+    post<any>(cfg, "/affiliate/samples/list", { shop_id: cfg.shopId, ...extra, filters: { approval_time: { from: a, to: b } } });
+  const { rows, report } = await walkSlices<any>(dayMs(from), dayMs(to) + 2 * 86_400_000, {
+    pauseMs: 0,
+    id: (x) => String(x.apply_id),
+    async count(a, b) {
+      const n = Number((await list(a, b, { just_count: true }))?.data?.total_count);
+      if (!Number.isFinite(n)) throw new Error(`samples approved ${a}..${b}: the count came back without total_count`);
+      return n;
+    },
+    page: async (a, b, page, pageSize) => rowsOf(await list(a, b, { page_size: pageSize, page_number: page, sort_by: "timestamp", sort_direction: "asc" })),
+  });
+  for (const d of report.deep) console.log(`  WARNING samples approved: one minute held more than a slice and was read deep: ${d}`);
+  for (const d of report.short) console.log(`  WARNING samples approved: short read, rows missing against the count: ${d}`);
+  return [...rows.values()];
 }
 
-/** Affiliate order lines placed in W, shop-local days, with the endpoint's whole-window summary. */
-async function ordersW(cfg: CruvaConfig, W: { from: string; to: string }, tz: string): Promise<{ lines: Array<{ handle: string; gmv: number; eligible: boolean }>; summary: { gmv: number; ineligible_gmv: number } }> {
+/**
+ * Affiliate order lines placed in W, shop-local days, with the endpoint's whole-window summary.
+ * The route returns 100 lines a request at most and reads `date_range` as whole days: a 12-hour
+ * range returned the full day (probed 2026-12-01), so a day is the smallest piece there is. Each day
+ * is read on its own (138 lines on a normal day and 955 in that week on one production shop); a day over 1,000 lines is
+ * read past a slice and logged.
+ */
+export async function ordersW(cfg: CruvaConfig, W: { from: string; to: string }, tz: string): Promise<{ lines: Array<{ handle: string; gmv: number; eligible: boolean }>; summary: { gmv: number; ineligible_gmv: number } }> {
+  const ask = async (from: string, to: string, page: number, pageSize: number) => {
+    // paging-ok: called one shop-local day at a time from readRanked below; a day is the smallest range this route reads.
+    const j: any = await post(cfg, "/affiliate/orders/list", { date_range: { from, to }, timezone: tz, page, page_size: pageSize, sort_by: "create_time", sort_direction: "ASC" });
+    return j?.data ?? j;
+  };
+  const head = await ask(W.from, W.to, 1, 1);
+  const summary = head?.summary ? { gmv: Number(head.summary.gmv ?? 0), ineligible_gmv: Number(head.summary.ineligible_gmv ?? 0) } : { gmv: 0, ineligible_gmv: 0 };
   const lines: Array<{ handle: string; gmv: number; eligible: boolean }> = [];
-  let summary = { gmv: 0, ineligible_gmv: 0 };
-  for (let page = 1; page <= 100; page++) {
-    const j: any = await post(cfg, "/affiliate/orders/list", { date_range: { from: W.from, to: W.to }, timezone: tz, page, page_size: 100, sort_by: "create_time", sort_direction: "ASC" });
-    const d = j?.data ?? j;
-    const r: any[] = Array.isArray(d?.orders) ? d.orders : [];
-    if (page === 1 && d?.summary) summary = { gmv: Number(d.summary.gmv ?? 0), ineligible_gmv: Number(d.summary.ineligible_gmv ?? 0) };
-    for (const o of r) lines.push({ handle: String(o?.creator?.handle ?? "").toLowerCase(), gmv: Number(o?.gmv ?? 0), eligible: o?.status !== "ineligible" });
-    if (!d?.has_more || !r.length) break;
+  for (let d = W.from; d <= W.to; d = addDay(d, 1)) {
+    let more = false;
+    const { rows, report } = await readRanked<any>(`orders/list ${d}`, {
+      pageSize: 100,
+      maxRows: CRM_OFFSET_CAP,
+      pauseMs: 0,
+      stopWhen: () => !more,
+      async page(page, pageSize) {
+        const day = await ask(d, d, page, pageSize);
+        const r: any[] = Array.isArray(day?.orders) ? day.orders : [];
+        more = !!day?.has_more && r.length > 0;
+        return r;
+      },
+    });
+    // 100 pages and the endpoint still says has_more: a partial week would understate every level, and the
+    // eligible = levels check cannot see it (both sides come from the same list), so stop instead.
+    if (!report.complete) throw new Error(`orders/list: still has_more after 100 pages (${rows.length} lines) for ${d}; the week's order lines are incomplete`);
+    // A page under 100 lines that still says has_more ends the shared reader early: stop, never understate the day.
+    if (more) throw new Error(`orders/list: a short page still said has_more for ${d} (${rows.length} lines read); the week's order lines are incomplete`);
+    if (report.deep) console.log(`  WARNING orders/list: one day read past a slice (a day cannot be cut): ${report.deep}`);
+    for (const o of rows) lines.push({ handle: String(o?.creator?.handle ?? "").toLowerCase(), gmv: Number(o?.gmv ?? 0), eligible: o?.status !== "ineligible" });
   }
   return { lines, summary };
 }

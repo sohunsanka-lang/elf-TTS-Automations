@@ -13,12 +13,15 @@
 // (build-brief-data handles a missing baseline).
 
 import { UnrecognizedEnvelopeError } from "./api-guard.ts";
+import { withinSlice } from "./paging.ts";
 
 const BASE_URL = "https://api.cruva.com/v1";
 const REQUEST_TIMEOUT_MS = 30_000;
 const SLEEP_BETWEEN_CALLS_MS = 400; // stay well under Cruva's ~3 req/s cap
 const PAGE_SIZE = 100;
-const MAX_PAGES = 20;
+// The list is asked for by GMV, highest first, and only the top N is kept, so 11 pages (1,100 rows)
+// is the most a bounded read takes (lib/paging.ts): no request skips more than 1,000 rows.
+const MAX_PAGES = 11;
 
 export type VideoType = "product" | "brand" | "creator";
 
@@ -154,12 +157,13 @@ export async function fetchTopVideos(p: FetchTopVideosParams): Promise<FetchTopV
   const collected: unknown[] = [];
 
   for (let page = 1; page <= MAX_PAGES; page++) {
+    withinSlice(page, PAGE_SIZE, path);
     const body: Record<string, unknown> = {
+      page_number: page,
       [idField]: p.id,
       date_from: dateFrom,
       date_to: dateTo,
       page_size: PAGE_SIZE,
-      page_number: page,
       sort_by: "gmv",
       sort_direction: "desc",
     };

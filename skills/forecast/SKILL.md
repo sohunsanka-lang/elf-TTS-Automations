@@ -14,8 +14,9 @@ placeholder.
 ## Freshness (rules: [`../../reference/FRESHNESS.md`](../../reference/FRESHNESS.md))
 
 - Vendor: cruva. Depends on `reference/cruva/cruva-api-notes.md` (`/shop/stats` needs `stats[]`;
-  `/affiliate/videos/list` pages by `page_offset` with `data.results` + `has_more`; `/ads/campaigns`
-  takes a nested `date_range`). Shapes last probed live 2026-09-28.
+  `/affiliate/videos/list` takes its window under `filters.date_range` and is read by time slice,
+  a flat `date_from`/`date_to` is ignored (probed 2026-12-01); `/ads/campaigns` takes a nested
+  `date_range`). Other shapes last probed live 2026-09-28.
 - Step 0: check those stamps. Stale per FRESHNESS.md §2 → run `/cruva-probe <client>` first.
 - The engine never coalesces a missing stat to 0: a missing key is a `drift` error and the run stops.
 - Peers come from the marketplace brand search, whose `gmv` is windowed (30 days by default), so

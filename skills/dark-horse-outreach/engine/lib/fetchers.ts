@@ -16,6 +16,7 @@
  */
 
 import { UnrecognizedEnvelopeError, requireKeys } from "./api-guard.ts";
+import { readRanked } from "./paging.ts";
 
 export const BASE_URL = "https://api.cruva.com/v1";
 export const REQUEST_TIMEOUT_MS = 30_000;
@@ -200,40 +201,51 @@ export async function fetchProductCreators(
   const sleep = opts.sleep ?? defaultSleep;
   const pageSize = opts.pageSize ?? PAGE_SIZE;
   const maxPages = opts.maxPages ?? 100;
-  const out: unknown[] = [];
-
-  for (let p = 1; p <= maxPages; p++) {
-    const body = {
-      region: opts.region ?? "us",
-      params: {
-        product_id: opts.productId,
-        page_number: p,
-        page_size: pageSize,
-        sort: opts.sort ?? "gmv",
-        ts_start: opts.tsStart,
-        ts_end: opts.tsEnd,
-      },
-    };
-    const r = await http("POST", "/intelligence/products/creators/list", body, creds, fetcher, sleep);
-    if (!r.ok) {
-      throw new Error(`/intelligence/products/creators/list page ${p} -> HTTP ${r.status}: ${r.rawText.slice(0, 300)}`);
-    }
-    const rows = unwrapRows(r.body, "fetchProductCreators");
-    if (rows.length) {
-      requireKeys(
-        rows[0] as Record<string, unknown>,
-        ["handle", "product_gmv"],
-        "/intelligence/products/creators/list row shape",
-      );
-    }
-    out.push(...rows);
-
-    const hasMore = readHasMore(r.body);
-    if (hasMore === false) break;
-    if (hasMore === undefined && rows.length < pageSize) break;
-    if (rows.length === 0) break;
-    await sleep(SLEEP_BETWEEN_CALLS_MS);
-  }
+  // Ranked by GMV for one product in one window; the route takes 100 rows a request at most and
+  // has no band filter (probed 2026-12-01), so it is read from the top (paging.ts) and a list longer
+  // than a slice is reported, not hidden.
+  let last = false;
+  let shortButMore = false;
+  const { rows: out, report } = await readRanked<unknown>("/intelligence/products/creators/list", {
+    pageSize,
+    maxRows: maxPages * pageSize,
+    pauseMs: 0,
+    stopWhen: () => last,
+    async page(p, size) {
+      if (p > 1) await sleep(SLEEP_BETWEEN_CALLS_MS);
+      const body = {
+        region: opts.region ?? "us",
+        params: {
+          product_id: opts.productId,
+          page_number: p,
+          page_size: size,
+          sort: opts.sort ?? "gmv",
+          ts_start: opts.tsStart,
+          ts_end: opts.tsEnd,
+        },
+      };
+      const r = await http("POST", "/intelligence/products/creators/list", body, creds, fetcher, sleep);
+      if (!r.ok) {
+        throw new Error(`/intelligence/products/creators/list page ${p} -> HTTP ${r.status}: ${r.rawText.slice(0, 300)}`);
+      }
+      const rows = unwrapRows(r.body, "fetchProductCreators");
+      if (rows.length) {
+        requireKeys(
+          rows[0] as Record<string, unknown>,
+          ["handle", "product_gmv"],
+          "/intelligence/products/creators/list row shape",
+        );
+      }
+      // Stop signal: prefer the API's has_more flag, fall back to a short page (the reader's own stop).
+      const hasMore = readHasMore(r.body);
+      last = hasMore === false || rows.length === 0;
+      shortButMore = hasMore === true && rows.length > 0 && rows.length < size;
+      return rows;
+    },
+  });
+  if (report.deep) console.warn(`  WARNING ranked read past a slice (no band filter on this endpoint): ${report.deep}`);
+  // The shared reader ends on a page under the page size. The old loop went on when such a page still said has_more.
+  if (shortButMore) console.warn(`  WARNING /intelligence/products/creators/list: a short page still said has_more for ${opts.productId}; the list may be incomplete (${out.length} rows read)`);
   return out;
 }
 

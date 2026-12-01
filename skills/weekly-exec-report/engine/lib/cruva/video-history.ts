@@ -23,6 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { post, type CruvaConfig } from "./client.ts";
 import { requireRowKeys, SchemaDriftError } from "./guard.ts";
+import { dayMs, walkSlices } from "./paging.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const CACHE = resolve(ROOT, "data/cruva/video-history");
@@ -99,6 +100,23 @@ const mmddyyyy = (s: string): string => {
   return m ? `${m[3]}-${m[1]}-${m[2]}` : "";
 };
 
+/** One `/affiliate/videos/list` row as the compact row the engines keep. */
+export function toHistVideo(r: Record<string, any>): HistVideo {
+  const an = toAnalysis(r);
+  return {
+    id: String(r.video_id),
+    handle: String(r.handle ?? "").toLowerCase(),
+    posted: mmddyyyy(r.post_time),
+    gmv: Number(r.gmv ?? 0),
+    units: Number(r.units_sold ?? 0),
+    views: Number(r.view_count ?? 0),
+    product: r.product ?? null,
+    url: String(r.video_url ?? `https://www.tiktok.com/@${r.handle}/video/${r.video_id}`),
+    title: String(r.title ?? "").slice(0, 200),
+    ...(an ? { an } : {}),
+  };
+}
+
 /** Half-open month: [1st, 1st of next month]. The endpoint treats `to` as a midnight instant. */
 const monthRange = (month: string) => {
   const [y, m] = month.split("-").map(Number) as [number, number];
@@ -116,80 +134,31 @@ export async function countPosted(cfg: CruvaConfig, from: string, to: string): P
   return n;
 }
 
-const MAX_OFFSET = 10_000;
-/** Deep pages drift (a 15-day chunk of ~5,300 posts lost 3%, measured 2026-09-24); small chunks page cleanly. */
-const CHUNK = 2_000;
-
-const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
-
-/** Split [from,to] into date chunks that each hold at most MAX_OFFSET posts. */
-async function chunks(cfg: CruvaConfig, from: string, to: string, count: number): Promise<{ from: string; to: string; count: number }[]> {
-  if (count <= CHUNK) return [{ from, to, count }];
-  const span = daysBetween(from, to);
-  if (span < 2) {
-    if (count > MAX_OFFSET) throw new Error(`/affiliate/videos/list: ${count} posts in ${from}..${to} exceed the ${MAX_OFFSET} paging cap.`);
-    return [{ from, to, count }];
-  }
-  // Ranges are [from, to] midnight instants, so halves share the boundary day.
-  const mid = addDays(from, Math.floor(span / 2));
-  const left = await countPosted(cfg, from, mid);
-  const right = await countPosted(cfg, mid, to);
-  return [...(await chunks(cfg, from, mid, left)), ...(await chunks(cfg, mid, to, right))];
-}
-
-async function pullRange(cfg: CruvaConfig, range: { from: string; to: string }, count: number, out: Map<string, HistVideo>, label: string, log: (s: string) => void) {
-  const pages = Math.ceil(count / PAGE);
-  for (let page = 1; page <= pages + 1; page++) {
-    const res = await post<{ data: { results: Record<string, any>[]; has_more: boolean } }>(cfg, "/affiliate/videos/list", {
-      page_size: PAGE,
-      page_number: page,
-      filters: { date_range: range, sort_by: "post_time", sort_direction: "asc" },
-    });
-    const rows = res.data?.results;
-    if (!Array.isArray(rows)) throw new SchemaDriftError(`/affiliate/videos/list ${label} p${page}`, ["results"], Object.keys(res.data ?? {}));
-    requireRowKeys(rows, ["video_id", "handle", "post_time", "gmv"], "/affiliate/videos/list row");
-    for (const r of rows) {
-      out.set(String(r.video_id), {
-        id: String(r.video_id),
-        handle: String(r.handle ?? "").toLowerCase(),
-        posted: mmddyyyy(r.post_time),
-        gmv: Number(r.gmv ?? 0),
-        units: Number(r.units_sold ?? 0),
-        views: Number(r.view_count ?? 0),
-        product: r.product ?? null,
-        url: String(r.video_url ?? `https://www.tiktok.com/@${r.handle}/video/${r.video_id}`),
-        title: String(r.title ?? "").slice(0, 200),
-        ...(toAnalysis(r) ? { an: toAnalysis(r) } : {}),
-      });
-    }
-    if (page % 25 === 0) log(`    ${label}: page ${page}/${pages}`);
-    if (!res.data.has_more || rows.length < PAGE) break;
-    await new Promise((r) => setTimeout(r, 300));
-  }
-}
-
-async function pullMonth(cfg: CruvaConfig, month: string, serverCount: number, log: (s: string) => void): Promise<HistVideo[]> {
+async function pullMonth(cfg: CruvaConfig, month: string, _serverCount: number, log: (s: string) => void): Promise<HistVideo[]> {
   const range = monthRange(month);
-  const out = new Map<string, HistVideo>();
-  const queue = await chunks(cfg, range.from, range.to, serverCount);
-  while (queue.length) {
-    const c = queue.shift()!;
-    const got = new Map<string, HistVideo>();
-    await pullRange(cfg, c, c.count, got, `${c.from}..${c.to}`, log);
-    if (got.size < c.count * 0.995 && daysBetween(c.from, c.to) >= 2) {
-      // Short chunk: split it and walk the halves instead.
-      const mid = addDays(c.from, Math.floor(daysBetween(c.from, c.to) / 2));
-      log(`    ${c.from}..${c.to}: ${got.size}/${c.count}, re-splitting`);
-      queue.unshift(
-        { from: c.from, to: mid, count: await countPosted(cfg, c.from, mid) },
-        { from: mid, to: c.to, count: await countPosted(cfg, mid, c.to) },
-      );
-      continue;
-    }
-    for (const [k, v] of got) out.set(k, v);
-  }
-  return [...out.values()];
+  const list = (from: string, to: string, extra: Record<string, unknown>) =>
+    post<{ data: { results?: Record<string, any>[]; total_count?: number } }>(cfg, "/affiliate/videos/list", { ...extra, filters: { date_range: { from, to }, ...(extra.just_count ? {} : { sort_by: "post_time", sort_direction: "asc" }) } });
+  const { rows, report } = await walkSlices<Record<string, any>>(dayMs(range.from), dayMs(range.to), {
+    pageSize: PAGE,
+    log,
+    id: (r) => String(r.video_id),
+    async count(from, to) {
+      const n = (await list(from, to, { just_count: true })).data?.total_count;
+      if (typeof n !== "number") throw new SchemaDriftError("/affiliate/videos/list just_count", ["total_count"], []);
+      return n;
+    },
+    async page(from, to, page, pageSize) {
+      const res = await list(from, to, { page_size: pageSize, page_number: page });
+      const got = res.data?.results;
+      if (!Array.isArray(got)) throw new SchemaDriftError(`/affiliate/videos/list ${from}..${to} p${page}`, ["results"], Object.keys(res.data ?? {}));
+      requireRowKeys(got, ["video_id", "handle", "post_time", "gmv"], "/affiliate/videos/list row");
+      return got;
+    },
+  });
+  log(`    ${month}: ${rows.size} videos in ${report.slices} slices, ${report.requests} requests, deepest offset ${report.maxOffset}`);
+  for (const d of report.deep) log(`    WARNING read deep, one minute held more than a slice: ${d}`);
+  for (const d of report.short) log(`    WARNING short read, rows missing against the count: ${d}`);
+  return [...rows.values()].map(toHistVideo);
 }
 
 export interface HistoryResult {

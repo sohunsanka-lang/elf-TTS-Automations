@@ -73,10 +73,28 @@ reference/cruva/          API reference, probe history, CHANGELOG; cruva-api-end
   into docs or fixtures.
 - **Git:** `main` only. No AI co-author trailers on commits.
 
+## Before you write any code that reads a list
+
+Never write a loop that asks an API or a database for page after page. Deep pages get slower with every
+page, skip or repeat rows when the data changes mid-read, and Cruva refuses them outright past 10,000 rows.
+
+- **A time range:** `walkSlices` in the engine's `paging.ts` (counts first, cuts the range so no request
+  skips more than 1,000 rows). The one to edit is `skills/weekly-exec-report/engine/lib/cruva/paging.ts`;
+  every other engine carries an identical copy next to its Cruva code.
+- **A ranked list:** `readRanked`. **A short list:** call `withinSlice` on the line before the request.
+- **A database table:** `select` in `skills/angle-analyzer/engine/lib/db/supabase.ts` (reads by key; a
+  table with no key listed throws).
+- **Ids already known:** ask for those ids, 100 at a time, with no paging.
+
+`bun scripts/check-paging.ts` (part of `bun run check`, so CI runs it) fails on any other request for a
+numbered page, in any folder, and on a `paging.ts` copy that differs. If a read truly cannot be cut, say
+why in `reference/data-sync.md` and get the owner's go before adding it to `scripts/paging-accepted.json`.
+Rules and measurements: `reference/data-sync.md`.
+
 ## The gate
 
 `bun run check` = shop allowlist + presentation canon + runtime rule + generated-fixture check +
-golden renders + kit sync check + every engine's typecheck and tests. The pre-commit hook runs it
+golden renders + kit sync check + the paging check + every engine's typecheck and tests. The pre-commit hook runs it
 (`git config core.hooksPath .githooks`) and so does CI.
 
 A golden diff means the report changed. If you meant it: `bun run sync-golden` and commit the new

@@ -8,6 +8,7 @@
  * the `--apply` flag is passed.
  */
 
+import { withinSlice } from "./paging.ts";
 import type { SampleRow } from "./types.ts";
 
 export const BASE_URL = "https://api.cruva.com/v1";
@@ -117,10 +118,11 @@ export async function listSamplesUpTo(
       if (partialOk) return { rows, more: true, total };
       throw new TooManyRowsError(`${context}: more than ${MAX_ROWS} rows; the route cannot page past that. Narrow the query.`);
     }
+    withinSlice(page, PAGE_SIZE, context); // the cap above keeps this read inside one slice; this enforces it
     const j = await post(c, "/affiliate/samples/list", {
+      page_number: page,
       shop_id: c.shopId,
       page_size: PAGE_SIZE,
-      page_number: page,
       sort_by: "timestamp",
       filters,
     });

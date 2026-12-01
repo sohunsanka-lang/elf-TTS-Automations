@@ -92,11 +92,13 @@ describe("supabaseStore: spend ledger", () => {
   test("the week's spend is the sum of the ledger since Monday, read in a stable order", async () => {
     const { calls, cfg } = fake([{ body: [{ cost_usd: "1.25" }, { cost_usd: 0.5 }, { cost_usd: null }] }]);
     expect(await supabaseStore(cfg).costSince("2026-10-12T00:00:00.000Z")).toBeCloseTo(1.75, 9);
-    expect(calls[0]!.url).toContain("/rest/v1/spend_ledger?select=cost_usd&at=gte.2026-10-12T00%3A00%3A00.000Z&order=id.asc");
+    // the reader adds the key column so it can ask for the rows after the last id; no offset
+    expect(calls[0]!.url).toContain("/rest/v1/spend_ledger?select=cost_usd,id&at=gte.2026-10-12T00%3A00%3A00.000Z&order=id.asc");
+    expect(calls[0]!.url).not.toContain("offset=");
   });
 });
 
-describe("supabaseStore: every paged read has a stable unique order", () => {
+describe("supabaseStore: every paged read is walked by the table's key, never by offset", () => {
   test("statuses, allVideos, allAnalyses and storedText", async () => {
     const { calls, cfg } = fake([]);
     const s = supabaseStore(cfg);
@@ -104,7 +106,14 @@ describe("supabaseStore: every paged read has a stable unique order", () => {
     await s.allVideos("2026-10-01");
     await s.allAnalyses();
     await s.storedText();
-    expect(calls.map((c) => /order=([^&]+)/.exec(c.url)![1])).toEqual(["video_id.asc", "posted_on.asc,video_id.asc", "video_id.asc", "video_id.asc"]);
+    // allVideos asks for posted_on then video_id; the reader walks by video_id and sorts the rows afterwards
+    expect(calls.map((c) => /order=([^&]+)/.exec(c.url)![1])).toEqual(["video_id.asc", "video_id.asc", "video_id.asc", "video_id.asc"]);
+    for (const c of calls) expect(c.url).not.toContain("offset=");
+  });
+
+  test("allVideos comes back by posted day, then video id, as it did with the database's own order", async () => {
+    const { cfg } = fake([{ body: [{ video_id: "1", posted_on: "2026-10-03" }, { video_id: "2", posted_on: "2026-10-01" }, { video_id: "3", posted_on: "2026-10-01" }] }]);
+    expect((await supabaseStore(cfg).allVideos("2026-10-01")).map((v) => v.video_id)).toEqual(["2", "3", "1"]);
   });
 });
 

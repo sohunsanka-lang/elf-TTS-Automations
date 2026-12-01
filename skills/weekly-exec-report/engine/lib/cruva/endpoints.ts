@@ -26,6 +26,7 @@
  */
 
 import { post, get, type CruvaConfig } from "./client.ts";
+import { readRanked } from "./paging.ts";
 import { requireKeys, requireRowKeys, SchemaDriftError } from "./guard.ts";
 
 export interface DateRange {
@@ -122,26 +123,34 @@ export const lastDays = (vals: Array<number | null> | undefined, n: number): num
 
 // ─── paging helper ────────────────────────────────────────────────────────── //
 
-async function pageAll<T>(
+/**
+ * A list ranked by a metric, read from the top (lib/cruva/paging.ts). The timeseries endpoints give
+ * no count and no band filter (probed 2026-12-01), so a roster is read in the fewest requests there
+ * are, 1,000 rows each, and stopped at `cap` or at `until`. A read past a slice is logged.
+ */
+async function ranked<T>(
   cfg: CruvaConfig,
   path: string,
   body: Record<string, unknown>,
   pick: (json: any) => T[],
-  opts: { pageSize?: number; cap?: number; until?: (batch: T[]) => boolean } = {},
+  opts: { cap?: number; until?: (batch: T[]) => boolean } = {},
 ): Promise<T[]> {
-  const pageSize = opts.pageSize ?? 200;
-  const cap = opts.cap ?? 20_000;
-  const rows: T[] = [];
-  for (let page = 1; page <= 500; page++) {
-    const json = await post<any>(cfg, path, { ...body, page_number: page, page_size: pageSize });
-    const batch = pick(json);
-    if (!Array.isArray(batch)) throw new SchemaDriftError(`${path} page ${page}`, ["<rows array>"], Object.keys(json ?? {}));
-    rows.push(...batch);
-    if (batch.length < pageSize || rows.length >= cap || opts.until?.(batch)) break;
-    await throttle();
-  }
-  return rows.slice(0, cap);
+  const { rows, report } = await readRanked<T>(path, {
+    maxRows: opts.cap ?? 20_000,
+    pauseMs: 0,
+    stopWhen: opts.until,
+    async page(page, pageSize) {
+      if (page > 1) await throttle();
+      const json = await post<any>(cfg, path, { ...body, page_number: page, page_size: pageSize });
+      const batch = pick(json);
+      if (!Array.isArray(batch)) throw new SchemaDriftError(`${path} page ${page}`, ["<rows array>"], Object.keys(json ?? {}));
+      return batch;
+    },
+  });
+  if (report.deep) console.warn(`  WARNING ranked read past a slice (no count or band on this endpoint): ${report.deep}`);
+  return rows;
 }
+
 
 // ─── /timeseries/affiliates (WINDOW-BLIND) ────────────────────────────────── //
 
@@ -171,10 +180,7 @@ export interface AffiliateRow {
 
 /** Every creator with shop activity, sorted by GMV desc. Snapshot — ignores any date window. */
 export async function affiliatesSnapshot(cfg: CruvaConfig, opts: { cap?: number } = {}): Promise<AffiliateRow[]> {
-  const rows = await pageAll<AffiliateRow>(
-    cfg, "/timeseries/affiliates", { sort_by: "gmv", sort_direction: "desc" },
-    (j) => j.data, { pageSize: 1000, cap: opts.cap },
-  );
+  const rows = await ranked<AffiliateRow>(cfg, "/timeseries/affiliates", { sort_by: "gmv", sort_direction: "desc" }, (j) => j.data, { cap: opts.cap });
   return requireRowKeys(rows, ["handle", "gmv", "video_count", "views"], "/timeseries/affiliates row") as AffiliateRow[];
 }
 
@@ -232,11 +238,15 @@ export async function videosSnapshot(
   };
   if (opts.productId) search_params.product_id = opts.productId;
   if (opts.handle) search_params.handle = opts.handle;
-  const rows = await pageAll<VideoRow>(cfg, "/timeseries/videos", { search_params }, (j) => j.data, {
-    pageSize: 200,
+  const earning = (r: VideoRow) => Number(r.gmv) > 0;
+  const read = await ranked<VideoRow>(cfg, "/timeseries/videos", { search_params }, (j) => j.data, {
     cap: opts.cap ?? 2000,
-    until: (batch) => batch.some((r) => !(Number(r.gmv) > 0)),
+    until: (batch) => batch.some((r) => !earning(r)),
   });
+  // The read used to be 200 rows a request and ended with the request that held the first video
+  // without sales. Cut at that same 200-row mark, so the rows are the ones the report always had.
+  const firstIdle = read.findIndex((r) => !earning(r));
+  const rows = firstIdle < 0 ? read : read.slice(0, Math.ceil((firstIdle + 1) / 200) * 200);
   return requireRowKeys(rows, ["video_id", "handle", "gmv", "post_time", "views"], "/timeseries/videos row") as VideoRow[];
 }
 
@@ -269,7 +279,7 @@ export interface ProductRow {
 export async function productsInWindow(cfg: CruvaConfig, window: DateRange, opts: { productId?: string } = {}): Promise<ProductRow[]> {
   const search_params: Record<string, unknown> = { date_range: window, sort_by: "total_gmv", sort_direction: "DESC" };
   if (opts.productId) search_params.product_id = opts.productId;
-  const rows = await pageAll<ProductRow>(cfg, "/timeseries/products", { search_params }, (j) => j.data, { pageSize: 100, cap: 2000 });
+  const rows = await ranked<ProductRow>(cfg, "/timeseries/products", { search_params }, (j) => j.data, { cap: 2000 });
   return requireRowKeys(rows, ["product_id", "total_gmv", "affiliate_gmv", "units_sold"], "/timeseries/products row") as ProductRow[];
 }
 
@@ -290,9 +300,3 @@ export async function sampleFunnel(cfg: CruvaConfig, body: Record<string, unknow
   return requireKeys(res.data, ["funnel", "by_status", "total_count"], "POST /affiliate/samples/funnel") as SampleFunnel;
 }
 
-/** Sample requests. Statuses come back human-readable ("To Review", "Approved"…), not slugs. */
-export async function sampleRequests(cfg: CruvaConfig, filters: Record<string, unknown> = {}, opts: { cap?: number } = {}): Promise<Record<string, unknown>[]> {
-  const rows = await pageAll<Record<string, unknown>>(cfg, "/affiliate/samples/list", filters, (j) => j.data?.results, { pageSize: 200, cap: opts.cap ?? 5000 });
-  requireRowKeys(rows, ["apply_id", "handle"], "/affiliate/samples/list row");
-  return rows;
-}
