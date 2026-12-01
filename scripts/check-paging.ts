@@ -36,6 +36,8 @@ import { join, relative } from "node:path";
 export type Kind = "own-pager" | "db-offset" | "sweep" | "stale-copy";
 export interface Finding { file: string; kind: Kind; line: number; text: string }
 
+/** Rows one request may skip. The same number as SLICE_ROWS in paging.ts; a test holds the two together. */
+export const SLICE_ROWS = 1_000;
 const CANON = "skills/weekly-exec-report/engine/lib/cruva/paging.ts";
 const SKIP_DIRS = new Set(["node_modules", "tests", "__tests__", "fixtures", "dist", "build", ".git", ".github", ".claude", ".next", ".vercel", "goldens", "reference", "data", "deliverables", "archive"]);
 const SOURCE = /\.(ts|tsx|js|mjs|cjs|py)$/;
@@ -79,9 +81,9 @@ export function scan(file: string, text: string, skillDoc = ""): Finding[] {
   const deepLiteral = (l: string) => {
     const m = /\b(page_number|page_offset)["']?\s*[:=]\s*(\d[\d_]*)/.exec(l) ?? /[{,]\s*["']?(page)["']?\s*[:=]\s*(\d[\d_]*)/.exec(l);
     if (!m) return false;
-    if (m[1] === "page_offset") return num(m[2]!) > 1_000;
+    if (m[1] === "page_offset") return num(m[2]!) > SLICE_ROWS;
     const size = /\bpage_size["']?\s*[:=]\s*(\d[\d_]*)/.exec(l);
-    return size ? (num(m[2]!) - 1) * num(size[1]!) > 1_000 : num(m[2]!) > 11;
+    return size ? (num(m[2]!) - 1) * num(size[1]!) > SLICE_ROWS : num(m[2]!) > 11;
   };
   // A body written one key a line: `page` on its own line with `page_size` within four lines of it.
   const alone = new RegExp(`^\\s*["']?page["']?\\s*(,?\\s*$|[:=]${LITERAL})`);
@@ -92,9 +94,11 @@ export function scan(file: string, text: string, skillDoc = ""): Finding[] {
   // above (it throws before a request that would skip more than a slice). Checked per request, not per
   // file: a guard in one function says nothing about a loop in another.
   const spans: Array<[number, number]> = [];
-  for (const m of text.matchAll(/\b(walkSlices|readRanked)\s*(<[^(]*>)?\(/g)) {
+  // Comment lines are blanked first (same length, so positions hold): a reader named in a comment opens no span.
+  const code = lines.map((l) => (isComment(l) ? " ".repeat(l.length) : l)).join("\n");
+  for (const m of code.matchAll(/\b(walkSlices|readRanked)\s*(<[^(]*>)?\(/g)) {
     let i = m.index! + m[0].length;
-    for (let depth = 1; i < text.length && depth > 0; i++) { const c = text[i]; if (c === "(") depth++; else if (c === ")") depth--; }
+    for (let depth = 1; i < code.length && depth > 0; i++) { const c = code[i]; if (c === "(") depth++; else if (c === ")") depth--; }
     spans.push([m.index!, i]);
   }
   const starts: number[] = []; { let pos = 0; for (const l of lines) { starts.push(pos); pos += l.length + 1; } }

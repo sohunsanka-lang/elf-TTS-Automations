@@ -66,6 +66,14 @@ describe("scan", () => {
     expect(scan("lib/a.ts", "if (!deep) {\n  withinSlice(page, 100);\n}\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([4]);
     expect(scan("lib/a.ts", "if (!deep)\n  withinSlice(page, 100);\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([3]);
   });
+  test("a reader named in a comment does not cover the request under it", () => {
+    expect(scan("lib/a.ts", "// walkSlices(\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([2]);
+  });
+  test("the check's row limit is the shared reader's", async () => {
+    const { SLICE_ROWS: shared } = await import("../skills/weekly-exec-report/engine/lib/cruva/paging.ts");
+    const { SLICE_ROWS: checked } = await import("./check-paging.ts");
+    expect(checked).toBe(shared);
+  });
   test("a Python page loop is a finding", () => {
     expect(scan("scripts/pull.py", `body = {"page_size": 100, "page_number": page}`).map((x) => x.kind)).toEqual(["own-pager"]);
     expect(scan("scripts/pull.py", `r = client.list(page_size=100, page_number=page)`).map((x) => x.kind)).toEqual(["own-pager"]);
