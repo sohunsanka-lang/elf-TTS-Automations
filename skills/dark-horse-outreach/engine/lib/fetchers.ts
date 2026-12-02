@@ -244,8 +244,8 @@ export async function fetchProductCreators(
     },
   });
   if (report.deep) console.warn(`  WARNING ranked read past a slice (no band filter on this endpoint): ${report.deep}`);
-  // The shared reader ends on a page under the page size. The old loop went on when such a page still said has_more.
-  if (shortButMore) console.warn(`  WARNING /intelligence/products/creators/list: a short page still said has_more for ${opts.productId}; the list may be incomplete (${out.length} rows read)`);
+  // The shared reader ends on a page under the page size. The old loop went on when such a page still said has_more; this one stops loudly, never with a partial roster.
+  if (shortButMore) throw new Error(`/intelligence/products/creators/list: a short page still said has_more for ${opts.productId} (${out.length} rows read). The list is incomplete, so it is not passed on as the full roster; rerun, and if it repeats lower pageSize to what the route returns.`);
   return out;
 }
 

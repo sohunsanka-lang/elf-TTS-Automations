@@ -156,6 +156,7 @@ export async function fetchTopVideos(p: FetchTopVideosParams): Promise<FetchTopV
 
   const collected: unknown[] = [];
 
+  if (p.top > MAX_PAGES * PAGE_SIZE) throw new Error(`top ${p.top} is more than this bounded read returns (${MAX_PAGES * PAGE_SIZE}); ask for fewer videos`);
   for (let page = 1; page <= MAX_PAGES; page++) {
     withinSlice(page, PAGE_SIZE, path);
     const body: Record<string, unknown> = {

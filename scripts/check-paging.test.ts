@@ -69,10 +69,26 @@ describe("scan", () => {
   test("a reader named in a comment does not cover the request under it", () => {
     expect(scan("lib/a.ts", "// walkSlices(\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([2]);
   });
-  test("the check's row limit is the shared reader's", async () => {
-    const { SLICE_ROWS: shared } = await import("../skills/weekly-exec-report/engine/lib/cruva/paging.ts");
-    const { SLICE_ROWS: checked } = await import("./check-paging.ts");
-    expect(checked).toBe(shared);
+  test("a guard given a plain number does not cover the request under it", () => {
+    expect(scan("lib/a.ts", "withinSlice(1, 100);\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([2]);
+  });
+  test("a guard inside an if stays conditional across a comment line", () => {
+    expect(scan("lib/a.ts", "if (x) {\n  // why\n  withinSlice(page, 100);\n}\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([5]);
+    expect(scan("lib/a.ts", "if (x)\n\n  withinSlice(page, 100);\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([4]);
+  });
+  test("a reader named in a trailing comment covers nothing", () => {
+    expect(scan("lib/a.ts", "const note = true; // walkSlices(\nawait post({ page_size: 100, page_number: page });").map((x) => x.line)).toEqual([2]);
+  });
+  test("a second request beside a reader's callback is judged on its own", () => {
+    const line = "await readRanked('x', { page: (p, s) => post({ page_number: p, page_size: s }) }); await post({ page_number: q, page_size: 100 });";
+    expect(scan("lib/a.ts", line).map((x) => x.line)).toEqual([1]);
+  });
+  test("a deep literal page is found when page_size is on another line", () => {
+    expect(scan("lib/a.ts", "await post({\n  page_size: 1000,\n  page_number: 3,\n});").map((x) => x.line)).toEqual([3]);
+    expect(scan("lib/a.ts", "await post({\n  page_size: 100,\n  page_number: 3,\n});")).toEqual([]);
+  });
+  test("a hand-written SQL OFFSET is a finding", () => {
+    expect(scan("lib/a.ts", "const q = `SELECT * FROM t ORDER BY id LIMIT $1 OFFSET $2`;").map((x) => x.kind)).toEqual(["db-offset"]);
   });
   test("a Python page loop is a finding", () => {
     expect(scan("scripts/pull.py", `body = {"page_size": 100, "page_number": page}`).map((x) => x.kind)).toEqual(["own-pager"]);

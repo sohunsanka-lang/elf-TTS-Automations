@@ -32,12 +32,11 @@
  */
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { SLICE_ROWS } from "../skills/weekly-exec-report/engine/lib/cruva/paging.ts";
 
 export type Kind = "own-pager" | "db-offset" | "sweep" | "stale-copy";
 export interface Finding { file: string; kind: Kind; line: number; text: string }
 
-/** Rows one request may skip. The same number as SLICE_ROWS in paging.ts; a test holds the two together. */
-export const SLICE_ROWS = 1_000;
 const CANON = "skills/weekly-exec-report/engine/lib/cruva/paging.ts";
 const SKIP_DIRS = new Set(["node_modules", "tests", "__tests__", "fixtures", "dist", "build", ".git", ".github", ".claude", ".next", ".vercel", "goldens", "reference", "data", "deliverables", "archive"]);
 const SOURCE = /\.(ts|tsx|js|mjs|cjs|py)$/;
@@ -78,40 +77,53 @@ export function scan(file: string, text: string, skillDoc = ""): Finding[] {
   // A literal that is itself deep: the rows it skips, worked out from the page size beside it when that is a
   // number too (page_size: 1000, page_number: 3 skips 2,000), else a page number no bounded read reaches.
   const num = (x: string) => Number(x.replace(/_/g, ""));
-  const deepLiteral = (l: string) => {
+  const deepLiteral = (l: string, i: number) => {
     const m = /\b(page_number|page_offset)["']?\s*[:=]\s*(\d[\d_]*)/.exec(l) ?? /[{,]\s*["']?(page)["']?\s*[:=]\s*(\d[\d_]*)/.exec(l);
     if (!m) return false;
     if (m[1] === "page_offset") return num(m[2]!) > SLICE_ROWS;
-    const size = /\bpage_size["']?\s*[:=]\s*(\d[\d_]*)/.exec(l);
+    const sizeRe = /\bpage_size["']?\s*[:=]\s*(\d[\d_]*)/;
+    const size = sizeRe.exec(l) ?? lines.slice(Math.max(0, i - 4), i + 5).map((x) => sizeRe.exec(x)).find(Boolean);
     return size ? (num(m[2]!) - 1) * num(size[1]!) > SLICE_ROWS : num(m[2]!) > 11;
   };
   // A body written one key a line: `page` on its own line with `page_size` within four lines of it.
   const alone = new RegExp(`^\\s*["']?page["']?\\s*(,?\\s*$|[:=]${LITERAL})`);
   const near = (i: number) => lines.slice(Math.max(0, i - 4), i + 5).some((l) => /\bpage_size\b/.test(l));
-  const pagers = lines.flatMap((l, i) => (!isComment(l) && (numbered.test(l) || deepLiteral(l) || (/\bpage_size\b/.test(l) && short.test(l)) || (alone.test(l) && near(i))) ? [i] : []));
+  const pagers = lines.flatMap((l, i) => (!isComment(l) && (numbered.test(l) || deepLiteral(l, i) || (/\bpage_size\b/.test(l) && short.test(l)) || (alone.test(l) && near(i))) ? [i] : []));
   // A numbered request is bounded when it is written inside a walkSlices or readRanked call (the reader
   // counts first and cuts the range), or when withinSlice guards it on the same line or the two lines
   // above (it throws before a request that would skip more than a slice). Checked per request, not per
   // file: a guard in one function says nothing about a loop in another.
   const spans: Array<[number, number]> = [];
-  // Comment lines are blanked first (same length, so positions hold): a reader named in a comment opens no span.
-  const code = lines.map((l) => (isComment(l) ? " ".repeat(l.length) : l)).join("\n");
+  // Comments, whole-line and trailing, are blanked first (same length, so positions hold): a reader named in a comment opens no span.
+  const code = lines.map((l) => (isComment(l) ? " ".repeat(l.length) : l.replace(/(^|\s)\/\/.*$/, (c) => " ".repeat(c.length)))).join("\n");
   for (const m of code.matchAll(/\b(walkSlices|readRanked)\s*(<[^(]*>)?\(/g)) {
     let i = m.index! + m[0].length;
     for (let depth = 1; i < code.length && depth > 0; i++) { const c = code[i]; if (c === "(") depth++; else if (c === ")") depth--; }
     spans.push([m.index!, i]);
   }
   const starts: number[] = []; { let pos = 0; for (const l of lines) { starts.push(pos); pos += l.length + 1; } }
-  const at = (i: number) => starts[i]! + Math.max(0, lines[i]!.search(/\bpage(_number|_offset)?\b/));
+  // Every paged request on the line is placed on its own: a reader's callback does not cover a second request beside it.
+  const ats = (i: number) => {
+    const hits = [...lines[i]!.matchAll(/\b(page_number|page_offset)\b|[{,]\s*["']?page\b(?=["']?\s*[,}:=])/g)].map((m) => starts[i]! + m.index!);
+    return hits.length ? hits : [starts[i]! + Math.max(0, lines[i]!.search(/\bpage\b/))];
+  };
   // The guard has to be a statement that always runs: on its own line, not a comment, not the body of an if or else.
-  const isGuard = (k: number) => k >= 0 && !isComment(lines[k]!) && /^\s*(await\s+)?withinSlice\s*\(/.test(lines[k]!) && !(k > 0 && /^\s*(\}\s*)?(if|else)\b[^;]*$/.test(lines[k - 1]!));
-  const guarded = (i: number) => spans.some(([a, b]) => at(i) >= a && at(i) < b) || [i - 1, i - 2].some(isGuard);
+  // A guard that is given a plain number checks nothing about the request under it, so it does not count.
+  const prevCode = (k: number) => { let j = k - 1; while (j >= 0 && (isComment(lines[j]!) || !lines[j]!.trim())) j--; return j; };
+  const isGuard = (k: number) => {
+    if (k < 0 || isComment(lines[k]!) || !/^\s*(await\s+)?withinSlice\s*\(\s*(?![\d)])/.test(lines[k]!)) return false;
+    const j = prevCode(k);
+    return !(j >= 0 && /^\s*(\}\s*)?(if|else)\b[^;]*$/.test(lines[j]!));
+  };
+  const guarded = (i: number) => ats(i).every((t) => spans.some(([a, b]) => t >= a && t < b)) || [i - 1, i - 2].some(isGuard);
   // A request bounded some other way says how, on its own line or the line above: `// paging-ok: <why>`.
   // The reason is part of the code, so a reviewer reads it in the diff. It has to be a sentence, not a tick.
   const waived = (i: number) => [i, i - 1].some((k) => k >= 0 && /paging-ok:\s*\S.{14,}/.test(lines[k]!));
   for (const i of pagers) if (!guarded(i) && !waived(i)) push("own-pager", i);
   // The same written reason covers an `offset=` that is a vendor's opaque next-page token, not a row count.
   for (const i of each(/\boffset=\$\{/)) if (!waived(i)) push("db-offset", i);
+  // SQL written by hand pages the same way: LIMIT n OFFSET m, with the offset a parameter.
+  for (const i of each(/\bOFFSET\s+(\$|\?|:\w)/)) if (!waived(i)) push("db-offset", i);
   // A whole-span re-read is a refresh policy. It passes only where the skill's SKILL.md states it.
   if (!DECLARED.test(skillDoc)) for (const i of each(/refreshMonths:\s*monthsSpanned\(/)) push("sweep", i);
   return out;
@@ -157,7 +169,7 @@ if (import.meta.main) {
   const { fresh, gone } = compare(found, accepted);
   const show = (f: Finding) => console.log(`  ${f.kind.padEnd(10)} ${f.file}:${f.line}  ${f.text}`);
   if (process.argv.includes("--report")) { console.log(`${found.length} findings (${found.length - fresh.length} accepted):`); found.forEach(show); }
-  if (fresh.length) { console.log(`\n${fresh.length} new finding(s). Read the range through lib/paging.ts (see reference/data-sync.md):`); fresh.forEach(show); }
+  if (fresh.length) { console.log(`\n${fresh.length} new finding(s). Read the range through lib/paging.ts (see ${existsSync(join(root, "reference/data-sync.md")) ? "reference" : "docs"}/data-sync.md):`); fresh.forEach(show); }
   if (gone.length) { console.log(`\n${gone.length} accepted entr${gone.length === 1 ? "y is" : "ies are"} fixed. Remove from scripts/paging-accepted.json (or run --write):`); gone.forEach((g) => console.log(`  ${g}`)); }
   if (!fresh.length && !gone.length) console.log(`check-paging: clean (${found.length} accepted findings remain as known debt)`);
   process.exit(fresh.length || gone.length ? 1 : 0);

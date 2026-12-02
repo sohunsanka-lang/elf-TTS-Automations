@@ -160,7 +160,7 @@ export async function pullVideos(t: Transport, from: string, to: string): Promis
     return r.value.data;
   };
   try {
-    const { rows, report } = await walkSlices<any>(dayMs(from), nextDay(to), {
+    const { rows, report } = await walkSlices<any>(dayMs(from), nextDay(to) - 1000, { // the last second of `to`: the endpoint includes its end instant, so midnight would let in the next day's first video
       pauseMs: 0, // post() already spaces the calls
       id: (v) => String(v?.video_id ?? v?.id ?? ""),
       async count(a, b) {

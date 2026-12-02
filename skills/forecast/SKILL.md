@@ -22,6 +22,12 @@ placeholder.
 - Peers come from the marketplace brand search, whose `gmv` is windowed (30 days by default), so
   every peer row and the brand's own row must come from the same call and window.
 
+## Data basis
+
+- **Read on every run:** the videos posted in the configured history span, the shop stats and the GMV Max campaigns for the same span. Nothing is carried over between runs.
+- **Lookback:** the full history span each time. The forecast is built on demand, and GMV on older videos still moves, so each build starts from current numbers.
+- **Cost of a full read:** about one request per 100 videos in the span, plus the counts that cut it into slices of at most 1,000 rows.
+
 ## Dependencies
 
 | Dependency | Required | When absent |

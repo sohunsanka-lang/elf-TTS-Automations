@@ -80,8 +80,8 @@ describe("pull failure paths", () => {
     expect(r.ok && r.value.map((v) => v.id)).toEqual(["2", "1", "3"]);
     expect(t.calls.length).toBe(2);
     const sent = t.bodies;
-    expect(sent[0]).toEqual({ just_count: true, filters: { date_range: { from: "2026-09-01T00:00:00Z", to: "2026-09-28T00:00:00Z" } } });
-    expect(sent[1].filters).toEqual({ date_range: { from: "2026-09-01T00:00:00Z", to: "2026-09-28T00:00:00Z" }, sort_by: "post_time", sort_direction: "asc" });
+    expect(sent[0]).toEqual({ just_count: true, filters: { date_range: { from: "2026-09-01T00:00:00Z", to: "2026-09-27T23:59:59Z" } } });
+    expect(sent[1].filters).toEqual({ date_range: { from: "2026-09-01T00:00:00Z", to: "2026-09-27T23:59:59Z" }, sort_by: "post_time", sort_direction: "asc" });
     expect(sent[1].date_from).toBeUndefined();
   });
 

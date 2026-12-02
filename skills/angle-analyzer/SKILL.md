@@ -98,6 +98,12 @@ are charged. Off by default: the default is one Flash Lite call per video.
   waiting video, not only this run's batch; `1` an error, or a fault the run cannot work through (the spend ledger unreachable
   three flushes running, the run lock lost, billed calls left unrecorded).
 
+## Data basis
+
+- **Read on every run:** every video posted since `startDate`. Nothing is read only once.
+- **Lookback:** the whole tracked span. Views, GMV and units on a video keep moving for weeks after it is posted, so a shorter lookback would freeze old videos at stale numbers.
+- **Cost of a full read:** about one request per 100 videos in the span, plus the counts that cut the span into slices of at most 1,000 rows. It grows as the span grows; the run log prints the request count.
+
 ## Operating constraints
 
 - **Refresh policy (this skill's own choice):** every video posted since `startDate` is re-read on every run, so views, GMV and units stay current after a month ends.

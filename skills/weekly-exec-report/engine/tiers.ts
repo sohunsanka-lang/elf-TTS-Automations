@@ -98,7 +98,7 @@ const crmFetch = (cfg: CruvaConfig): CrmFetch => async (band, page) => {
   if (band.max !== null) perf.max_gmv = band.max;
   // unsorted pages overlap (3,854 rows held 3,080 unique creators, probed 2026-11-12); sorting by med_gmv_revenue makes them stable.
   // Highest first is the default and "desc" is honoured (probed 2026-11-30); the open top band reads its top from page 1, so ask for it.
-  // paging-ok: crmAtOrAbove counts each GMV band first and splits it to CRM_BAND_ROWS creators before paging it.
+  // paging-ok: crmAtOrAbove counts each GMV band and splits it to CRM_BAND_ROWS creators; a band with no count, or one within a dollar, is read deep and logged.
   const j: any = await post(cfg, "/affiliate/crm/list", { page_size: CRM_PAGE, page_number: page, sort_by: "med_gmv_revenue", sort_direction: "desc", filters: { affiliate_performance: perf } });
   const total = Number(j?.total_count ?? j?.data?.total_count);
   // has_more sits at the top level of this route's envelope (probed 2026-11-12)
