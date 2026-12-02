@@ -29,6 +29,7 @@ import { post, type CruvaConfig } from "./client.ts";
 import { requireKeys, requireRowKeys } from "./guard.ts";
 import { readFileSync } from "node:fs";
 import { parseCsv } from "./csv.ts";
+import { withinSlice } from "./paging.ts";
 
 export const BENCHED_STATUSES = ["NOT_DELIVERING", "NOT_DELIVERYING"] as const;
 export const isBenched = (status: string): boolean => (BENCHED_STATUSES as readonly string[]).includes(status);
@@ -105,9 +106,11 @@ export async function fetchCampaigns(cfg: CruvaConfig, window: DateRange): Promi
   let totals: ShopAdTotals | null = null;
   let totalCount = 0;
   for (let page = 1; page <= 50; page++) {
+    // A short list (tens of campaigns): the guard throws before a request that would skip more than 1,000 rows.
+    withinSlice(page, pageSize, "/ads/campaigns");
     const json = await post<{ data: Record<string, any> }>(cfg, "/ads/campaigns", {
-      date_range: window,
       page,
+      date_range: window,
       page_size: pageSize,
       sort_by: "ad_spend",
       sort_direction: "DESC",
@@ -195,44 +198,6 @@ export function normCreative(r: Record<string, unknown>): GmvMaxCreative {
     title: strOrNull(r.title),
     video_link: strOrNull(r.video_link) ?? strOrNull(r.url),
   };
-}
-
-export interface CreativesResult {
-  creatives: GmvMaxCreative[];
-  total_count: number;
-  available_statuses: string[];
-  /** True if the page walk stopped at `cap` before total_count. */
-  truncated: boolean;
-}
-
-/**
- * The whole creative roster, lifetime counters, every status. No date filter
- * (it would narrow by post date and silently drop older creatives still spending).
- */
-export async function fetchAllCreatives(cfg: CruvaConfig, opts: { pageSize?: number; cap?: number } = {}): Promise<CreativesResult> {
-  const pageSize = opts.pageSize ?? 500;
-  const cap = opts.cap ?? 100_000;
-  const out: GmvMaxCreative[] = [];
-  let total = 0;
-  let available: string[] = [];
-  for (let page = 1; page <= 1000; page++) {
-    const json = await post<{ data: Record<string, any> }>(cfg, "/ads/creatives", {
-      page,
-      page_size: pageSize,
-      sort_by: "ad_spend",
-      sort_direction: "DESC",
-    });
-    const d = requireKeys(json.data, ["creatives", "total_count", "available_statuses"], "POST /ads/creatives data");
-    const rows = requireRowKeys(d.creatives as Record<string, unknown>[], ["video_id", "ad_spend", "orders"], "POST /ads/creatives row");
-    if (page === 1) {
-      total = num(d.total_count);
-      available = Array.isArray(d.available_statuses) ? d.available_statuses.map(String) : [];
-    }
-    out.push(...rows.map(normCreative));
-    if (rows.length < pageSize || out.length >= total || out.length >= cap) break;
-    await new Promise((r) => setTimeout(r, 350));
-  }
-  return { creatives: out.slice(0, cap), total_count: total, available_statuses: available, truncated: out.length < total };
 }
 
 // ─── creatives over a METRICS window (MCP CSV export) ─────────────────────── //

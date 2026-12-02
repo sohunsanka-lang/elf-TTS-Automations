@@ -17,6 +17,8 @@
  *   POST /ads/campaigns         {date_range:{from,to}, page_size} → data.campaigns[]
  */
 
+import { dayMs, walkSlices } from "./paging.ts";
+
 export const API = "https://api.cruva.com/v1";
 
 export type PullErrorKind = "auth" | "http" | "network" | "drift" | "empty";
@@ -136,38 +138,55 @@ export interface VideoRow {
   gmv: number;
 }
 
-export async function pullVideos(t: Transport, from: string, to: string, maxRows = 50000): Promise<Result<VideoRow[]>> {
-  const rows: VideoRow[] = [];
-  const seen = new Set<string>();
-  const PAGE = 100;
-  for (let offset = 0; offset < maxRows; offset += PAGE) {
-    const ctx = `/affiliate/videos/list offset ${offset}`;
-    const r = await post(t, "/affiliate/videos/list", {
-      date_from: from,
-      date_to: to,
-      page_size: PAGE,
-      page_offset: offset,
-      page_number: offset / PAGE + 1,
-      sort_by: "gmv",
-      sort_direction: "desc",
+/** A pull failure raised inside the slice reader's callbacks, carried out as a Result. */
+class PullFailure extends Error {
+  constructor(readonly failure: PullError) { super(failure.detail); }
+}
+
+const nextDay = (day: string): number => dayMs(day) + 86_400_000;
+
+/**
+ * Every affiliate video posted from `from` through `to` (both YYYY-MM-DD, `to` inclusive), highest
+ * GMV first. The window goes in as `filters.date_range`: a flat date_from/date_to is ignored by this
+ * endpoint and returns the shop's whole history (154,228 rows against 11,319 for the same month,
+ * probed 2026-12-01). The range is read by time slice (lib/forecast/paging.ts), so no request skips
+ * more than 1,000 rows, then sorted by GMV here.
+ */
+export async function pullVideos(t: Transport, from: string, to: string): Promise<Result<VideoRow[]>> {
+  const list = async (a: string, b: string, extra: Record<string, unknown>, ctx: string): Promise<any> => {
+    const r = await post(t, "/affiliate/videos/list", { ...extra, filters: { date_range: { from: a, to: b }, ...(extra.just_count ? {} : { sort_by: "post_time", sort_direction: "asc" }) } });
+    if (!r.ok) throw new PullFailure(r.error);
+    if (!r.value?.data || typeof r.value.data !== "object") throw new PullFailure({ kind: "drift", context: ctx, detail: "expected a data object" });
+    return r.value.data;
+  };
+  try {
+    const { rows, report } = await walkSlices<any>(dayMs(from), nextDay(to) - 1000, { // the last second of `to`: the endpoint includes its end instant, so midnight would let in the next day's first video
+      pauseMs: 0, // post() already spaces the calls
+      id: (v) => String(v?.video_id ?? v?.id ?? ""),
+      async count(a, b) {
+        const d = await list(a, b, { just_count: true }, "/affiliate/videos/list count");
+        if (typeof d.total_count !== "number") throw new PullFailure({ kind: "drift", context: "/affiliate/videos/list count", detail: "expected a numeric total_count" });
+        return d.total_count;
+      },
+      async page(a, b, page, pageSize) {
+        const ctx = `/affiliate/videos/list ${a}..${b} page ${page}`;
+        const d = await list(a, b, { page_size: pageSize, page_number: page }, ctx);
+        if (!Array.isArray(d.results)) throw new PullFailure({ kind: "drift", context: ctx, detail: "expected data.results[]" });
+        for (const v of d.results) {
+          if (!String(v?.video_id ?? v?.id ?? "")) throw new PullFailure({ kind: "drift", context: ctx, detail: "video row without an id" });
+          if (typeof v.handle !== "string" || typeof v.post_time !== "string") throw new PullFailure({ kind: "drift", context: ctx, detail: "video row without handle or post_time" });
+        }
+        return d.results;
+      },
     });
-    if (!r.ok) return r;
-    const data = r.value?.data;
-    if (!data || !Array.isArray(data.results)) return fail("drift", ctx, "expected data.results[]");
-    let fresh = 0;
-    for (const v of data.results) {
-      const id = String(v?.video_id ?? v?.id ?? "");
-      if (!id || seen.has(id)) continue;
-      if (typeof v.handle !== "string" || typeof v.post_time !== "string") return fail("drift", ctx, "video row without handle or post_time");
-      seen.add(id);
-      fresh++;
-      rows.push({ id, handle: v.handle, postTime: v.post_time, gmv: typeof v.gmv === "number" ? v.gmv : 0 });
-    }
-    // Stop on the API's own signal, or when a page repeats (the offset was ignored).
-    if (!data.has_more || fresh === 0) break;
+    if (report.short.length) return fail("drift", "/affiliate/videos/list", `rows missing against the server count after re-reading: ${report.short.join("; ")}`);
+    if (!rows.size) return fail("empty", "/affiliate/videos/list", `no affiliate videos between ${from} and ${to}`);
+    const out: VideoRow[] = [...rows.values()].map((v) => ({ id: String(v.video_id ?? v.id), handle: v.handle, postTime: v.post_time, gmv: typeof v.gmv === "number" ? v.gmv : 0 }));
+    return ok(out.sort((x, y) => y.gmv - x.gmv || x.id.localeCompare(y.id)));
+  } catch (e) {
+    if (e instanceof PullFailure) return { ok: false, error: e.failure };
+    throw e;
   }
-  if (!rows.length) return fail("empty", "/affiliate/videos/list", `no affiliate videos between ${from} and ${to}`);
-  return ok(rows);
 }
 
 // ───────────────────────── GMV Max (paid layer) ─────────────────────────

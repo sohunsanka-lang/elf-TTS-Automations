@@ -26,6 +26,7 @@
  */
 
 import { requireKeys, UnrecognizedEnvelopeError } from "./api-guard.ts";
+import { readRanked } from "./paging.ts";
 
 export const CRUVA_BASE_URL = "https://api.cruva.com/v1";
 export const CRUVA_TIMEOUT_MS = 75_000; // past Cruva's 60 s query ceiling
@@ -153,8 +154,10 @@ function unwrapPage(j: any, context: string): any[] {
 }
 
 /**
- * Page through a timeseries endpoint until a short page or the cap, throttling
- * ~400 ms between pages (Cruva rate limit is ~3 req/s, 50k/day).
+ * Read a ranked timeseries roster from the top, 1,000 rows a request, until a short page, the cap or
+ * `until` (lib/paging.ts). The endpoints give no count and no band filter, and 1,000 a page returned
+ * the same GMV-bearing rows as smaller pages on a production shop (probed 2026-12-01), so a
+ * 4,000-row roster is four requests, not twenty. ~400 ms between requests (rate limit ~3 req/s).
  */
 async function pageAll(
   cfg: ClientConfig,
@@ -163,19 +166,20 @@ async function pageAll(
   cap = 4000,
   until?: (batch: any[]) => boolean,
 ): Promise<any[]> {
-  const rows: any[] = [];
-  const pageSize = 200;
-  for (let page = 1; page <= 250; page++) {
-    const j = await hit(cfg, path, { ...extra, page_size: pageSize, page_number: page });
-    // A recognized key holding an empty array ends the paging loop below —
-    // legitimate. An envelope with NO recognized key is drift and must throw:
-    // silently yielding `[]` here would stop paging at page 1 and score the
-    // shop on an empty roster instead of erroring.
-    const d = unwrapPage(j, `${path} page ${page}`);
-    rows.push(...d);
-    if (d.length < pageSize || rows.length >= cap || until?.(d)) break;
-    await new Promise((r) => setTimeout(r, 400));
-  }
+  const { rows, report } = await readRanked<any>(path, {
+    maxRows: cap,
+    pauseMs: 0,
+    stopWhen: until,
+    async page(page, pageSize) {
+      if (page > 1) await new Promise((r) => setTimeout(r, 400));
+      const j = await hit(cfg, path, { ...extra, page_size: pageSize, page_number: page });
+      // A recognized key holding an empty array ends the read, which is legitimate. An envelope with
+      // NO recognized key is drift and must throw: silently yielding `[]` here would stop at page 1
+      // and score the shop on an empty roster instead of erroring.
+      return unwrapPage(j, `${path} page ${page}`);
+    },
+  });
+  if (report.deep) console.warn(`  WARNING ranked read past a slice (no count or band on this endpoint): ${report.deep}`);
   return rows;
 }
 
@@ -249,10 +253,15 @@ export async function fetchAffiliates(cfg: ClientConfig, window: DateRange): Pro
 export async function fetchVideos(cfg: ClientConfig, window: DateRange): Promise<VideoRow[]> {
   // Body per the Cruva spec (2026-11-09): filters inside search_params. The top-level
   // date_from/date_to we used to send were ignored, which is why this read as lifetime.
-  const rows = await pageAll(cfg, "/timeseries/videos", {
+  const earning = (v: any) => num(v.gmv) > 0;
+  const read = await pageAll(cfg, "/timeseries/videos", {
     search_params: { date_range: { from: window.from, to: window.to }, sort_by: "gmv", sort_direction: "DESC" },
-  }, 2000, (batch) => batch.some((v) => !(num(v.gmv) > 0)));
-  // GMV-sorted, so paging stops at the first zero-GMV row: every use of these rows is GMV-weighted.
+  }, 2000, (batch) => batch.some((v) => !earning(v)));
+  // GMV-sorted, so the read stops at the first zero-GMV row: every use of these rows is GMV-weighted.
+  // The read used to be 200 rows a request and ended with the request that held the first video
+  // without sales. Cut at that same 200-row mark, so the rows are the ones the score always had.
+  const firstIdle = read.findIndex((v) => !earning(v));
+  const rows = firstIdle < 0 ? read : read.slice(0, Math.ceil((firstIdle + 1) / 200) * 200);
   // Row-0 only, same rationale as fetchAffiliates. `gmv` feeds the top-SKU
   // share pillar; `handle` joins videos back to creators. `product_id` is
   // deliberately NOT asserted — it has a documented `products[0]` fallback.

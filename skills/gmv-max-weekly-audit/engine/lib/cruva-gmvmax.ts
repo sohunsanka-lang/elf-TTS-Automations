@@ -318,6 +318,7 @@ export interface CreativesQuery {
 
 export async function fetchCreatives(cfg: ClientConfig, q: CreativesQuery = {}): Promise<CreativesResult> {
   const body: Record<string, unknown> = {
+    // paging-ok: one fixed page. No caller passes `page`; each asks for the top 1 to 50 creatives of one sort.
     page: q.page ?? 1,
     page_size: q.pageSize ?? 50,
     sort_by: q.sortBy ?? "ad_spend",

@@ -22,6 +22,7 @@
  */
 
 import { SchemaDriftError, UnrecognizedEnvelopeError } from "./api-guard.ts";
+import { withinSlice } from "./paging.ts";
 
 export const CRUVA_BASE_URL = "https://api.cruva.com/v1";
 export const CRUVA_VIDEOS_PATH = "/timeseries/videos";
@@ -118,9 +119,10 @@ export function buildListBody(args: {
 }): CruvaListBody {
   const end = args.now;
   const start = new Date(end.getTime() - args.windowDays * 24 * 60 * 60 * 1000);
+  withinSlice(args.page ?? 1, args.limit, CRUVA_VIDEOS_PATH); // a product scan is a short read: never past 1,000 rows
   const body: CruvaListBody = {
-    page_size: args.limit,
     page_number: args.page ?? 1,
+    page_size: args.limit,
     search_params: {
       date_range: { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) },
       sort_by: args.metric,
