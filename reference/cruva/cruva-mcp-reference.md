@@ -337,3 +337,14 @@ needs Scale plan and starts hourly (per Help Center: on-tick) creator messaging.
 - **`tag_creators`** — Adds tags (1–60 chars each) to up to 10,000 handles; idempotent; creators must already be in the CRM and unknown handles are reported back, not guessed. **ACTION** (writes to the account, contacts nobody)
 - **`untag_creators`** — Removes tags from specific creators. **ACTION**
 - **`delete_tag`** — Removes a tag from every creator in the shop. **ACTION — DESTRUCTIVE**
+
+---
+
+## 15. TikTok Shop Seller MCP (through Cruva)
+
+The Cruva connector also carries TikTok's own Seller MCP for shops TikTok has whitelisted:
+`tiktok_shop_tools` (list a shop's TikTok tools, or one tool's schema), `tiktok_shop_call` (call one
+by TikTok's name) and the `tiktok_shop_mcp_*` wrappers. All are **READ** today, but treat
+`seller_get_sample_request_deeplink` as an **ACTION**: it creates a link a creator can use. Which tools a shop
+gets is set by TikTok per shop (50, 58 or 141 seen on 2026-12-06), so list first. The tool list,
+tiers, gaps and gotchas live in [`tiktok-seller-mcp.md`](tiktok-seller-mcp.md).

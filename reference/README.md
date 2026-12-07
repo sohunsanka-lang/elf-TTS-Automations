@@ -34,6 +34,7 @@ Start with [`cruva/cruva-api-endpoints.md`](cruva/cruva-api-endpoints.md): every
 |---|---|
 | `cruva-api-reference.md` | The Cruva REST API — base URL, `x-api-key` + `x-shop-id` auth, endpoints across account/shop/timeseries/affiliates/samples/messaging/automations/intelligence, and the tier split. NOTE: tier is the vendor's own label and does NOT predict access — `/intelligence/*` is gated per API key. |
 | `cruva-mcp-reference.md` | The Cruva MCP tool list (101 tools as of the 2026-08-28 census), grouped by job, each tagged READ vs ACTION. |
+| `tiktok-seller-mcp.md` | TikTok's own Seller MCP reached through the Cruva connector: access tiers, every tool (READ, except `seller_get_sample_request_deeplink`, treated as an ACTION), what it lacks, gotchas. |
 | `cruva-tools-reference.md` | Merged "which tool does which job" map (MCP + API · READ/ACTION · tier tag). |
 | `cruva-api-notes.md` | Probe-confirmed quirks and gotchas (auth, rate limits, pagination, silently-ignored filters) to bake into real fetchers. |
 | `setup-cruva-mcp.md` | How to register and connect the Cruva MCP server. |
