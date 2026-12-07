@@ -9,6 +9,30 @@ out to be an API change. Format: what changed · evidence · docs updated · ski
 
 ---
 
+## 2026-12-06: TikTok Shop Seller MCP reachable through the Cruva connector
+
+**What changed / found:** the Cruva connector now carries TikTok's own Seller MCP for whitelisted
+shops: `tiktok_shop_tools`, `tiktok_shop_call` and `tiktok_shop_mcp_*` wrappers. Read-only calls on
+three shops (probed 2026-12-06) found three tool sets: 50 (core), 58 (core plus ACC audience tools and
+campaign counts) and 141 (adds finance, inventory and FBT, listings and SEO, promotions, SKPP, orders,
+returns and buyer chat, reachable only through `tiktok_shop_call`). No write tool on any shop, though
+`seller_get_sample_request_deeplink` creates a creator-usable link and is gated like an action. No
+Voice of Customer, violation, account status, GMV Max or creator Open ID data. Output is cut near
+60,000 characters. Two sample-search fields are misspelled on the wire.
+
+**This repo's shop:** Naturium US (`6adba19eb9636dd660d577b0`) has the core set, 50 tools, the
+same list as the 50-tool shop in the library's probe (catalog read 2026-12-06). Naturium UK, which is
+not on this repo's roster, answers that the Seller MCP is not connected for that shop (probed
+2026-12-06).
+
+**Evidence:** catalog reads and read-only calls on three whitelisted shops, 2026-12-06, plus
+`tiktok_shop_tools` and `get_sps_overview` on Naturium US the same day.
+**Docs updated:** new `tiktok-seller-mcp.md` (copied unchanged from the library);
+`cruva-mcp-reference.md` §15 points to it; `clients/naturium/notes/brief.md` records the tier.
+**Skills affected:** none yet. No skill calls these tools.
+
+---
+
 ## 2026-11-09 — new official spec: 117 endpoints; participants, videos, funnel are on REST
 
 **What changed:** Cruva shipped a new spec (`cruva-api (4).json`, 117 endpoints). Against the prior
